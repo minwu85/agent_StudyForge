@@ -1,17 +1,24 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ScoreTrendChart } from '../../components/progress/ScoreTrendChart'
 import { TopicAccuracyBars } from '../../components/progress/TopicAccuracyBars'
+import { getMemoryProfile } from '../../services/memoryApi'
 import { getProgress } from '../../services/progressApi'
+import type { MemoryProfileResponse } from '../../types/Memory'
 import type { ProgressSummary } from '../../types/Progress'
 
 export function Progress() {
   const [summary, setSummary] = useState<ProgressSummary | null>(null)
+  const [memory, setMemory] = useState<MemoryProfileResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     getProgress()
       .then(setSummary)
       .catch(() => setError('Could not load progress. Is the backend running?'))
+    getMemoryProfile()
+      .then(setMemory)
+      .catch(() => undefined)
   }, [])
 
   if (error) return <p className="text-red-600">{error}</p>
@@ -37,10 +44,78 @@ export function Progress() {
         <ScoreTrendChart points={summary.score_trend} />
       </div>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
+      <div className="rounded-xl border border-stone-200 bg-white p-5 mb-6">
         <h2 className="text-sm font-semibold text-stone-700 mb-3">Accuracy by topic</h2>
         <TopicAccuracyBars data={summary.topic_accuracy} />
       </div>
+
+      {memory && (memory.weak_topics.length > 0 || memory.strong_topics.length > 0) && (
+        <div className="rounded-xl border border-leaf-200 bg-leaf-50 p-5 mb-6">
+          <h2 className="text-sm font-semibold text-leaf-800 mb-1">Learning memory</h2>
+          <p className="text-xs text-stone-600 mb-4">
+            Built from every completed quiz — no LLM involved, just tracked accuracy per topic
+            (roadmap section 8).
+          </p>
+
+          {memory.recommendation && (
+            <div className="mb-4 rounded-lg bg-white border border-leaf-200 p-3 flex items-center justify-between gap-3">
+              <p className="text-sm text-stone-800">{memory.recommendation}</p>
+              <Link
+                to={`/quiz/setup?topic=${encodeURIComponent(memory.weak_topics[0].topic)}&difficulty=${memory.weak_topics[0].recommended_difficulty}`}
+                className="shrink-0 rounded-md bg-leaf-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-leaf-700"
+              >
+                Practice this topic
+              </Link>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {memory.weak_topics.length > 0 && (
+              <div>
+                <h3 className="text-xs font-medium text-stone-500 mb-2">Weak topics</h3>
+                <ul className="space-y-1">
+                  {memory.weak_topics.map((t) => (
+                    <li key={t.topic} className="flex justify-between text-sm text-stone-800">
+                      <span>{t.topic}</span>
+                      <span className="text-red-600 font-medium">{t.accuracy_percentage}%</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {memory.strong_topics.length > 0 && (
+              <div>
+                <h3 className="text-xs font-medium text-stone-500 mb-2">Strong topics</h3>
+                <ul className="space-y-1">
+                  {memory.strong_topics.map((t) => (
+                    <li key={t.topic} className="flex justify-between text-sm text-stone-800">
+                      <span>{t.topic}</span>
+                      <span className="text-emerald-700 font-medium">{t.accuracy_percentage}%</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {memory && memory.recent_mistakes.length > 0 && (
+        <div className="rounded-xl border border-stone-200 bg-white p-5">
+          <h2 className="text-sm font-semibold text-stone-700 mb-3">Recent mistakes</h2>
+          <ul className="space-y-2">
+            {memory.recent_mistakes.map((m, i) => (
+              <li key={i} className="text-sm text-stone-700 border-b border-stone-100 last:border-0 pb-2 last:pb-0">
+                <span className="text-stone-400 mr-2">{m.topic}</span>
+                {m.question_text}
+                <span className="ml-2 text-stone-400">
+                  (picked {m.selected_answer ?? '—'}, correct was {m.correct_answer})
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }

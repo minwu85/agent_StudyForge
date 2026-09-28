@@ -2,8 +2,8 @@
 
 FastAPI + SQLAlchemy + PostgreSQL. This document describes what is actually implemented today
 (Phase 1 MVP + Phase 2 question database + Phase 3 document pipeline + Phase 4 RAG + Phase 5 Quiz
-Agent + Phase 6 Tutor Agent — see [roadmap.md](roadmap.md) for the full long-term plan, and
-[progress.md](progress.md) for the phase-by-phase build log).
+Agent + Phase 6 Tutor Agent + Phase 7 Personalised Memory — see [roadmap.md](roadmap.md) for the
+full long-term plan, and [progress.md](progress.md) for the phase-by-phase build log).
 
 ## Stack
 
@@ -45,6 +45,7 @@ backend/
 │   │   └── routes/
 │   │       ├── courses.py       GET /api/courses, GET /api/courses/{id}/weeks
 │   │       ├── documents.py     POST /api/documents/upload, GET/DELETE /api/documents(/{id}), POST /api/documents/search
+│   │       ├── memory.py        GET /api/memory/profile
 │   │       ├── progress.py      GET /api/progress
 │   │       ├── questions.py     GET /api/questions/topics
 │   │       ├── quizzes.py       POST/GET /api/quizzes, POST /api/quizzes/{id}/submit, POST /api/quizzes/generate-questions
@@ -59,6 +60,7 @@ backend/
 │   │                              adapt_difficulty, build_hint — see Phase 6 section below
 │   ├── services/
 │   │   ├── document_service.py  upload_document (save file + run pipeline), list/get/delete, search_chunks
+│   │   ├── memory_service.py    record_quiz_result (called from quiz_service.submit_quiz), get_memory_profile
 │   │   ├── progress_service.py  get_progress: aggregates completed quizzes into trend + per-topic accuracy
 │   │   ├── quiz_service.py      create_quiz, get_quiz, submit_quiz, generate_questions (Quiz Agent entry point)
 │   │   ├── result_service.py    result_summary, review (read-only, post-submission)
@@ -83,6 +85,7 @@ backend/
 │   │   ├── course_repository.py     list_courses, get_by_id
 │   │   ├── week_repository.py       list_weeks_with_counts
 │   │   ├── document_repository.py   save, get_by_id, list_documents, delete
+│   │   ├── memory_repository.py     get_or_create_profile, list_profiles, add_mistake, list_recent_mistakes
 │   │   ├── progress_repository.py   completed_quizzes, topic_correctness_rows
 │   │   ├── question_repository.py   list_topics, random_questions (topic/difficulty/week_ids), save_all
 │   │   ├── quiz_repository.py       save, get_by_id (with eager-loaded questions)
@@ -90,12 +93,14 @@ backend/
 │   ├── models/
 │   │   ├── course.py            Course, Week
 │   │   ├── document.py          Document, DocumentStatus, DocumentChunk (with a pgvector column)
+│   │   ├── memory.py            LearningProfile (per topic), Mistake
 │   │   ├── question.py          Question (incl. nullable source_document_id), Difficulty, AnswerOption
 │   │   ├── quiz.py              Quiz, QuizQuestion, QuizStatus
 │   │   └── tutor.py             TutorSession, TutorSessionStatus, TutorTurn
 │   ├── schemas/
 │   │   ├── course.py            CoursePublic, WeekSummary
 │   │   ├── document.py          DocumentPublic, ChunkSearchRequest, ChunkSearchResult
+│   │   ├── memory.py             TopicMemory, MistakePublic, MemoryProfileResponse
 │   │   ├── question.py          QuestionPublic (no answer), QuestionWithAnswer, TopicSummary
 │   │   ├── quiz.py               QuizCreateRequest, QuizPublic, QuizSubmitRequest,
 │   │   │                          QuestionGenerationRequest, QuestionGenerationResponse
@@ -337,6 +342,51 @@ does correctly gate what gets written onto new `TutorTurn`/`Question` rows, but 
 riding along the adaptive-learning *mechanism* rather than something that changes question
 selection yet — the same "real pipeline, stubbed intelligence" tradeoff as Phase 4 and 5.
 
+## Personalised Memory (Phase 7)
+
+```text
+POST /api/quizzes/{id}/submit
+        ↓ quiz_service.submit_quiz   (scores the quiz, as before)
+        ↓ memory_service.record_quiz_result(db, quiz)   ← new, runs BEFORE quiz_repository.save
+        │    for each answered quiz_question:
+        │      profile = memory_repository.get_or_create_profile(question.topic)
+        │      profile.attempts += 1; profile.correct += 1 if correct
+        │      if incorrect: memory_repository.add_mistake(question_id, quiz_id, topic, selected_answer)
+        │      profile.recommended_difficulty = f(profile.correct / profile.attempts)
+        ↓ quiz_repository.save(db, quiz)   commits the quiz AND every profile/mistake change
+        │    together, since they're all pending on the same SQLAlchemy session
+
+GET /api/memory/profile
+        ↓ memory_service.get_memory_profile
+        │    split LearningProfile rows into weak (<70% accuracy) / strong (>=70%), sorted so the
+        │    weakest topic is first; build one recommendation sentence from the weakest topic;
+        │    attach the 10 most recent Mistake rows (joined to their Question for review)
+        ↓
+MemoryProfileResponse { weak_topics[], strong_topics[], recommendation, recent_mistakes[] }
+```
+
+**This phase needed no stub.** Every previous agent (Study, Quiz, Tutor) has an LLM-shaped step
+standing in for a real model call. Personalised Memory doesn't — "track accuracy per topic and
+recommend the weakest one" is genuinely complete as plain aggregation plus a threshold rule, with
+nothing waiting on a future LLM integration. The difficulty-recommendation thresholds
+(`<60%` → easy, `60-70%` → medium, `>=70%` → hard) are a deliberate, simple, documented choice —
+not a placeholder for a smarter algorithm later, just *a* reasonable rule, chosen the same way
+Tutor Agent's 2-in-a-row streak rule was.
+
+**Why `record_quiz_result` runs inside `submit_quiz` instead of its own endpoint.** A learning
+profile that updates on a delay, or requires a separate client call, risks going stale or being
+skipped entirely if the frontend forgets to call it. Folding it into the same service function and
+the same DB transaction as scoring means the memory update is a property of "a quiz was submitted",
+not a separate feature a caller can forget.
+
+**Known limitation (accepted, documented):** no real user/auth system exists anywhere in the app
+(see the seed data — everything is one implicit single-user course), so this is one global memory
+profile, not per-student — same scope as the existing `GET /api/progress`. Tutor Agent sessions
+don't feed this memory yet either: a `TutorTurn` comes from whatever document chunk the agent
+happened to pick, not a `Question.topic`-tagged bank the way quiz questions are, so there's no
+clean topic label to attribute a tutor answer to. Only quiz submissions update `LearningProfile`
+for now.
+
 ## Progress aggregation
 
 `GET /api/progress` aggregates every *completed* `Quiz`: `score_trend` is one point per quiz
@@ -380,6 +430,7 @@ frontend never computes or trusts a score itself.
 | POST   | `/api/tutor/sessions/{id}/answer` | `{selected_answer}` → correctness, updated difficulty, and the next turn (or session end) |
 | POST   | `/api/tutor/sessions/{id}/hint`   | Reveals a masked hint for the current unanswered turn                          |
 | GET    | `/api/progress`               | Completed-quiz count, average score, score-over-time trend, and accuracy by topic |
+| GET    | `/api/memory/profile`         | Weak/strong topics, a practice recommendation, and recent mistakes — updated on every quiz submit |
 
 Interactive docs: `http://localhost:8000/docs` (FastAPI's auto-generated Swagger UI) while the
 server is running.

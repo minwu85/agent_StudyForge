@@ -5,19 +5,23 @@ AI-generated quizzes, exam simulations, and a personalised tutor. See
 [docs/roadmap.md](docs/roadmap.md) for the full long-term vision (agents, RAG, OCR, memory,
 adaptive learning); this README covers what's actually built right now.
 
-## Status: Phase 6 — Tutor Agent (code complete; Quiz + Tutor agents pending integration test)
+## Status: Phase 7 — Personalised Memory (code complete; Phases 5-7 pending integration test)
 
-A working quiz app, a full RAG pipeline, and two agents: React frontend, FastAPI backend,
+A working quiz app, a full RAG pipeline, and three agents: React frontend, FastAPI backend,
 PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
 which get extracted, chunked, embedded locally, and made semantically searchable; a `/study` page
 retrieves relevant material for a question and builds the exact grounded-answer prompt the
 roadmap describes; the Quiz Agent turns those same uploaded documents into new practice questions;
-and the Tutor Agent walks through material passage-by-passage with an explain → question →
-feedback → hint loop, adjusting difficulty from recent accuracy. The actual LLM calls (for study
+the Tutor Agent walks through material passage-by-passage with an explain → question → feedback →
+hint loop, adjusting difficulty from recent accuracy; and every completed quiz now updates a
+per-topic learning profile that recommends what to practice next. The actual LLM calls (for study
 answers and for question generation) are left as clearly-labeled stubs by choice, not oversight
-(no API key/cost yet). **Phases 5 and 6 are code-complete and type-checked but not yet
-integration-tested against a live database** — see [docs/progress.md](docs/progress.md) for the
-full phase-by-phase build log and current verification status.
+(no API key/cost yet) — Personalised Memory needed no stub at all, since it's plain aggregation.
+**Phases 5-7 are code-complete and type-checked but not yet integration-tested against a live
+database** — Docker Desktop hit a real, diagnosed startup bug in this environment (see
+[docs/docker-desktop-setup.md](docs/docker-desktop-setup.md)'s troubleshooting table); see
+[docs/progress.md](docs/progress.md) for the full phase-by-phase build log and current
+verification status.
 
 **Implemented:**
 - Course → Week → Question data model; quiz setup filtered by any combination of weeks
@@ -44,6 +48,10 @@ full phase-by-phase build log and current verification status.
   checks understanding with a Quiz Agent-style question, and raises/lowers difficulty based on
   your last two answers — real streak tracking and difficulty adaptation, no LLM involved anywhere
   in this agent (the "explanation" is your own unmodified document text)
+- **Personalised Memory**: every quiz submission updates a per-topic `LearningProfile` (accuracy,
+  recommended difficulty) and logs wrong answers as `Mistake`s; the Progress page's new "Learning
+  memory" section surfaces weak/strong topics, a one-line recommendation, and a "Practice this
+  topic" button that pre-fills Quiz Setup — real aggregation and a threshold rule, no LLM involved
 - Scanned/image-only pages are detected and skipped (not silently dropped) — OCR itself is a
   documented stub, not implemented yet
 - A **Progress** page (`/progress`, backed by `GET /api/progress`) charting quizzes completed,
@@ -52,8 +60,8 @@ full phase-by-phase build log and current verification status.
   hand-drawn leaf decoration) applied across every page
 
 **Not yet built** (see [docs/roadmap.md](docs/roadmap.md) for the phased plan): real LLM calls for
-generation, the rest of the agent system (Exam/Analytics agents, an orchestrator), learning
-memory, content-aware difficulty selection, LLM-based evaluation, OCR, and the coding sandbox.
+generation, the rest of the agent system (Exam/Analytics agents, an orchestrator), automatic
+evaluation, content-aware difficulty selection, OCR, and the coding sandbox.
 
 ## Tech stack (current)
 

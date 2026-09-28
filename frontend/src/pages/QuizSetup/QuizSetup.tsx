@@ -1,6 +1,6 @@
 import { Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { getCourses, getWeeks } from '../../services/courseApi'
 import { createQuiz, generateQuestions, getTopics } from '../../services/quizApi'
 import type { CoursePublic, WeekSummary } from '../../types/Course'
@@ -9,15 +9,20 @@ import type { QuestionGenerationResponse } from '../../types/Quiz'
 
 const DIFFICULTIES: (Difficulty | 'any')[] = ['any', 'easy', 'medium', 'hard']
 const GENERATE_DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard']
+const VALID_DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard']
 
 export function QuizSetup() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [course, setCourse] = useState<CoursePublic | null>(null)
   const [weeks, setWeeks] = useState<WeekSummary[]>([])
   const [selectedWeekIds, setSelectedWeekIds] = useState<Set<number>>(new Set())
   const [topics, setTopics] = useState<TopicSummary[]>([])
-  const [topic, setTopic] = useState<string>('any')
-  const [difficulty, setDifficulty] = useState<Difficulty | 'any'>('any')
+  const [topic, setTopic] = useState<string>(searchParams.get('topic') ?? 'any')
+  const [difficulty, setDifficulty] = useState<Difficulty | 'any'>(() => {
+    const fromUrl = searchParams.get('difficulty')
+    return fromUrl && VALID_DIFFICULTIES.includes(fromUrl as Difficulty) ? (fromUrl as Difficulty) : 'any'
+  })
   const [questionCount, setQuestionCount] = useState(10)
   const [timeLimit, setTimeLimit] = useState<number | ''>(15)
   const [loading, setLoading] = useState(false)

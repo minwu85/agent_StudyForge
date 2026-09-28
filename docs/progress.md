@@ -11,9 +11,9 @@ verified. For current-state architecture docs (not a log), see [backend.md](back
 | 2 | Question Database | ✅ Done |
 | 3 | Document Pipeline | ✅ Done |
 | 4 | RAG | ⚠️ Done (generation stubbed) |
-| 5 | Quiz Agent | 🔶 Code complete, not yet integration-tested (Docker Desktop startup issue) |
-| 6 | Tutor Agent | 🔶 Code complete, not yet integration-tested (Docker Desktop startup issue) |
-| 7 | Personalised Memory | ⬜ Not started |
+| 5 | Quiz Agent | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
+| 6 | Tutor Agent | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
+| 7 | Personalised Memory | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
 | 8 | Automatic Evaluation | ⬜ Not started |
 | 9 | Advanced Agent Infrastructure | ⬜ Not started |
 | 10 | Optional Coding Sandbox | ⬜ Not started |
@@ -251,6 +251,70 @@ registered, and the frontend type-checks clean, but this hasn't been walked thro
 database/browser yet for the same Docker Desktop startup reason. Update this section with real
 results (uploaded PDF → session → answer → difficulty change → hint → session end, verified via
 `curl` and in the browser) once Docker is confirmed running.
+
+---
+
+## Phase 7 — Personalised Memory 🔶 (code complete, not yet integration-tested)
+
+Builds the roadmap's "structured learning memory" (section 8): not a chat log, but per-topic
+stats that persist across quizzes and drive a concrete recommendation — the first phase in this
+project that needed **no stub at all**, LLM or otherwise. It's pure aggregation and a threshold
+rule, genuinely complete as real logic, not a placeholder for future intelligence.
+
+**Built:**
+- `app/models/memory.py`: `LearningProfile` (one row per topic: attempts, correct,
+  `recommended_difficulty`) and `Mistake` (one row per wrong answer, for a "recent mistakes"
+  review list — roadmap's "Previous Mistakes")
+- `app/services/memory_service.py`: `record_quiz_result` updates the relevant topics' profiles
+  and logs mistakes every time a quiz is submitted (called from `quiz_service.submit_quiz`, in the
+  same DB session/transaction so it commits atomically with the quiz save — no separate write);
+  `get_memory_profile` splits topics into weak (<70% accuracy) / strong (≥70%), sorted so the
+  weakest topic leads, and builds a one-line recommendation in the roadmap's own voice ("Focus on
+  X first. Complete 10 medium-difficulty questions.")
+- Difficulty recommendation rule: <60% accuracy → easy, 60-70% → medium, ≥70% → hard — plain
+  thresholds, no learning/ML, consistent with every other "adaptive" mechanism in this project so
+  far (Tutor Agent's streak rule is the same spirit)
+- `GET /api/memory/profile`
+- Progress page gained a "Learning memory" section: weak/strong topic lists, the recommendation
+  with a "Practice this topic" button, and a recent-mistakes list. The button deep-links to
+  `/quiz/setup?topic=...&difficulty=...`; QuizSetup now reads those query params to pre-fill its
+  form — this is the roadmap's "adapt future quizzes" instruction, implemented as a one-click
+  shortcut rather than automatic silent behavior, so the student stays in control of what they
+  practice next
+
+**Known limitation (accepted, documented):** there's still no real user/auth system anywhere in
+this project, so "personalised" memory here means one global profile across all completed
+quizzes, the same scope `GET /api/progress` already has — not per-student. Tutor Agent sessions
+also don't feed this memory yet, because tutor turns aren't tagged with a `Question.topic` the way
+quiz questions are (a turn comes from whatever chunk the agent picks, not a topic-scoped question
+bank) — only quiz submissions update `LearningProfile` for now.
+
+**Verification status:** same as Phases 5 and 6 — backend imports cleanly with the new route
+registered, frontend type-checks clean, but not yet exercised against a live database. See the
+Docker Desktop note below for why, and what's needed to unblock it.
+
+---
+
+## Docker Desktop blocker (Phases 5-7 integration testing)
+
+Every session since the Phase 5 build attempted to start Docker Desktop for integration testing
+and failed. What looked at first like ordinary first-run slowness (documented in
+[docker-desktop-setup.md](docker-desktop-setup.md)) turned out, after checking
+`%LOCALAPPDATA%\Docker\log\host\monitor.log`, to be a specific, reproducible root cause:
+
+```
+starting services: initializing Ingest server: listening on unix://.../Docker/run/sailor-ingest.sock:
+rename ... sailor-ingest.sock sailor-ingest.sock.stale: The file cannot be accessed by the system.
+```
+
+A leftover `sailor-ingest.sock.stale` file from a previous unclean shutdown blocks the rename
+Docker Desktop performs on every startup, so it exits immediately, every time, with no dialog to
+click through. Normal file deletion (`Remove-Item`, even with Docker fully quit) fails on the
+stale file with the identical error — a wedged AF_UNIX socket handle that a plain file-system
+operation can't clear. The fix is a Windows restart (see
+[docker-desktop-setup.md](docker-desktop-setup.md)'s troubleshooting table for the full writeup);
+that's outside what this session can do on its own, so Phases 5-7 remain code-complete but
+integration-unverified until that happens and this section gets updated with real results.
 
 ---
 

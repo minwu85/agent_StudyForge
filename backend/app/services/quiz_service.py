@@ -7,6 +7,7 @@ from app.agents import quiz_agent
 from app.models.quiz import Quiz, QuizQuestion, QuizStatus
 from app.repositories import question_repository, quiz_repository
 from app.schemas.quiz import QuestionGenerationRequest, QuestionGenerationResponse, QuizCreateRequest, QuizSubmitRequest
+from app.services import memory_service
 
 
 def create_quiz(db: Session, request: QuizCreateRequest) -> Quiz:
@@ -82,4 +83,5 @@ def submit_quiz(db: Session, quiz_id: int, request: QuizSubmitRequest) -> Quiz:
     quiz.status = QuizStatus.COMPLETED
     quiz.score = correct_count
     quiz.completed_at = datetime.now(timezone.utc)
+    memory_service.record_quiz_result(db, quiz)
     return quiz_repository.save(db, quiz)

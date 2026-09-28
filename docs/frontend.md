@@ -2,8 +2,8 @@
 
 React + TypeScript, built with Vite. This document describes what is actually implemented today
 (Phase 1 MVP + Phase 2 question database + Phase 3 document pipeline + Phase 4 RAG + Phase 5 Quiz
-Agent + Phase 6 Tutor Agent, plus a design pass and a Progress page — see
-[roadmap.md](roadmap.md) for the full long-term plan, and [progress.md](progress.md) for the
+Agent + Phase 6 Tutor Agent + Phase 7 Personalised Memory, plus a design pass and a Progress page —
+see [roadmap.md](roadmap.md) for the full long-term plan, and [progress.md](progress.md) for the
 phase-by-phase build log).
 
 ## Stack
@@ -47,10 +47,12 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
                               see backend.md Phase 4)
 /tutor          Tutor        Adaptive explain → question → feedback loop over your material, with
                               a hint button and difficulty that rises/falls with your accuracy
-/progress       Progress     Quizzes completed, average score, a score-over-time chart, and
-                              accuracy by topic
+/progress       Progress     Quizzes completed, average score, a score-over-time chart, accuracy by
+                              topic, and a Learning memory section (weak/strong topics, a practice
+                              recommendation, recent mistakes)
 /quiz/setup     QuizSetup    Pick weeks, topic, difficulty, question count, time limit → creates a quiz;
-                              also hosts the Quiz Agent panel (generate questions from documents)
+                              also hosts the Quiz Agent panel (generate questions from documents);
+                              reads ?topic=&difficulty= query params to pre-fill from a memory recommendation
 /quiz/:quizId   Quiz         Exam-taking UI: timer, question nav grid, flagging, submit
 /results/:id    Results      Score summary + optional per-question review
 ```
@@ -87,6 +89,7 @@ frontend/src/
 │   ├── documentApi.ts        typed wrapper for document upload/list/delete/search
 │   ├── studyApi.ts           typed wrapper for /api/study/chat
 │   ├── tutorApi.ts           typed wrapper for /api/tutor/sessions (create/get/answer/hint)
+│   ├── memoryApi.ts          typed wrapper for /api/memory/profile
 │   └── progressApi.ts        typed wrapper for /api/progress
 ├── types/
 │   ├── Question.ts
@@ -96,6 +99,7 @@ frontend/src/
 │   ├── Document.ts
 │   ├── Study.ts
 │   ├── Tutor.ts
+│   ├── Memory.ts
 │   └── Progress.ts
 └── hooks/
     └── useTimer.ts            countdown hook used by the Quiz page's exam timer
@@ -235,6 +239,13 @@ Both charts are hand-rolled (SVG for the line chart, plain divs with a CSS `widt
 the bars) rather than pulling in a charting library — the data shapes are simple enough
 (a handful of points, a handful of topics) that a dependency wasn't justified. If the data model
 grows richer (multiple courses, per-week breakdowns, date-range filtering), revisit that call.
+
+The page also calls `getMemoryProfile()` (`GET /api/memory/profile`, Phase 7) independently of
+`getProgress()` — its own `try/catch` swallows failures silently rather than surfacing a second
+error banner, since the Learning memory section is a bonus panel, not core to the page loading.
+Its "Practice this topic" button is a plain `<Link to="/quiz/setup?topic=...&difficulty=...">`
+using the weakest topic and its `recommended_difficulty` — no shared state or context needed, since
+`QuizSetup` reads those same query params on mount via `useSearchParams()`.
 
 ## Local setup
 
