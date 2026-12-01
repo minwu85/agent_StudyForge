@@ -11,13 +11,18 @@ def save_chunks(db: Session, document: Document, contents: list[str], page_numbe
     )
 
 
-def search_chunks(
-    db: Session, query_embedding: list[float], course_id: int | None = None, top_k: int = 5
-) -> list[tuple[DocumentChunk, float]]:
-    """Nearest chunks to `query_embedding` by cosine distance (0 = identical, 2 = opposite)."""
+def build_search_statement(query_embedding: list[float], course_id: int | None, top_k: int):
+    """The nearest-chunks query, separate from running it so tests can inspect the SQL without Postgres."""
     distance = DocumentChunk.embedding.cosine_distance(query_embedding).label("distance")
     query = select(DocumentChunk, distance).options(joinedload(DocumentChunk.document))
     if course_id is not None:
         query = query.join(Document, DocumentChunk.document_id == Document.id).where(Document.course_id == course_id)
-    query = query.order_by(distance).limit(top_k)
-    return [(chunk, dist) for chunk, dist in db.execute(query).all()]
+    return query.order_by(distance).limit(top_k)
+
+
+def search_chunks(
+    db: Session, query_embedding: list[float], course_id: int | None = None, top_k: int = 5
+) -> list[tuple[DocumentChunk, float]]:
+    """Nearest chunks to `query_embedding` by cosine distance (0 = identical, 2 = opposite)."""
+    statement = build_search_statement(query_embedding, course_id, top_k)
+    return [(chunk, dist) for chunk, dist in db.execute(statement).all()]

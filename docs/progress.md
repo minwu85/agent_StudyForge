@@ -20,6 +20,12 @@ for the overall plan, and [web_log.md](web_log.md) for the web UI's own version 
 | `v0.8` | 8 | Automatic Evaluation | 🔶 Built; 116 unit tests pass; runner not yet run against a database |
 | `v0.9` | 9 | Advanced Agent Infrastructure | 🔶 Built; 196 tests pass; Assistant page checked against a mock backend; never run against a database |
 | `v0.10` | 10 | Optional Coding Sandbox | 🔶 Built, off by default; 253 tests pass; runner proven on this machine; never run against a database |
+| `v0.11` | 11 (beyond the roadmap) | Database-backed integration tests | ✅ 74 tests on SQLite; found and fixed 4 real bugs in stages 3, 5, 6 and 7; not Postgres |
+
+> **Reading the statuses above after stage 11:** where a row says a stage was "never run against a database", that
+> was true when it was written. Since `v0.11` every stage's database code has run against real SQL on **SQLite**
+> (which found four bugs). What is still unverified is **Postgres** itself (pgvector search, the real embedding
+> model, native enum/JSON behaviour), because Docker is blocked.
 
 ---
 
@@ -463,6 +469,58 @@ editor is a plain textarea (no highlighting or line numbers); submission history
 **real** grading code and real schemas (correct, wrong, hidden-only failure, syntax error, infinite loop, `print`
 output, the switched-off state, 375 px width, backend offline). Saving submissions and seeding the problems have
 never run against Postgres (Docker blocked), so the stage is labelled like stages 5 to 9.
+
+---
+
+## Stage 11 — Database-backed integration tests (beyond the roadmap) ✅ (4 real bugs found and fixed)
+
+The roadmap ends at stage 10, so there was no stage 11 to build. What the project needed was evidence that its
+database-touching code runs at all: six stages had only ever run against fakes because Docker is blocked.
+`v0.7.1` had already shown that this hides real bugs. Rather than add a feature, this stage runs the **real**
+repositories, services and API routes against a real SQL database.
+
+**Built:**
+- `backend/tests/integration/`: in-memory **SQLite** with foreign keys switched on (SQLite ignores them by default;
+  Postgres does not), the pgvector column mapped to a blob so the real models can be created, and FastAPI's test
+  client with `get_db` pointed at it. Only the vector search itself is faked, in the few tests that reach it.
+- 74 integration tests: quiz flow through scoring, review, progress and the learning memory; a full adaptive tutor
+  session; the Quiz Agent; the orchestrator across every intent; evaluation runs; coding submissions; document upload
+  (real PDF parsing and chunking), listing, fetching and deleting; Study; the seed's real insertion logic; and 23
+  checks of the SQL compiled for the **PostgreSQL** dialect.
+- Small refactors to make that possible: `seed.populate(db)` (the script's behaviour is unchanged) and
+  `vector_store.build_search_statement` (so the pgvector query can be inspected without running it).
+- Suite total: **327 tests** (253 unit + 74 integration).
+
+**Four bugs it found, none visible to the 253 unit tests or to `tsc`:**
+
+| Bug | Symptom on a real database | Cause and fix |
+| --- | --- | --- |
+| 1. Learning memory: first answered question of a new topic | `TypeError: NoneType + int`, so **quiz submission returned a 500** | A new `LearningProfile` has `attempts = None` until flushed; column defaults only apply at flush. Fixed together with bug 2 |
+| 2. Learning memory: two questions on the same topic in one quiz | `UNIQUE constraint failed: learning_profiles.topic`, again a 500 | Autoflush is off, so the second lookup couldn't see the first, still-pending row and inserted a duplicate. **One fix for both:** `db.flush()` right after adding the profile (it applies the defaults and makes the row visible) |
+| 3. Starting a tutor session | `NOT NULL constraint failed: tutor_turns.difficulty_at_time`, so **no tutor session could ever start** | `create_session` stamped `session.difficulty` onto the first turn before the session was flushed, so it was `None`. The starting state is now set explicitly |
+| 4. Deleting a document that has generated questions | `FOREIGN KEY constraint failed`, so **Phase 3's delete broke after v0.5** | `questions.source_document_id` had no delete rule. Now `ON DELETE SET NULL`: the generated questions survive with the link cleared |
+
+Bugs 1, 2 and 3 are the same mistake in different places: reading a value that only exists after a flush. The unit
+tests couldn't see it because their fake objects had their starting values written in by hand (a fake profile
+started at `attempts=0`), which is exactly the assumption that was wrong.
+
+**Problems and solutions:**
+
+| Problem | Solution |
+| --- | --- |
+| No Postgres to run against, and no roadmap stage left to build | Chose the closest real substitute: real code, real SQL, SQLite, foreign keys enforced; clearly labelled as not Postgres |
+| The seed script was hard-wired to the global Postgres engine, so tests couldn't run its real insertion logic | Split out `populate(db)`; the integration tests now seed through the same code the script uses |
+| I suspected a second bug behind the first (duplicate rows) but wasn't sure | Applied only the first fix and ran the tests: `UNIQUE constraint failed` appeared, confirming it before any claim was written down |
+| All the new tests passed immediately after the fixes, which proves nothing about whether they can fail | Reverted each fix in turn with a script and confirmed its own tests fail (5, 7 and 1 failures), then restored the files byte-for-byte |
+| That mutation check showed my first memory fix was partly **redundant**: the explicit starting values changed nothing once `flush()` was there | Removed the dead code and rewrote the comment to say what the flush really does; re-ran the check against the simplified code and all three fixes are proven |
+| **My own tooling slip, again:** I patched the mutation script through the shell, the doubled backslashes collapsed (the trap documented in [backend.md](backend.md#running-tests)) and the script broke | Rewrote it with the file-writing tool instead of the shell; the second run applied, caught and restored every mutation |
+| SQLite can't confirm the real Postgres DDL, or that the vector query still uses `<=>` | Compile every table and the vector query for the PostgreSQL dialect and inspect them: `VECTOR(384)`, `ON DELETE SET NULL`, the unique topic index, JSON columns, `<=>` with the course filter |
+| A changed foreign-key rule doesn't apply to a database that already exists (there are no migrations) | Documented: re-run `python -m app.database.seed` to recreate the tables (it already drops and rebuilds everything) |
+
+**Still not verified (be clear about this):** anything only Postgres can show: pgvector similarity search actually
+executing, the real embedding model, native enum and JSON behaviour, concurrent requests, and the full upload with
+real embeddings. SQLite is looser about types than Postgres, so a pass here is strong evidence, not proof. The
+live test (planned tag `v0.11.1`) is still the real finish line, but it should now find far less.
 
 ---
 

@@ -86,7 +86,8 @@ backend/
 │   │   ├── extractor.py         extract_pdf_pages: per-page text via pypdf, flags scanned pages
 │   │   ├── chunking.py          chunk_pages: ~800-char word-boundary chunks with ~150-char overlap
 │   │   ├── embeddings.py        embed_texts/embed_query via a lazily-loaded sentence-transformers model
-│   │   ├── vector_store.py      save_chunks, search_chunks (pgvector cosine distance) — low-level
+│   │   ├── vector_store.py      save_chunks, search_chunks (pgvector cosine distance) — low-level;
+│   │   │                          build_search_statement builds the query separately so tests can inspect its SQL
 │   │   ├── retriever.py         retrieve: embeds a question, calls vector_store, returns
 │   │   │                          RetrievedChunk objects — the shared retrieval entry point used by
 │   │   │                          both document search and the study endpoint
@@ -142,15 +143,17 @@ backend/
 │   │   └── runner.py            run_evaluation: the only evaluation module that touches the DB/embeddings
 │   └── database/
 │       ├── connection.py        SQLAlchemy engine/session, Base, get_db dependency
-│       └── seed.py              resets schema + storage, seeds 1 course, 5 weeks, 32 questions
+│       └── seed.py              seed(): resets schema + storage, then populate(db): 1 course, 5 weeks, 32 questions,
+│                                  4 coding problems (populate takes any session, so tests use it too)
 ├── tests/
 │   ├── conftest.py              fake document chunks shared by the unit tests
-│   ├── unit/                    pytest suite, needs no database (see "Running tests")
+│   ├── unit/                    pytest suite, logic with fakes (see "Running tests")
+│   ├── integration/             real code and SQL against in-memory SQLite (stage 11); not Postgres
 │   └── evaluation/              labelled-routing accuracy test for the orchestrator
 ├── storage/documents/           uploaded PDFs on local disk, gitignored (not committed)
 ├── pytest.ini
 ├── requirements.txt
-└── requirements-dev.txt         requirements.txt + pytest
+└── requirements-dev.txt         requirements.txt + pytest + httpx
 ```
 
 Folders described in the roadmap that don't exist yet (`tools/`, `memory/`, `evaluation/`,
@@ -720,13 +723,21 @@ uvicorn app.main:app --reload --port 8000
 ```bash
 cd backend
 venv\Scripts\activate
-pip install -r requirements-dev.txt     # requirements.txt + pytest
+pip install -r requirements-dev.txt     # requirements.txt + pytest + httpx
 python -m pytest -q                      # config in backend/pytest.ini (testpaths=tests, pythonpath=.)
+python -m pytest tests/unit -q           # just the fast, fully-faked layer
+python -m pytest tests/integration -q    # just the SQLite-backed layer
 ```
 
-Tests live in `backend/tests/unit/` and need **no database** (they test logic, with database and
-embedding calls replaced by fakes). Stages 1 to 4 were verified manually via `curl` and a browser
-walkthrough; automated tests start at `v0.7.1` and the suite reached **116 tests at `v0.8`, 196 at `v0.9` and 253 at `v0.10`**:
+There are two layers, and **neither needs Postgres or Docker**:
+
+- `backend/tests/unit/` tests logic with database and embedding calls replaced by fakes.
+- `backend/tests/integration/` (stage 11) runs the real repositories, services and API routes against in-memory
+  SQLite. See "Integration tests" below.
+
+Stages 1 to 4 were verified manually via `curl` and a browser walkthrough; automated tests start at `v0.7.1` and the
+suite reached **116 tests at `v0.8`, 196 at `v0.9`, 253 at `v0.10` and 327 at `v0.11`** (253 unit, 74 integration).
+The unit tests:
 
 | File | What it pins down |
 | --- | --- |
@@ -762,6 +773,42 @@ verified byte-for-byte). Worth repeating for any new test of important logic.
 step involving `\\r\\n` silently did nothing and a test appeared to pass without its fix. If a mutated test still
 passes, first check the mutation was actually applied (build patterns with `chr(92)` rather than typing
 backslashes), then trust the result.
+
+### Integration tests (stage 11)
+
+`tests/integration/conftest.py` builds the harness:
+
+| Piece | How |
+| --- | --- |
+| Database | in-memory SQLite (`StaticPool`), every real table created with `Base.metadata.create_all` |
+| Foreign keys | `PRAGMA foreign_keys=ON` on every connection (SQLite ignores them by default; Postgres enforces them) |
+| pgvector column | `@compiles(Vector, "sqlite")` maps it to a blob so the real models can be created; values round-trip |
+| API | FastAPI's `TestClient` with `get_db` overridden to a session on that database |
+| Data | `seed.populate(db)`, the same insertion code the seed script runs, plus a `material` fixture (a ready document with three chunks) |
+| What is faked | only the vector similarity search (`retriever.retrieve` / `vector_store.search_chunks`) and the embedding model, in the few tests that reach them |
+
+| File | What it covers |
+| --- | --- |
+| `test_database_smoke.py` (4) | the real seed logic, topic-to-week consistency, vector column round trip, the courses route |
+| `test_quiz_flow.py` (11) | weeks and topics, filters, no answer leakage, scoring, review, double submit, **learning memory updated in the same request and accumulating across quizzes**, progress |
+| `test_tutor_flow.py` (9) | start, hidden answer, hints, a full session that adapts difficulty up and ends when material runs out, chunk reuse, ended-session refusals |
+| `test_agents_flow.py` (19) | Quiz Agent storage and week filtering, every orchestrator intent through the API (including a failing tool logged as failed), run listing order, evaluation runs, and the coding sandbox end to end (off by default, 403, a real judged submission, hidden cases masked) |
+| `test_documents_flow.py` (8) | a real generated PDF through extraction and chunking, list/fetch/delete, a corrupt PDF stored as failed, **deleting a document keeps the questions generated from it**, search and Study wiring |
+| `test_postgres_sql.py` (23) | every table's DDL and the vector query compiled for the **PostgreSQL** dialect: `VECTOR(384)`, `ON DELETE SET NULL`, the unique topic index, JSON columns, the `<=>` operator and the course filter |
+
+**This is not Postgres.** SQLite is looser about types, has no pgvector, and no native enums. A pass here is strong
+evidence the code runs, not proof it runs on Postgres; the compiled-SQL tests narrow that gap without closing it.
+Still unverified: similarity search executing, the real embedding model, native enum/JSON behaviour, concurrency.
+
+**Pitfall these tests exposed: column defaults only exist after a flush.** `default=...` on a column is applied when
+the row is flushed, not when the object is constructed, and the session has autoflush off. So code that builds an
+object and immediately reads a defaulted field (`profile.attempts += 1`, `session.difficulty`) sees `None`, and a
+second lookup for a still-pending row misses it and inserts a duplicate. Either set the value explicitly when
+constructing the object or `db.flush()` right after `db.add()`. Fakes in unit tests hide this, because they start with
+the values filled in. Four bugs of this family were fixed at `v0.11` (see [progress.md](progress.md)).
+
+**Changing a foreign-key rule needs a reseed.** There are no migrations, so an existing database keeps its old
+constraints. `python -m app.database.seed` drops and recreates everything.
 
 **Model registry rule.** `seed.py` creates tables with `Base.metadata.create_all`, which only sees
 models that have been imported. Every new `models/*.py` must be imported in

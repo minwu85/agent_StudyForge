@@ -9,6 +9,10 @@ def get_or_create_profile(db: Session, topic: str) -> LearningProfile:
     if profile is None:
         profile = LearningProfile(topic=topic)
         db.add(profile)
+        # Flush now. Autoflush is off, so otherwise (a) the column defaults (attempts=0, correct=0) wouldn't
+        # exist yet when the caller does `profile.attempts += 1`, and (b) the next question on the same topic
+        # in this quiz wouldn't find this row and would insert a duplicate (topic is unique).
+        db.flush()
     return profile
 
 

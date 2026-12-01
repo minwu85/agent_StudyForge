@@ -9,6 +9,7 @@ tables on every run, so it is destructive to any existing local data.
 import shutil
 
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database.connection import Base, SessionLocal, engine
@@ -386,6 +387,34 @@ SAMPLE_QUESTIONS = [
 ]
 
 
+def populate(db: Session) -> Course:
+    """Insert the sample course, weeks, questions and coding problems. Takes any session, so tests can use it."""
+    course = Course(
+        name="Introduction to Computer Science",
+        description="A general-purpose first-year CS course used to demonstrate StudyForge.",
+    )
+    db.add(course)
+    db.flush()  # assigns course.id
+
+    week_id_by_topic = {}
+    for week_number, title, topic in WEEKS:
+        week = Week(course_id=course.id, week_number=week_number, title=title)
+        db.add(week)
+        db.flush()  # assigns week.id
+        week_id_by_topic[topic] = week.id
+
+    db.add_all(
+        Question(course_id=course.id, week_id=week_id_by_topic[data["topic"]], **data)
+        for data in SAMPLE_QUESTIONS
+    )
+    db.add_all(
+        CodingQuestion(course_id=course.id, week_id=week_id_by_topic["Python Basics"], **data)
+        for data in SAMPLE_CODING_QUESTIONS
+    )
+    db.commit()
+    return course
+
+
 def seed():
     with engine.begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
@@ -398,29 +427,7 @@ def seed():
     shutil.rmtree(settings.storage_dir, ignore_errors=True)
     db = SessionLocal()
     try:
-        course = Course(
-            name="Introduction to Computer Science",
-            description="A general-purpose first-year CS course used to demonstrate StudyForge.",
-        )
-        db.add(course)
-        db.flush()  # assigns course.id
-
-        week_id_by_topic = {}
-        for week_number, title, topic in WEEKS:
-            week = Week(course_id=course.id, week_number=week_number, title=title)
-            db.add(week)
-            db.flush()  # assigns week.id
-            week_id_by_topic[topic] = week.id
-
-        db.add_all(
-            Question(course_id=course.id, week_id=week_id_by_topic[data["topic"]], **data)
-            for data in SAMPLE_QUESTIONS
-        )
-        db.add_all(
-            CodingQuestion(course_id=course.id, week_id=week_id_by_topic["Python Basics"], **data)
-            for data in SAMPLE_CODING_QUESTIONS
-        )
-        db.commit()
+        populate(db)
         print(
             f"Seeded 1 course, {len(WEEKS)} weeks, {len(SAMPLE_QUESTIONS)} questions "
             f"and {len(SAMPLE_CODING_QUESTIONS)} coding questions."

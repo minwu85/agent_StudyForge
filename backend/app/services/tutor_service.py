@@ -2,7 +2,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.agents import tutor_agent
-from app.models.question import AnswerOption
+from app.models.question import AnswerOption, Difficulty
 from app.models.tutor import TutorSession, TutorSessionStatus, TutorTurn
 from app.repositories import tutor_repository
 from app.schemas.tutor import TutorAnswerRequest, TutorAnswerResponse, TutorSessionCreateRequest
@@ -28,7 +28,20 @@ def _turn_from_generated(session: TutorSession, generated: tutor_agent.Generated
 
 
 def create_session(db: Session, request: TutorSessionCreateRequest) -> TutorSession:
-    session = TutorSession(course_id=request.course_id, week_ids=request.week_ids, topic=request.topic)
+    # Column defaults only apply at flush, but the first turn reads session.difficulty immediately, so the
+    # starting state is spelled out here rather than left to the defaults.
+    session = TutorSession(
+        course_id=request.course_id,
+        week_ids=request.week_ids,
+        topic=request.topic,
+        difficulty=Difficulty.MEDIUM,
+        correct_streak=0,
+        incorrect_streak=0,
+        questions_asked=0,
+        questions_correct=0,
+        used_chunk_ids=[],
+        status=TutorSessionStatus.ACTIVE,
+    )
 
     generated = tutor_agent.generate_turn(db, request.course_id, request.week_ids, exclude_chunk_ids=[])
     if generated is None:
