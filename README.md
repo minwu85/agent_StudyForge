@@ -5,9 +5,10 @@ AI-generated quizzes, exam simulations, and a personalised tutor. See
 [docs/roadmap.md](docs/roadmap.md) for the full long-term vision (agents, RAG, OCR, memory,
 adaptive learning); this README covers what's actually built right now.
 
-## Status: Phase 7 — Personalised Memory (code complete; Phases 5-7 pending integration test)
+## Status: Phase 8 — Automatic Evaluation (v0.8; Phases 5-8 pending a live database test)
 
-A working quiz app, a full RAG pipeline, and three agents: React frontend, FastAPI backend,
+A working quiz app, a full RAG pipeline, three agents, and an evaluation framework with 116 unit
+tests: React frontend, FastAPI backend,
 PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
 which get extracted, chunked, embedded locally, and made semantically searchable; a `/study` page
 retrieves relevant material for a question and builds the exact grounded-answer prompt the
@@ -17,8 +18,9 @@ hint loop, adjusting difficulty from recent accuracy; and every completed quiz n
 per-topic learning profile that recommends what to practice next. The actual LLM calls (for study
 answers and for question generation) are left as clearly-labeled stubs by choice, not oversight
 (no API key/cost yet) — Personalised Memory needed no stub at all, since it's plain aggregation.
-**Phases 5-7 are code-complete and type-checked but not yet integration-tested against a live
-database** — Docker Desktop hit a real, diagnosed startup bug in this environment (see
+**Phases 5-8 are code-complete and their logic is unit-tested, but they have not yet been run
+against a live database** (a bug that would have broken quiz submission was found and fixed this
+way in `v0.7.1`, which is why this still matters) — Docker Desktop hit a real, diagnosed startup bug in this environment (see
 [docs/docker-desktop-setup.md](docs/docker-desktop-setup.md)'s troubleshooting table); see
 [docs/progress.md](docs/progress.md) for the full phase-by-phase build log and current
 verification status.
@@ -52,6 +54,10 @@ verification status.
   recommended difficulty) and logs wrong answers as `Mistake`s; the Progress page's new "Learning
   memory" section surfaces weak/strong topics, a one-line recommendation, and a "Practice this
   topic" button that pre-fills Quiz Setup — real aggregation and a threshold rule, no LLM involved
+- **Automatic Evaluation**: `POST /api/evaluation/run` scores your stored material (retrieval
+  hit@1/hit@5/MRR via self-retrieval, question validity/uniqueness/answer-position balance, source
+  grounding, tutor chunk coverage) and stores the numbers; pure scoring functions are separate from the
+  database-backed runner, and `python -m pytest` runs **116 database-free unit tests**
 - Scanned/image-only pages are detected and skipped (not silently dropped) — OCR itself is a
   documented stub, not implemented yet
 - A **Progress** page (`/progress`, backed by `GET /api/progress`) charting quizzes completed,
@@ -60,8 +66,9 @@ verification status.
   hand-drawn leaf decoration) applied across every page
 
 **Not yet built** (see [docs/roadmap.md](docs/roadmap.md) for the phased plan): real LLM calls for
-generation, the rest of the agent system (Exam/Analytics agents, an orchestrator), automatic
-evaluation, content-aware difficulty selection, OCR, and the coding sandbox.
+generation, the rest of the agent system (Exam/Analytics agents, an orchestrator), LLM-judged
+evaluation and a metrics page, database-backed tests, content-aware difficulty selection, OCR, and the
+coding sandbox.
 
 ## Tech stack (current)
 

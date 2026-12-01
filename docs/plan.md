@@ -76,20 +76,22 @@ flowchart TB
     S4 --> S5["v0.5 Quiz Agent"]
     S5 --> S6["v0.6 Tutor Agent"]
     S6 --> S7["v0.7 Personalised memory"]
-    S7 --> G{{"Fix Docker, live-test v0.5 to v0.7, tag v0.7.2"}}
-    G --> S8["v0.8 Automatic evaluation"]
-    S8 --> S9["v0.9 Agent infrastructure"]
+    S7 --> P["v0.7.1 Bug fix: tutor and memory tables"]
+    P --> S8["v0.8 Automatic evaluation"]
+    S8 --> G{{"Fix Docker, live-test v0.5 to v0.8, tag v0.8.1"}}
+    G --> S9["v0.9 Agent infrastructure"]
     S9 --> S10["v0.10 Coding sandbox"]
 
     classDef done fill:#e5edd9,stroke:#4f7838,color:#2b4021
     classDef unverified fill:#fef3c7,stroke:#d97706,color:#78350f
     classDef planned fill:#f5f5f4,stroke:#a8a29e,color:#44403c
-    class S1,S2,S3,S4 done
-    class S5,S6,S7 unverified
-    class S8,S9,S10 planned
+    class S1,S2,S3,S4,P done
+    class S5,S6,S7,S8 unverified
+    class S9,S10 planned
 ```
 
-Green = built and verified live. Amber = code complete but never run against a database. Grey = planned.
+Green = built and verified (`v0.7.1` by a regression test, the rest live). Amber = code complete, never run
+against a database. Grey = planned.
 
 | Version | Stage | Status | What it adds | Exit criteria |
 | --- | --- | --- | --- | --- |
@@ -100,28 +102,32 @@ Green = built and verified live. Amber = code complete but never run against a d
 | `v0.5` | Quiz Agent | built, unverified | questions generated from your documents, rule-based evaluation | generated questions are valid and quizzable |
 | `v0.6` | Tutor Agent | built, unverified | explain, ask, feedback, hint, adaptive difficulty | session runs until material is exhausted |
 | `v0.7` | Personalised Memory | built, unverified | per-topic profile, mistakes, recommendation, practice shortcut | recommendation updates after a quiz |
-| `v0.8` | Automatic Evaluation | planned | metrics for question quality, grounding, retrieval; `tests/` | metrics stored and re-runnable |
+| `v0.7.1` | Patch to stage 7 | done | tutor and memory tables registered for `create_all`; first pytest test | seeded database has every table |
+| `v0.8` | Automatic Evaluation | built, logic tested, runner unverified | metrics for question quality, grounding, retrieval, tutor coverage; 116 unit tests | metrics stored and re-runnable against a real database |
 | `v0.9` | Advanced Agent Infrastructure | planned | orchestrator, tool registry, agent state, run logging | one request routed to the right agent, with a logged run |
 | `v0.10` | Optional Coding Sandbox | planned, optional | code questions, sandboxed runner | only if everything above is solid |
 
 ## 4. Recommended order from here
 
-1. **Unblock Docker, then live-test `v0.5` to `v0.7`** and record the result as `v0.7.2` (`v0.7.1` was used for a bug fix found without a database). Three
-   stages are stacked on code that has never run; every further stage raises the cost of finding a
-   bug. Steps: restart Windows (see [docker-desktop-setup.md](docker-desktop-setup.md)), start the
-   database, seed, upload a PDF, exercise generate-questions, a tutor session, and a quiz that feeds
-   the memory profile, and capture screenshots for the web log.
-2. **`v0.8` Automatic Evaluation** next, because it is the safety net for everything after it, and most of
-   it needs no LLM: retrieval hit-rate on a known PDF, grounding overlap, question-validity rate.
+1. **Unblock Docker, then live-test `v0.5` to `v0.8`** and record the result as `v0.8.1`. Four stages
+   are stacked on code that has never run against a database (`v0.7.1` already showed this hides
+   real bugs: a missing-table bug that would have broken quiz submission). Steps: restart Windows (see
+   [docker-desktop-setup.md](docker-desktop-setup.md)), start the database, seed, upload a PDF, exercise
+   generate-questions, a tutor session, a quiz that feeds the memory profile, and
+   `POST /api/evaluation/run`, then capture screenshots for the web log. This is now the most valuable
+   next step.
+2. ~~`v0.8` Automatic Evaluation~~ built (logic tested). Its first real job is step 1: the evaluation
+   run gives the live test a set of numbers to look at, not just "it didn't crash".
 3. **Decision gate: connect a real LLM?** (Claude Haiku 4.5 was named as the target.) It needs an API
    key and costs money, so it is your call. Because generation is isolated to
    `rag/generation.py::generate_answer` and `agents/quiz_agent.py::_build_cloze_question`, the swap is
-   small, and `v0.8` metrics will show whether it actually improved quality.
+   small, and the `v0.8` metrics will show whether it actually improved quality.
 4. **`v0.9`** orchestrator and tool layer, once two or more agents genuinely need routing.
 5. **`v0.10`** sandbox only if time allows.
 
-Cross-cutting backlog (no stage yet): Alembic migrations (today `seed.py` drops everything), automated
-tests (none exist), real users/auth (memory and progress are one global profile), per-course filters on
+Cross-cutting backlog (no stage yet): Alembic migrations (today `seed.py` drops everything), database-backed
+and API tests (the 116 unit tests need no database; scoring in `submit_quiz` / `submit_answer` is untested
+until Docker runs), a metrics page in the web app, real users/auth (memory and progress are one global profile), per-course filters on
 progress, OCR, a background queue for large PDFs.
 
 ## 5. Working agreement for every stage
@@ -169,7 +175,7 @@ Standing rules, from the project owner:
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Docker Desktop will not start | three stages cannot be live-tested | documented root cause, restart Windows, `v0.7.2` follow-up |
+| Docker Desktop will not start | four stages cannot be live-tested | documented root cause, restart Windows, `v0.8.1` follow-up |
 | Stubs read as finished features | misleading demos | every stub is labelled in the UI, API response, and docs |
-| No automated tests | regressions go unnoticed | `v0.8` adds `tests/` |
+| Few automated tests | regressions go unnoticed | 116 unit tests exist since `v0.8` (mutation-checked); database-backed tests still missing |
 | One global profile | "personalised" is single-user only | documented limitation; multi-user is a later stage |
