@@ -1,0 +1,102 @@
+# Versions & History Map
+
+How StudyForge's history is cut so a mistake can be found by comparing **before** and **after**.
+Every roadmap stage is one commit and one annotated git tag; the web UI has its own version track.
+
+## The two tracks
+
+| Track | Tag format | Rule | Where it's described |
+| --- | --- | --- | --- |
+| **Stage** (whole project) | `v0.N` | roadmap stage N = version `0.N` (stage 2 = `v0.2`, stage 7 = `v0.7`, stage 10 = `v0.10`) | this file, [progress.md](progress.md) |
+| **Web** (UI / UX) | `web-v0.1.x` | starts at `0.1.0`; every web improvement bumps it | [web_log.md](web_log.md), [web_design.md](web_design.md) |
+
+A web change often ships inside a stage commit (the Tutor page is both stage `v0.6` and web `0.1.2`),
+so the two tags can point at the same commit. Think of `v0.N` as "what the system can do" and
+`web-v0.1.x` as "how the interface looks and behaves".
+
+## Stage track
+
+| Version | Stage | Commit | Date | Verification |
+| --- | --- | --- | --- | --- |
+| `v0.1` | 1 - Basic Quiz Platform | `1e50816` (MVP built in `12ffcf7`) | 2026-09-19 | verified live (curl + browser) |
+| `v0.2` | 2 - Question Database | `90e600b` | 2026-09-19 | verified live |
+| `v0.3` | 3 - Document Pipeline | `7f64efd` | 2026-09-19 | verified live (test PDF) |
+| `v0.4` | 4 - RAG (generation stubbed) | `84e0a06` | 2026-09-19 | verified live |
+| `v0.5` | 5 - Quiz Agent | `7b7e665` | 2026-09-21 | **code complete, not live-tested** |
+| `v0.6` | 6 - Tutor Agent | `eaeb832` | 2026-09-27 | **code complete, not live-tested** |
+| `v0.7` | 7 - Personalised Memory | `ec6e769` | 2026-09-29 | **code complete, not live-tested** |
+| `v0.8` | 8 - Automatic Evaluation | planned | | |
+| `v0.9` | 9 - Advanced Agent Infrastructure | planned | | |
+| `v0.10` | 10 - Optional Coding Sandbox | planned | | |
+
+"Not live-tested" means the backend imports and every route registers, and the frontend
+type-checks, but nothing has run against a real database yet, because Docker Desktop will not start
+on this machine (see [docker-desktop-setup.md](docker-desktop-setup.md)). When that's fixed, the live
+test results are recorded as a patch version, `v0.7.1`, rather than by editing the stage commits.
+
+The design pass (`web-v0.1.0`, commit `9d6f2dd`) sits between `v0.4` and `v0.5`; it is not a roadmap stage.
+
+## Web track
+
+| Version | Commit | Stage it shipped with | Change |
+| --- | --- | --- | --- |
+| `web-v0.1.0` | `9d6f2dd` | (design pass) | Leaf palette, sidebar shell, botanical decoration, Home, Progress page |
+| `web-v0.1.1` | `7b7e665` | v0.5 | Quiz Agent panel on Quiz Setup |
+| `web-v0.1.2` | `eaeb832` | v0.6 | Tutor page, nav item, Home card |
+| `web-v0.1.3` | `ec6e769` | v0.7 | Learning-memory panel; Quiz Setup pre-fill from URL |
+
+Later web versions are appended to [web_log.md](web_log.md) as they ship.
+
+## Finding an error: compare before and after
+
+```bash
+# every stage and web version, in order
+git log --oneline --decorate
+
+# what did stage 5 change relative to stage 4? (files only, then full diff)
+git diff v0.4 v0.5 --stat
+git diff v0.4 v0.5
+
+# only the frontend part of that change
+git diff v0.4 v0.5 -- frontend/
+
+# look at one stage on its own
+git show v0.6 --stat
+
+# look around at the old code without touching your work (detached HEAD), then come back
+git switch --detach v0.4
+git switch main
+
+# "it worked in v0.4 and is broken in v0.7": let git binary-search the stages
+git bisect start v0.7 v0.4      # bad first, then good
+# ...test, then `git bisect good` or `git bisect bad` until it names the commit...
+git bisect reset
+```
+
+To undo a bad stage, `git revert <commit>` adds a new commit that cancels it and keeps the record;
+`git reset --hard v0.4` jumps back to a tag but discards later local work, so it is your call, not
+something done automatically.
+
+## Commit rules for this repository
+
+1. **Only your identity.** Commits and tags are authored by `minwu85 <min.wu188@gmail.com>` (the
+   repository's git config). Nothing is committed or pushed under Claude's identity, and no
+   `Co-Authored-By: Claude` or "generated with" trailer is added.
+2. **One commit per stage, then push.** When a stage is done: update docs, commit, create the
+   `v0.N` tag, push the branch and the tag.
+3. **Docs can be their own commit** (like the one that added this file), so a docs-only change never
+   hides inside a code change when you diff.
+4. **Web change = web version.** Bump `web-v0.1.x`, add an entry to [web_log.md](web_log.md) in the
+   same commit, and update [web_design.md](web_design.md) if tokens or pages changed.
+5. **History is append-only.** Already-pushed commits are never rewritten or force-pushed. A
+   misleading subject is clarified in the tag message instead of editing the commit.
+6. **Commit subject format:** `vX.Y: <stage name> - <one-line summary>` for stages,
+   `web-vX.Y.Z: <summary>` for web changes, `docs: <summary>` for docs-only commits.
+
+## Known history notes
+
+- `eaeb832` (tag `v0.6`) has the subject "debug, start phase 6 ...", but it contains the whole Tutor Agent stage.
+- `ec6e769` (tag `v0.7`) has the subject "done phase 6, start phase 7 ...", but it contains the whole
+  Personalised Memory stage, the Docker root-cause write-up, and the Phase 7 docs.
+- Both subjects were already pushed, so they stay as they are; the annotated tags carry the accurate description
+  (`git tag -n3 v0.6 v0.7`).

@@ -83,6 +83,10 @@ agent_StudyForge/
     ├── frontend.md           Frontend architecture, page/data flow, setup
     ├── docker-desktop-setup.md   Installing & running Docker Desktop for this project
     ├── progress.md           Phase-by-phase build log (what's done, what's next)
+    ├── plan.md               Overall plan: map outline, flowcharts, stage roadmap, decisions, risks
+    ├── versions.md           Stage = version (v0.N), commit map, how to compare before/after
+    ├── web_design.md         Web style guide: tokens, page map, user-flow flowcharts, charts
+    ├── web_log.md            Versioned log of web UI changes, challenges and solutions
     └── roadmap.md            Full original project vision and phased roadmap
 ```
 
@@ -124,4 +128,8 @@ Open **http://localhost:5173**. The API is at `http://localhost:8000` (interacti
 - [docs/frontend.md](docs/frontend.md) — pages, data flow, folder structure
 - [docs/docker-desktop-setup.md](docs/docker-desktop-setup.md) — Docker Desktop install/start/troubleshooting
 - [docs/progress.md](docs/progress.md) — phase-by-phase build log
+- [docs/plan.md](docs/plan.md) — overall plan with flowcharts, stage roadmap, decisions, risks
+- [docs/versions.md](docs/versions.md) — stage = version (`v0.1`..`v0.10`), git tags, before/after recipes
+- [docs/web_design.md](docs/web_design.md) — web style guide, page map, flowcharts, charts
+- [docs/web_log.md](docs/web_log.md) — web UI version log (`web-v0.1.x`): changes, challenges, solutions
 - [docs/roadmap.md](docs/roadmap.md) — the full agentic-AI vision and every future phase

@@ -3,20 +3,22 @@
 A running log of what's actually been built, phase by phase, against the plan in
 [roadmap.md](roadmap.md). Each entry says what was added, the key files, and how it was
 verified. For current-state architecture docs (not a log), see [backend.md](backend.md) and
-[frontend.md](frontend.md).
+[frontend.md](frontend.md). Stage N is project version `0.N` (a git tag per stage) — see
+[versions.md](versions.md) for the commit map and how to compare before/after, [plan.md](plan.md)
+for the overall plan, and [web_log.md](web_log.md) for the web UI's own version history.
 
-| Phase | Name | Status |
-| --- | --- | --- |
-| 1 | Basic Quiz Platform | ✅ Done |
-| 2 | Question Database | ✅ Done |
-| 3 | Document Pipeline | ✅ Done |
-| 4 | RAG | ⚠️ Done (generation stubbed) |
-| 5 | Quiz Agent | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
-| 6 | Tutor Agent | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
-| 7 | Personalised Memory | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
-| 8 | Automatic Evaluation | ⬜ Not started |
-| 9 | Advanced Agent Infrastructure | ⬜ Not started |
-| 10 | Optional Coding Sandbox | ⬜ Not started |
+| Version | Phase | Name | Status |
+| --- | --- | --- | --- |
+| `v0.1` | 1 | Basic Quiz Platform | ✅ Done |
+| `v0.2` | 2 | Question Database | ✅ Done |
+| `v0.3` | 3 | Document Pipeline | ✅ Done |
+| `v0.4` | 4 | RAG | ⚠️ Done (generation stubbed) |
+| `v0.5` | 5 | Quiz Agent | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
+| `v0.6` | 6 | Tutor Agent | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
+| `v0.7` | 7 | Personalised Memory | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
+| `v0.8` | 8 | Automatic Evaluation | ⬜ Not started |
+| `v0.9` | 9 | Advanced Agent Infrastructure | ⬜ Not started |
+| `v0.10` | 10 | Optional Coding Sandbox | ⬜ Not started |
 
 ---
 

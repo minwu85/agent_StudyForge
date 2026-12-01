@@ -1,0 +1,166 @@
+# Overall Plan
+
+The one-page map of StudyForge: what exists, how it fits together, and what comes next. The long-term
+vision is [roadmap.md](roadmap.md); the build log is [progress.md](progress.md); the stage-to-git
+mapping is [versions.md](versions.md); the look of the web app is [web_design.md](web_design.md).
+Diagrams are Mermaid, so GitHub renders them.
+
+## 1. Map outline
+
+```mermaid
+mindmap
+  root((StudyForge))
+    Learn
+      Documents upload
+      Study questions
+      Tutor loop
+    Practice
+      Quiz setup
+      Timed exam
+      Results and review
+      Quiz Agent questions
+    Know yourself
+      Progress charts
+      Learning memory
+      Recommendations
+    Platform
+      FastAPI layers
+      RAG pipeline
+      Agents
+      PostgreSQL and pgvector
+    Looks
+      Leaf design system
+      Web log
+```
+
+## 2. How the system fits together today
+
+```mermaid
+flowchart TB
+    subgraph FE["Frontend - React, TypeScript, Tailwind"]
+        Pages["Pages: Home, Documents, Study, Tutor, Quiz Setup, Quiz, Results, Progress"]
+    end
+    subgraph BE["Backend - FastAPI"]
+        Routes["api/routes - HTTP only"]
+        Services["services - business rules"]
+        Agents["agents - Quiz, Evaluation, Tutor"]
+        RAG["rag - extract, chunk, embed, retrieve"]
+        Repos["repositories - the only SQL"]
+    end
+    DB[("PostgreSQL + pgvector")]
+    Files[("storage/documents - PDFs on disk")]
+
+    Pages -->|"REST /api"| Routes
+    Routes --> Services
+    Services --> Agents
+    Services --> RAG
+    Services --> Repos
+    Agents --> RAG
+    Agents --> Repos
+    RAG --> DB
+    Repos --> DB
+    Services --> Files
+```
+
+Two things are deliberately stubbed rather than missing by accident: **LLM generation** (the Study
+answer returns the closest passage; Quiz/Tutor questions are built by a local cloze heuristic) and
+**OCR** (scanned pages are detected and counted, not read). Everything around them is real.
+
+## 3. Stage roadmap and status
+
+```mermaid
+flowchart LR
+    S1["v0.1 Quiz platform"] --> S2["v0.2 Question DB"] --> S3["v0.3 Document pipeline"] --> S4["v0.4 RAG"] --> S5["v0.5 Quiz Agent"] --> S6["v0.6 Tutor Agent"] --> S7["v0.7 Memory"] --> G{{"Docker fixed? live-test v0.5 to v0.7, tag v0.7.1"}} --> S8["v0.8 Automatic evaluation"] --> S9["v0.9 Agent infrastructure"] --> S10["v0.10 Coding sandbox"]
+
+    classDef done fill:#e5edd9,stroke:#4f7838,color:#2b4021
+    classDef unverified fill:#fef3c7,stroke:#d97706,color:#78350f
+    classDef planned fill:#f5f5f4,stroke:#a8a29e,color:#44403c
+    class S1,S2,S3,S4 done
+    class S5,S6,S7 unverified
+    class S8,S9,S10 planned
+```
+
+Green = built and verified live. Amber = code complete but never run against a database. Grey = planned.
+
+| Version | Stage | Status | What it adds | Exit criteria |
+| --- | --- | --- | --- | --- |
+| `v0.1` | Basic Quiz Platform | done | timed exam, server-side scoring, review | quiz flow works end to end |
+| `v0.2` | Question Database | done | course, week, topic, difficulty filters | filters combine correctly |
+| `v0.3` | Document Pipeline | done (OCR stub) | PDF to chunks to embeddings to pgvector | uploaded PDF is searchable |
+| `v0.4` | RAG | done (LLM stub) | retriever, grounded prompt, Study page | answer cites retrieved sources |
+| `v0.5` | Quiz Agent | built, unverified | questions generated from your documents, rule-based evaluation | generated questions are valid and quizzable |
+| `v0.6` | Tutor Agent | built, unverified | explain, ask, feedback, hint, adaptive difficulty | session runs until material is exhausted |
+| `v0.7` | Personalised Memory | built, unverified | per-topic profile, mistakes, recommendation, practice shortcut | recommendation updates after a quiz |
+| `v0.8` | Automatic Evaluation | planned | metrics for question quality, grounding, retrieval; `tests/` | metrics stored and re-runnable |
+| `v0.9` | Advanced Agent Infrastructure | planned | orchestrator, tool registry, agent state, run logging | one request routed to the right agent, with a logged run |
+| `v0.10` | Optional Coding Sandbox | planned, optional | code questions, sandboxed runner | only if everything above is solid |
+
+## 4. Recommended order from here
+
+1. **Unblock Docker, then live-test `v0.5` to `v0.7`** and record the result as `v0.7.1`. Three
+   stages are stacked on code that has never run; every further stage raises the cost of finding a
+   bug. Steps: restart Windows (see [docker-desktop-setup.md](docker-desktop-setup.md)), start the
+   database, seed, upload a PDF, exercise generate-questions, a tutor session, and a quiz that feeds
+   the memory profile, and capture screenshots for the web log.
+2. **`v0.8` Automatic Evaluation** next, because it is the safety net for everything after it, and most of
+   it needs no LLM: retrieval hit-rate on a known PDF, grounding overlap, question-validity rate.
+3. **Decision gate: connect a real LLM?** (Claude Haiku 4.5 was named as the target.) It needs an API
+   key and costs money, so it is your call. Because generation is isolated to
+   `rag/generation.py::generate_answer` and `agents/quiz_agent.py::_build_cloze_question`, the swap is
+   small, and `v0.8` metrics will show whether it actually improved quality.
+4. **`v0.9`** orchestrator and tool layer, once two or more agents genuinely need routing.
+5. **`v0.10`** sandbox only if time allows.
+
+Cross-cutting backlog (no stage yet): Alembic migrations (today `seed.py` drops everything), automated
+tests (none exist), real users/auth (memory and progress are one global profile), per-course filters on
+progress, OCR, a background queue for large PDFs.
+
+## 5. Working agreement for every stage
+
+```mermaid
+flowchart TD
+    A["Plan the stage: read the roadmap, decide what is real and what is stubbed"] --> B["Build backend and frontend"]
+    B --> C["Static checks: import the app, run tsc"]
+    C --> D{"Docker running?"}
+    D -->|"yes"| E["Live verify with curl and the browser pane"]
+    D -->|"no"| F["Mark the stage 'not live-tested' honestly"]
+    E --> G["Docs: progress, backend, frontend, web_log if the UI changed"]
+    F --> G
+    G --> H["Commit as the user, never as Claude"]
+    H --> I["Tag vN, plus a web tag if the UI changed"]
+    I --> J["Push branch and tags"]
+    J --> K{"Bug found later?"}
+    K -->|"yes"| L["git diff between tags, or git bisect; fix as a patch version"]
+    K -->|"no"| M["Next stage"]
+```
+
+Standing rules, from the project owner:
+
+- Stage N becomes version `0.N`; commit and push after each stage, one commit per stage, so history
+  can be revised in pieces and an error located by looking before and after.
+- All commits and pushes use the owner's identity only.
+- Every web improvement is recorded in [web_log.md](web_log.md) (main change, challenges and
+  improvements, solutions); style, flowcharts and charts are kept in [web_design.md](web_design.md).
+- Each stage's problems and their solutions are written down in [progress.md](progress.md).
+- Searching online and using agents or skills to improve content is allowed whenever it helps.
+
+## 6. Decisions made so far
+
+| Decision | Choice | Why | Revisit when |
+| --- | --- | --- | --- |
+| Database | PostgreSQL + pgvector in one container | one store for relational and vector data | scale or hosting needs change |
+| Embeddings | local `all-MiniLM-L6-v2` (384 dims) | free, offline, no key | retrieval quality metrics (`v0.8`) say otherwise |
+| LLM generation | stubbed | no key or cost yet | the owner approves an API key |
+| OCR | stubbed | no scanned test document yet | a real scanned PDF is needed |
+| Migrations | none, `seed.py` resets the schema | single developer, no data worth keeping | data must survive a schema change |
+| Charts | hand-rolled SVG/CSS | data is tiny, no dependency needed | per-week or multi-course charts arrive |
+| Users | none, one global profile | out of scope until much later | multi-user is wanted |
+
+## 7. Risks
+
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| Docker Desktop will not start | three stages cannot be live-tested | documented root cause, restart Windows, `v0.7.1` follow-up |
+| Stubs read as finished features | misleading demos | every stub is labelled in the UI, API response, and docs |
+| No automated tests | regressions go unnoticed | `v0.8` adds `tests/` |
+| One global profile | "personalised" is single-user only | documented limitation; multi-user is a later stage |
