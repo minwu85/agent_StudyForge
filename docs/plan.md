@@ -80,19 +80,21 @@ flowchart TB
     P --> S8["v0.8 Automatic evaluation"]
     S8 --> S9["v0.9 Agent infrastructure"]
     S9 --> S10["v0.10 Coding sandbox"]
-    S10 --> G{{"Fix Docker, live-test v0.5 to v0.10, tag v0.10.1"}}
+    S10 --> S11["v0.11 SQLite integration tests: 4 bugs fixed"]
+    S11 --> G{{"Fix Docker, live-test on Postgres, tag v0.11.1"}}
     G --> N["Next: decide on a real LLM, then the backlog"]
 
     classDef done fill:#e5edd9,stroke:#4f7838,color:#2b4021
     classDef unverified fill:#fef3c7,stroke:#d97706,color:#78350f
     classDef planned fill:#f5f5f4,stroke:#a8a29e,color:#44403c
-    class S1,S2,S3,S4,P done
+    class S1,S2,S3,S4,P,S11 done
     class S5,S6,S7,S8,S9,S10 unverified
     class N planned
 ```
 
-Green = built and verified (`v0.7.1` by a regression test, the rest live). Amber = code complete, never run
-against a database. Grey = planned.
+Green = built and verified (`v0.7.1` by a regression test, `v0.11` by SQLite integration tests, the rest live).
+Amber = code complete and now run against SQLite (not Postgres). Grey = planned. After `v0.11` the amber stages'
+database code has run for real on SQLite, which found four bugs; Postgres itself is still unverified.
 
 | Version | Stage | Status | What it adds | Exit criteria |
 | --- | --- | --- | --- | --- |
@@ -106,13 +108,15 @@ against a database. Grey = planned.
 | `v0.7.1` | Patch to stage 7 | done | tutor and memory tables registered for `create_all`; first pytest test | seeded database has every table |
 | `v0.8` | Automatic Evaluation | built, logic tested, runner unverified | metrics for question quality, grounding, retrieval, tutor coverage; first unit tests | metrics stored and re-runnable against a real database |
 | `v0.9` | Advanced Agent Infrastructure | built, logic and UI tested with fakes, never run against a database | orchestrator, tool registry, agent run log, Assistant page; 196 tests | one request routed to the right agent, with a logged run |
-| `v0.10` | Optional Coding Sandbox | built (off by default), runner proven with real processes, never run against a database | coding problems, a time-limited runner, a harness that judges functions against hidden tests, rule-based feedback, the Coding page; 253 tests | a submission is judged, stored and explained; **not** isolated enough for untrusted code |
+| `v0.10` | Optional Coding Sandbox | built (off by default), runner proven with real processes, now also run through the API on SQLite | coding problems, a time-limited runner, a harness that judges functions against hidden tests, rule-based feedback, the Coding page; 253 tests | a submission is judged, stored and explained; **not** isolated enough for untrusted code |
+| `v0.11` | Database-backed integration tests (beyond the roadmap) | done | the real repositories, services and API routes against in-memory SQLite, plus compiled Postgres SQL checks; 327 tests; found and fixed 4 real bugs | a seeded database supports every flow; Postgres still to be confirmed live |
 
 ## 4. Recommended order from here
 
-1. **Unblock Docker, then live-test `v0.5` to `v0.10`** and record the result as `v0.10.1`. Six stages
-   are stacked on code that has never run against a database (`v0.7.1` already showed this hides
-   real bugs: a missing-table bug that would have broken quiz submission). Steps: restart Windows (see
+1. **Unblock Docker, then live-test on Postgres** and record the result as `v0.11.1`. `v0.11` already ran every
+   stage's database code on SQLite and found four real bugs (quiz submission, tutor start and document delete were
+   all broken), so the live test should now find fewer, but SQLite is not Postgres: pgvector search, the real
+   embedding model and native enum/JSON behaviour are still unverified. Steps: restart Windows (see
    [docker-desktop-setup.md](docker-desktop-setup.md)), start the database, seed, upload a PDF, exercise
    generate-questions, a tutor session, a quiz that feeds the memory profile,
    `POST /api/evaluation/run`, the Assistant (one message per intent), and, with
@@ -131,9 +135,9 @@ against a database. Grey = planned.
    [backend.md](backend.md#coding-sandbox-phase-10)); a container-based runner is the real fix and needs Docker
    working, which is one more reason step 1 comes first.
 
-Cross-cutting backlog (no stage yet): Alembic migrations (today `seed.py` drops everything), database-backed
-and API tests (the 253 unit tests need no database; scoring in `submit_quiz` / `submit_answer` and saving
-coding submissions are untested until Docker runs), pages for the evaluation metrics, the agent run log and
+Cross-cutting backlog (no stage yet): Alembic migrations (today `seed.py` drops everything, and a changed
+foreign-key rule needs a reseed), tests that run on Postgres itself (the 74 integration tests use SQLite, so pgvector
+search, the real embedding model and native enum/JSON behaviour are unchecked), pages for the evaluation metrics, the agent run log and
 coding submission history, real users/auth (memory and progress are one global profile), per-course filters on
 progress, week-aware requests in the Assistant, the roadmap's Exam and Analytics agents, an isolated
 (container) code runner, OCR, a background queue for large PDFs.
@@ -183,9 +187,10 @@ Standing rules, from the project owner:
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Docker Desktop will not start | six stages cannot be live-tested | documented root cause, restart Windows, `v0.10.1` follow-up |
+| Docker Desktop will not start | nothing can be checked against Postgres | documented root cause, restart Windows, `v0.11.1` follow-up; meanwhile `v0.11` runs everything on SQLite |
+| SQLite is not Postgres | a pass on SQLite could still fail on Postgres (pgvector, native enums, stricter types) | Postgres-dialect SQL is compiled and inspected in tests; the live run is still required |
 | The coding runner is not isolated | whoever can reach the backend with execution enabled can run code as the backend's user | off by default, documented threat model, "not for untrusted code or a networked backend", a container runner as the real fix |
 | Stubs read as finished features | misleading demos | every stub is labelled in the UI, API response, and docs |
-| Few automated tests | regressions go unnoticed | 196 unit tests exist since `v0.9` (mutation-checked); database-backed tests still missing |
+| Fakes hide real bugs | unit tests passed while quiz submission, tutor start and document delete were broken | 74 integration tests run the real code and SQL (`v0.11`); 327 tests in all, mutation-checked |
 | Rule-based routing misreads some phrasings | the Assistant sends a request to the wrong agent or says it doesn't understand | 43 labelled phrasings are held at 100%; known misroutes are pinned and documented; an LLM fallback is the real fix |
 | One global profile | "personalised" is single-user only | documented limitation; multi-user is a later stage |

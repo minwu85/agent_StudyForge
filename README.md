@@ -5,10 +5,10 @@ AI-generated quizzes, exam simulations, and a personalised tutor. See
 [docs/roadmap.md](docs/roadmap.md) for the full long-term vision (agents, RAG, OCR, memory,
 adaptive learning); this README covers what's actually built right now.
 
-## Status: Phase 10 — Coding Sandbox (v0.10, all ten roadmap stages built; Phases 5-10 pending a live database test)
+## Status: all ten roadmap stages built (v0.10) + database-backed tests (v0.11); not yet run on Postgres
 
 A working quiz app, a full RAG pipeline, three agents behind an orchestrator and tool registry, and an
-evaluation framework, an optional coding sandbox and 253 unit tests: React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
+evaluation framework, an optional coding sandbox and 327 tests: React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
 which get extracted, chunked, embedded locally, and made semantically searchable; a `/study` page
 retrieves relevant material for a question and builds the exact grounded-answer prompt the
 roadmap describes; the Quiz Agent turns those same uploaded documents into new practice questions;
@@ -17,9 +17,11 @@ hint loop, adjusting difficulty from recent accuracy; and every completed quiz n
 per-topic learning profile that recommends what to practice next. The actual LLM calls (for study
 answers and for question generation) are left as clearly-labeled stubs by choice, not oversight
 (no API key/cost yet) — Personalised Memory needed no stub at all, since it's plain aggregation.
-**Phases 5-10 are code-complete and their logic is unit-tested, but they have not yet been run
-against a live database** (a bug that would have broken quiz submission was found and fixed this
-way in `v0.7.1`, which is why this still matters) — Docker Desktop hit a real, diagnosed startup bug in this environment (see
+**The database code of every stage now runs against real SQL on SQLite** (`v0.11`: 74 integration
+tests), which found and fixed four bugs that the unit tests could not see (quiz submission, starting a tutor
+session and deleting a document were all broken). **It has not yet run on Postgres**, so pgvector search,
+the real embedding model and native enum/JSON behaviour are still unverified — Docker Desktop hit a real,
+diagnosed startup bug in this environment (see
 [docs/docker-desktop-setup.md](docs/docker-desktop-setup.md)'s troubleshooting table); see
 [docs/progress.md](docs/progress.md) for the full phase-by-phase build log and current
 verification status.
@@ -56,7 +58,7 @@ verification status.
 - **Automatic Evaluation**: `POST /api/evaluation/run` scores your stored material (retrieval
   hit@1/hit@5/MRR via self-retrieval, question validity/uniqueness/answer-position balance, source
   grounding, tutor chunk coverage) and stores the numbers; pure scoring functions are separate from the
-  database-backed runner, and `python -m pytest` runs **253 database-free unit tests**
+  database-backed runner, and `python -m pytest` runs **327 tests** (253 unit, 74 integration on in-memory SQLite) with no Postgres or Docker needed
 - **Agent infrastructure and the Assistant**: `POST /api/agent/chat` takes a request in plain words,
   an orchestrator picks the Study, Quiz or Tutor agent (or the learning memory) with rule-based intent
   rules, calls tools through a registry, and stores a run log of every step. The `/assistant` page shows the
@@ -76,7 +78,7 @@ verification status.
 
 **Not yet built** (see [docs/roadmap.md](docs/roadmap.md) for the phased plan): real LLM calls for
 generation, a container-isolated code runner, the roadmap's Exam and Analytics agents, an LLM fallback for ambiguous requests, LLM-judged
-evaluation, pages for the evaluation metrics and the agent run log, database-backed tests,
+evaluation, pages for the evaluation metrics and the agent run log, tests that run on Postgres itself,
 content-aware difficulty selection, OCR, and the coding sandbox.
 
 ## Tech stack (current)
@@ -137,6 +139,14 @@ npm run dev
 
 Open **http://localhost:5173**. The API is at `http://localhost:8000` (interactive docs at
 `http://localhost:8000/docs`).
+
+**Run the tests** (no Postgres or Docker needed; the integration tests use in-memory SQLite):
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
 
 **Optional: the coding sandbox** is switched off until you set `CODE_EXECUTION_ENABLED=true` in `backend/.env` and
 restart the backend. Read the [threat model](docs/backend.md#coding-sandbox-phase-10) first: it runs code on the

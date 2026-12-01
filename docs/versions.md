@@ -29,11 +29,13 @@ so the two tags can point at the same commit. Think of `v0.N` as "what the syste
 | `v0.8` | 8 - Automatic Evaluation | the commit tagged `v0.8` | 2026-12-01 | **logic tested (116 unit tests, mutation-checked); runner not run against a database** |
 | `v0.9` | 9 - Advanced Agent Infrastructure | the commit tagged `v0.9` | 2026-12-02 | **logic and UI tested with fakes (196 unit tests, mutation-checked; page checked against a mock backend); never run against a database** |
 | `v0.10` | 10 - Optional Coding Sandbox | the commit tagged `v0.10` | 2026-12-02 | **runner safety properties proven with real processes (253 unit tests, mutation-checked); page checked against a mock running the real grader; off by default; never run against a database** |
+| `v0.11` | 11 - Database-backed integration tests (beyond the roadmap) | the commit tagged `v0.11` | 2026-12-02 | **74 integration tests on SQLite (327 in all, mutation-checked); found and fixed 4 real bugs; not Postgres** |
 
-"Not live-tested" means the backend imports and every route registers, and the frontend
-type-checks, but nothing has run against a real database yet, because Docker Desktop will not start
-on this machine (see [docker-desktop-setup.md](docker-desktop-setup.md)). When that's fixed, the live
-test results for `v0.5` to `v0.10` are recorded as a patch version, `v0.10.1`, rather than by editing
+"Not live-tested" means the code has not run against **Postgres**, because Docker Desktop will not start on
+this machine (see [docker-desktop-setup.md](docker-desktop-setup.md)). Until `v0.11` that also meant it had never
+run against any database; since then the database code of every stage has run against in-memory SQLite, which
+found four bugs (see [progress.md](progress.md)). When that's fixed, the live
+test results are recorded as a patch version, `v0.11.1`, rather than by editing
 the stage commits. (`v0.7.1` was already used for a bug found without a database; see
 [progress.md](progress.md).)
 
