@@ -473,6 +473,18 @@ uvicorn app.main:app --reload --port 8000
 
 ## Running tests
 
-No automated tests exist yet for the backend (Phase 1 MVP was verified manually via `curl` and
-an end-to-end browser walkthrough). `tests/unit`, `tests/integration`, and `tests/evaluation`
-are on the roadmap for a later phase, once there's non-trivial logic worth covering beyond CRUD.
+```bash
+cd backend
+venv\Scripts\activate
+pip install -r requirements-dev.txt     # requirements.txt + pytest
+python -m pytest -q                      # config in backend/pytest.ini (testpaths=tests, pythonpath=.)
+```
+
+Tests live in `backend/tests/unit/` and need **no database** (they test pure logic). Stages 1 to 4
+were verified manually via `curl` and a browser walkthrough; automated tests start at `v0.7.1`.
+
+**Model registry rule.** `seed.py` creates tables with `Base.metadata.create_all`, which only sees
+models that have been imported. Every new `models/*.py` must be imported in
+`app/models/__init__.py`, or its table silently won't exist. `tests/unit/test_model_registry.py`
+guards this: it lists the expected tables and fails if one is missing (it caught exactly this bug
+for the tutor and memory models, fixed in `v0.7.1`, see [progress.md](progress.md)).

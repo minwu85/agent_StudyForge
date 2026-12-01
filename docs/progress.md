@@ -16,6 +16,7 @@ for the overall plan, and [web_log.md](web_log.md) for the web UI's own version 
 | `v0.5` | 5 | Quiz Agent | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
 | `v0.6` | 6 | Tutor Agent | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
 | `v0.7` | 7 | Personalised Memory | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
+| `v0.7.1` | 7 (patch) | Register tutor/memory models so their tables are created | ✅ Fixed, regression test added |
 | `v0.8` | 8 | Automatic Evaluation | ⬜ Not started |
 | `v0.9` | 9 | Advanced Agent Infrastructure | ⬜ Not started |
 | `v0.10` | 10 | Optional Coding Sandbox | ⬜ Not started |
@@ -294,6 +295,42 @@ bank) — only quiz submissions update `LearningProfile` for now.
 **Verification status:** same as Phases 5 and 6 — backend imports cleanly with the new route
 registered, frontend type-checks clean, but not yet exercised against a live database. See the
 Docker Desktop note below for why, and what's needed to unblock it.
+
+---
+
+## v0.7.1 — Patch: tutor and memory tables were never created ✅
+
+A bug in stages 6 and 7 found **without a database**, by asking "what does `seed.py` actually
+create?" while planning stage 8.
+
+**Problem.** `seed.py` builds the schema with `Base.metadata.create_all`, which only knows about
+models that have been *imported*. `app/models/__init__.py` listed course, document, question and
+quiz models, but the v0.6 `tutor` models and the v0.7 `memory` models were never added. On a
+freshly seeded database the tables `tutor_sessions`, `tutor_turns`, `learning_profiles` and
+`mistakes` would not exist. Consequences, none of which any earlier check could see:
+- `POST /api/tutor/sessions` would fail ("relation does not exist");
+- worse, v0.7 made `quiz_service.submit_quiz` call `memory_service.record_quiz_result`, which writes
+  `learning_profiles` / `mistakes` — so **submitting a quiz would return a 500**, breaking the
+  oldest feature in the app. The import check and `tsc` both passed, because the code is
+  syntactically fine; only a live run (blocked by Docker) or this kind of audit exposes it.
+
+**Solution.**
+1. Wrote a regression test first (`backend/tests/unit/test_model_registry.py`): import exactly what
+   `seed.py` imports, then assert all 11 expected tables are on `Base.metadata`. Ran it against the
+   unfixed code and it failed naming exactly the four missing tables.
+2. Registered `LearningProfile`, `Mistake`, `TutorSession`, `TutorSessionStatus` and `TutorTurn` in
+   `app/models/__init__.py` (with a docstring saying every model module must be imported there).
+3. Re-ran: 1 passed; the app still imports with all routes registered.
+
+**Why a patch version.** The fix is one small commit tagged `v0.7.1`, so
+`git diff v0.7 v0.7.1` shows precisely what was wrong and nothing else.
+
+**What this does and doesn't prove.** The tables will now be *created*. It does not prove the tutor,
+memory or quiz-agent code works against Postgres — that still needs Docker (see below).
+
+**Lesson recorded for later stages.** Any new `models/*.py` must be added to
+`app/models/__init__.py`; the registry test fails loudly if the expected-table list and the imports
+drift apart, so adding a model means adding it to both.
 
 ---
 

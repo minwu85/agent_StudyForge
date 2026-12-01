@@ -25,6 +25,7 @@ so the two tags can point at the same commit. Think of `v0.N` as "what the syste
 | `v0.5` | 5 - Quiz Agent | `7b7e665` | 2026-09-21 | **code complete, not live-tested** |
 | `v0.6` | 6 - Tutor Agent | `eaeb832` | 2026-09-27 | **code complete, not live-tested** |
 | `v0.7` | 7 - Personalised Memory | `ec6e769` | 2026-09-29 | **code complete, not live-tested** |
+| `v0.7.1` | 7 - patch: tutor/memory tables were never created | the commit tagged `v0.7.1` | 2026-12-01 | fixed; regression test (unit, no DB) |
 | `v0.8` | 8 - Automatic Evaluation | planned | | |
 | `v0.9` | 9 - Advanced Agent Infrastructure | planned | | |
 | `v0.10` | 10 - Optional Coding Sandbox | planned | | |
@@ -32,7 +33,8 @@ so the two tags can point at the same commit. Think of `v0.N` as "what the syste
 "Not live-tested" means the backend imports and every route registers, and the frontend
 type-checks, but nothing has run against a real database yet, because Docker Desktop will not start
 on this machine (see [docker-desktop-setup.md](docker-desktop-setup.md)). When that's fixed, the live
-test results are recorded as a patch version, `v0.7.1`, rather than by editing the stage commits.
+test results are recorded as a patch version, `v0.7.2` (`v0.7.1` is the bug fix below), rather than by
+editing the stage commits.
 
 The design pass (`web-v0.1.0`, commit `9d6f2dd`) sits between `v0.4` and `v0.5`; it is not a roadmap stage.
 

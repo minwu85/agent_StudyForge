@@ -1,7 +1,15 @@
+"""Importing this package registers every table on `Base.metadata`.
+
+seed.py calls `Base.metadata.create_all`, which only creates tables for models that have been
+imported. Every model module must be imported here, or its table silently won't exist.
+"""
+
 from app.models.course import Course, Week
 from app.models.document import Document, DocumentChunk, DocumentStatus
+from app.models.memory import LearningProfile, Mistake
 from app.models.question import AnswerOption, Difficulty, Question
 from app.models.quiz import Quiz, QuizQuestion, QuizStatus
+from app.models.tutor import TutorSession, TutorSessionStatus, TutorTurn
 
 __all__ = [
     "AnswerOption",
@@ -10,9 +18,14 @@ __all__ = [
     "Document",
     "DocumentChunk",
     "DocumentStatus",
+    "LearningProfile",
+    "Mistake",
     "Question",
     "Quiz",
     "QuizQuestion",
     "QuizStatus",
+    "TutorSession",
+    "TutorSessionStatus",
+    "TutorTurn",
     "Week",
 ]
