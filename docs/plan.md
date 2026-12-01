@@ -69,8 +69,17 @@ answer returns the closest passage; Quiz/Tutor questions are built by a local cl
 ## 3. Stage roadmap and status
 
 ```mermaid
-flowchart LR
-    S1["v0.1 Quiz platform"] --> S2["v0.2 Question DB"] --> S3["v0.3 Document pipeline"] --> S4["v0.4 RAG"] --> S5["v0.5 Quiz Agent"] --> S6["v0.6 Tutor Agent"] --> S7["v0.7 Memory"] --> G{{"Docker fixed? live-test v0.5 to v0.7, tag v0.7.1"}} --> S8["v0.8 Automatic evaluation"] --> S9["v0.9 Agent infrastructure"] --> S10["v0.10 Coding sandbox"]
+flowchart TB
+    S1["v0.1 Quiz platform"] --> S2["v0.2 Question DB"]
+    S2 --> S3["v0.3 Document pipeline"]
+    S3 --> S4["v0.4 RAG"]
+    S4 --> S5["v0.5 Quiz Agent"]
+    S5 --> S6["v0.6 Tutor Agent"]
+    S6 --> S7["v0.7 Personalised memory"]
+    S7 --> G{{"Fix Docker, live-test v0.5 to v0.7, tag v0.7.1"}}
+    G --> S8["v0.8 Automatic evaluation"]
+    S8 --> S9["v0.9 Agent infrastructure"]
+    S9 --> S10["v0.10 Coding sandbox"]
 
     classDef done fill:#e5edd9,stroke:#4f7838,color:#2b4021
     classDef unverified fill:#fef3c7,stroke:#d97706,color:#78350f
