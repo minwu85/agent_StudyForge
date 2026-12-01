@@ -2,8 +2,9 @@
 
 FastAPI + SQLAlchemy + PostgreSQL. This document describes what is actually implemented today
 (Phase 1 MVP + Phase 2 question database + Phase 3 document pipeline + Phase 4 RAG + Phase 5 Quiz
-Agent + Phase 6 Tutor Agent + Phase 7 Personalised Memory — see [roadmap.md](roadmap.md) for the
-full long-term plan, and [progress.md](progress.md) for the phase-by-phase build log).
+Agent + Phase 6 Tutor Agent + Phase 7 Personalised Memory + Phase 8 Automatic Evaluation — see
+[roadmap.md](roadmap.md) for the full long-term plan, and [progress.md](progress.md) for the
+phase-by-phase build log).
 
 ## Stack
 
@@ -45,6 +46,7 @@ backend/
 │   │   └── routes/
 │   │       ├── courses.py       GET /api/courses, GET /api/courses/{id}/weeks
 │   │       ├── documents.py     POST /api/documents/upload, GET/DELETE /api/documents(/{id}), POST /api/documents/search
+│   │       ├── evaluation.py    POST /api/evaluation/run, GET /api/evaluation/runs
 │   │       ├── memory.py        GET /api/memory/profile
 │   │       ├── progress.py      GET /api/progress
 │   │       ├── questions.py     GET /api/questions/topics
@@ -60,6 +62,7 @@ backend/
 │   │                              adapt_difficulty, build_hint — see Phase 6 section below
 │   ├── services/
 │   │   ├── document_service.py  upload_document (save file + run pipeline), list/get/delete, search_chunks
+│   │   ├── evaluation_service.py run_evaluation (runs the suite, stores metrics), list_runs
 │   │   ├── memory_service.py    record_quiz_result (called from quiz_service.submit_quiz), get_memory_profile
 │   │   ├── progress_service.py  get_progress: aggregates completed quizzes into trend + per-topic accuracy
 │   │   ├── quiz_service.py      create_quiz, get_quiz, submit_quiz, generate_questions (Quiz Agent entry point)
@@ -85,6 +88,7 @@ backend/
 │   │   ├── course_repository.py     list_courses, get_by_id
 │   │   ├── week_repository.py       list_weeks_with_counts
 │   │   ├── document_repository.py   save, get_by_id, list_documents, delete
+│   │   ├── evaluation_repository.py save, list_recent (runs with their metrics)
 │   │   ├── memory_repository.py     get_or_create_profile, list_profiles, add_mistake, list_recent_mistakes
 │   │   ├── progress_repository.py   completed_quizzes, topic_correctness_rows
 │   │   ├── question_repository.py   list_topics, random_questions (topic/difficulty/week_ids), save_all
@@ -93,6 +97,7 @@ backend/
 │   ├── models/
 │   │   ├── course.py            Course, Week
 │   │   ├── document.py          Document, DocumentStatus, DocumentChunk (with a pgvector column)
+│   │   ├── evaluation.py        EvaluationRun, EvaluationMetric
 │   │   ├── memory.py            LearningProfile (per topic), Mistake
 │   │   ├── question.py          Question (incl. nullable source_document_id), Difficulty, AnswerOption
 │   │   ├── quiz.py              Quiz, QuizQuestion, QuizStatus
@@ -100,6 +105,7 @@ backend/
 │   ├── schemas/
 │   │   ├── course.py            CoursePublic, WeekSummary
 │   │   ├── document.py          DocumentPublic, ChunkSearchRequest, ChunkSearchResult
+│   │   ├── evaluation.py         EvaluationRunRequest, EvaluationRunPublic, EvaluationMetricPublic
 │   │   ├── memory.py             TopicMemory, MistakePublic, MemoryProfileResponse
 │   │   ├── question.py          QuestionPublic (no answer), QuestionWithAnswer, TopicSummary
 │   │   ├── quiz.py               QuizCreateRequest, QuizPublic, QuizSubmitRequest,
@@ -109,11 +115,22 @@ backend/
 │   │   ├── study.py              StudyChatRequest, StudyChatResponse, SourceExcerpt
 │   │   └── tutor.py              TutorSessionCreateRequest, TutorSessionPublic, TutorTurnPublic,
 │   │                               TutorAnswerRequest, TutorAnswerResponse, TutorHintResponse
+│   ├── evaluation/
+│   │   ├── metrics.py           rate, mean, hit_at_k, reciprocal_rank
+│   │   ├── question_evaluator.py  evaluate_question_batch: validity, uniqueness, answer-position balance
+│   │   ├── grounding_evaluator.py is_grounded / grounding_rate: is the question supported by the source?
+│   │   ├── retrieval_evaluator.py self-retrieval cases + hit@1 / hit@k / MRR
+│   │   └── runner.py            run_evaluation: the only evaluation module that touches the DB/embeddings
 │   └── database/
 │       ├── connection.py        SQLAlchemy engine/session, Base, get_db dependency
 │       └── seed.py              resets schema + storage, seeds 1 course, 5 weeks, 32 questions
+├── tests/
+│   ├── conftest.py              fake document chunks shared by the unit tests
+│   └── unit/                    pytest suite, needs no database (see "Running tests")
 ├── storage/documents/           uploaded PDFs on local disk, gitignored (not committed)
-└── requirements.txt
+├── pytest.ini
+├── requirements.txt
+└── requirements-dev.txt         requirements.txt + pytest
 ```
 
 Folders described in the roadmap that don't exist yet (`tools/`, `memory/`, `evaluation/`,
@@ -387,6 +404,65 @@ happened to pick, not a `Question.topic`-tagged bank the way quiz questions are,
 clean topic label to attribute a tutor answer to. Only quiz submissions update `LearningProfile`
 for now.
 
+## Automatic Evaluation (Phase 8)
+
+Roadmap section 19 asks for evaluation in layers. This stage builds the rule-based layer and the
+RAG layer, stores the numbers, and adds the first automated test suite; the LLM-judge layer waits for a
+real model.
+
+```text
+POST /api/evaluation/run ({course_id, sample_size?})
+        ↓ evaluation_service.run_evaluation
+        ↓ evaluation.runner.run_evaluation   (the ONLY evaluation module that touches DB / embeddings)
+        │    1. retrieval   — pure evaluator: retrieval_evaluator.evaluate_retrieval
+        │         a sentence from each sampled stored chunk becomes a query ("self-retrieval");
+        │         did rag.retriever.retrieve return that chunk?   → hit@1, hit@5, MRR
+        │    2. quiz agent  — agents.quiz_agent.generate_questions, candidates scored then DISCARDED
+        │         question_evaluator.evaluate_question_batch → validity, uniqueness, answer-position balance
+        │         grounding_evaluator.is_grounded           → is the filled-in sentence in the source?
+        │         acceptance rate = accepted / (accepted + rejected candidates)
+        │    3. tutor agent — repeat tutor_agent.generate_turn until it returns None
+        │         → chunk_coverage = chunks that can become a turn / all chunks
+        ↓ evaluation_repository.save   one EvaluationRun + one EvaluationMetric row per number
+        ↓
+EvaluationRunPublic { id, course_id, sample_size, created_at, metrics: [{name, value, detail}] }
+
+GET /api/evaluation/runs?limit=10     most recent runs with their metrics, newest first
+```
+
+| Metric | Meaning | Good value |
+| --- | --- | --- |
+| `retrieval.hit_at_1`, `retrieval.hit_at_5`, `retrieval.mrr` | does vector search find text known to be indexed | close to 1.0 |
+| `quiz.candidate_acceptance_rate` | share of generated candidates that pass the evaluation agent | higher is better |
+| `quiz.validity_rate` | share of accepted questions that re-validate cleanly | 1.0 |
+| `quiz.unique_question_rate` | distinct question texts / questions | 1.0 |
+| `quiz.answer_position_max_share` | share of questions whose answer sits in the most common slot | about 0.25 (4 options) |
+| `quiz.grounding_rate` | filled-in question found verbatim in its source document | 1.0 |
+| `tutor.chunk_coverage` | stored chunks that can become an explain + question turn | higher is better |
+
+**Design choices worth knowing:**
+- **Pure scoring is separate from the runner.** `metrics.py` and the three evaluators are plain
+  functions over plain values, so they are unit-tested with no database. `runner.py` is the thin
+  glue that fetches real data and calls them; its dependencies are swapped for fakes in
+  `tests/unit/test_evaluation_runner.py`.
+- **Evaluation never writes to the question bank.** The Quiz Agent's candidates are scored and thrown
+  away, so running an evaluation can't pollute quizzes.
+- **No labelled data, so retrieval is self-retrieval.** It proves the index can find what is in it;
+  it does not measure how well open-ended student questions are answered. Chunk overlap can rank a
+  neighbouring chunk first, which lowers the score slightly and is left in deliberately.
+- **`quiz.grounding_rate` and `quiz.validity_rate` should be 1.0 today, by construction.** The local
+  cloze generator only ever blanks a word in a sentence copied from the source, and only accepted
+  (already validated) questions are scored. They are regression guards now, and become real
+  measurements the day an LLM generates the questions.
+- **`quiz.answer_position_max_share` guards the shuffle.** A generator that always put the answer in
+  slot A would score 1.0 here while looking fine question by question.
+
+**Not covered yet (honest gaps):** answer correctness (the scoring inside `quiz_service.submit_quiz`
+and `tutor_service.submit_answer` needs a database to test and has none yet), LLM-judged question quality
+(ambiguity, difficulty), citation correctness in Study answers, and a UI for the metrics. The evaluation
+endpoint and runner have been tested only against fakes; they have never run against Postgres and the
+embedding model (Docker blocked, see [docker-desktop-setup.md](docker-desktop-setup.md)).
+
 ## Progress aggregation
 
 `GET /api/progress` aggregates every *completed* `Quiz`: `score_trend` is one point per quiz
@@ -431,6 +507,8 @@ frontend never computes or trusts a score itself.
 | POST   | `/api/tutor/sessions/{id}/hint`   | Reveals a masked hint for the current unanswered turn                          |
 | GET    | `/api/progress`               | Completed-quiz count, average score, score-over-time trend, and accuracy by topic |
 | GET    | `/api/memory/profile`         | Weak/strong topics, a practice recommendation, and recent mistakes — updated on every quiz submit |
+| POST   | `/api/evaluation/run`         | `{course_id, sample_size?}` → runs retrieval / quiz-agent / tutor-agent evaluation on stored material and stores the metrics |
+| GET    | `/api/evaluation/runs`        | Recent evaluation runs with their metrics (`?limit=`, default 10) |
 
 Interactive docs: `http://localhost:8000/docs` (FastAPI's auto-generated Swagger UI) while the
 server is running.
@@ -480,8 +558,25 @@ pip install -r requirements-dev.txt     # requirements.txt + pytest
 python -m pytest -q                      # config in backend/pytest.ini (testpaths=tests, pythonpath=.)
 ```
 
-Tests live in `backend/tests/unit/` and need **no database** (they test pure logic). Stages 1 to 4
-were verified manually via `curl` and a browser walkthrough; automated tests start at `v0.7.1`.
+Tests live in `backend/tests/unit/` and need **no database** (they test logic, with database and
+embedding calls replaced by fakes). Stages 1 to 4 were verified manually via `curl` and a browser
+walkthrough; automated tests start at `v0.7.1` and the suite reached **116 tests at `v0.8`**:
+
+| File | What it pins down |
+| --- | --- |
+| `test_model_registry.py` | every table is registered for `create_all` (the v0.7.1 bug) |
+| `test_evaluation_agent.py` | each rule-based rejection reason |
+| `test_quiz_agent.py` | cloze questions are valid and grounded (40 random seeds); the correct letter maps to the right option; week fallback and rejection reasons |
+| `test_tutor_agent.py` | difficulty step up/down/cap, hint masking, unused-chunk selection, correct-letter storage |
+| `test_memory_service.py` | the 60 / 70 percent thresholds, weak vs strong split and ordering, recommendation text, profile updates, mistake logging |
+| `test_chunking.py` | page numbers kept, overlap carried, blank pages skipped |
+| `test_evaluation_metrics.py`, `test_question_evaluator.py`, `test_grounding_evaluator.py`, `test_retrieval_evaluator.py` | the stage 8 scoring functions |
+| `test_evaluation_runner.py` | the runner's metric names/values, the no-material path, and the service's 404 and storage behaviour |
+
+**Checking that the tests can fail.** All 116 passed on their first run, so three deliberate bugs were
+injected to prove the suite notices (always-letter-A in the tutor, a shifted letter in the quiz agent,
+a difficulty rule that never steps down). Each was caught by exactly the test written for it, then the
+code was restored. Worth repeating for any new test of important logic.
 
 **Model registry rule.** `seed.py` creates tables with `Base.metadata.create_all`, which only sees
 models that have been imported. Every new `models/*.py` must be imported in

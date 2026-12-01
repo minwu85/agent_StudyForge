@@ -17,7 +17,7 @@ for the overall plan, and [web_log.md](web_log.md) for the web UI's own version 
 | `v0.6` | 6 | Tutor Agent | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
 | `v0.7` | 7 | Personalised Memory | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
 | `v0.7.1` | 7 (patch) | Register tutor/memory models so their tables are created | ✅ Fixed, regression test added |
-| `v0.8` | 8 | Automatic Evaluation | ⬜ Not started |
+| `v0.8` | 8 | Automatic Evaluation | 🔶 Built; 116 unit tests pass; runner not yet run against a database |
 | `v0.9` | 9 | Advanced Agent Infrastructure | ⬜ Not started |
 | `v0.10` | 10 | Optional Coding Sandbox | ⬜ Not started |
 
@@ -334,7 +334,45 @@ drift apart, so adding a model means adding it to both.
 
 ---
 
-## Docker Desktop blocker (Phases 5-7 integration testing)
+## Phase 8 — Automatic Evaluation 🔶 (logic tested; runner not yet run against a database)
+
+The roadmap's evaluation framework (section 19, Phase 8): measure question quality, grounding and
+retrieval quality, measure the agents, and store the numbers. It also adds the project's first
+automated test suite, because an evaluation framework with no tests of its own would be a poor
+argument for trusting anything.
+
+**Built:**
+- `app/evaluation/`: `metrics.py` (rate, mean, hit@k, reciprocal rank), `question_evaluator.py`
+  (batch validity, uniqueness, answer-position balance), `grounding_evaluator.py` (is a question's
+  filled-in sentence really in the source?), `retrieval_evaluator.py` (self-retrieval hit@1, hit@5,
+  MRR), and `runner.py` (the one module that touches the database and embedding model).
+- `EvaluationRun` / `EvaluationMetric` tables, `POST /api/evaluation/run` and
+  `GET /api/evaluation/runs`: nine named metrics per run, stored so runs can be compared over time.
+- `backend/tests/unit/`: **116 tests**, no database needed (details in [backend.md](backend.md#running-tests)).
+
+**Problems and solutions:**
+
+| Problem | Solution |
+| --- | --- |
+| Planning this stage ("what does `seed.py` create?") exposed a bug in stages 6 and 7: the tutor and memory tables were never registered, so quiz submission would 500 on a fresh database | Fixed first, on its own, as `v0.7.1`, with a regression test that failed before the fix and passes after (see the section above). Applied the lesson at once: the new evaluation models were registered in `app/models/__init__.py` and added to that test in the same change |
+| No database is available (Docker blocked), yet an evaluation suite needs data | Split the stage in two: pure scoring functions that take plain values, and a thin runner that fetches real data. The pure part is fully tested; the runner is tested with its dependencies (chunk selection, retriever) replaced by fakes |
+| There are no labelled "question, correct passage" pairs to measure retrieval against | Self-retrieval: use a sentence from a stored chunk as the query and check that the retriever returns that chunk. It shows the index can find what is in it, not that real student questions are answered well; chunk overlap can rank a neighbour first, which is left in on purpose |
+| Two metrics (`quiz.validity_rate`, `quiz.grounding_rate`) are 1.0 by construction for the local cloze generator, so they look meaningless | Documented as regression guards today and real measurements once an LLM writes the questions. Added `quiz.answer_position_max_share`, which does move: a generator that always put the answer in slot A would score 1.0 on it |
+| All 116 tests passed on the first run, which proves nothing about whether they can fail | Mutation check: injected three bugs (tutor always stores letter A, quiz agent shifts the letter, difficulty never steps down). Each was caught by exactly the test written for it, then the code was restored |
+| Running an evaluation must not change what students are quizzed on | The Quiz Agent's candidates are scored and discarded; nothing is written to the question bank |
+| Answer correctness (Phase 8's list) lives in `submit_quiz` / `submit_answer`, which need a database | Left as a stated gap rather than refactoring working code blind; to be covered once Docker runs |
+
+**Known limitations (accepted, documented):** no UI for the metrics yet (so no web version change this
+stage); LLM-judged quality and citation correctness wait for a real model; the endpoint has never run
+against Postgres and the embedding model.
+
+**Verification status:** 116 unit tests pass, the evaluation routes register, and the mutation check
+above was done. The runner and endpoint have only run against fakes, so treat stage 8 as "logic tested,
+integration unverified", the same honest label as stages 5 to 7.
+
+---
+
+## Docker Desktop blocker (Phases 5-8 integration testing)
 
 Every session since the Phase 5 build attempted to start Docker Desktop for integration testing
 and failed. What looked at first like ordinary first-run slowness (documented in

@@ -16,6 +16,8 @@ EXPECTED_TABLES = {
     "tutor_turns",
     "learning_profiles",
     "mistakes",
+    "evaluation_runs",
+    "evaluation_metrics",
 }
 
 
