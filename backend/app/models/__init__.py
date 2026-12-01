@@ -5,6 +5,7 @@ imported. Every model module must be imported here, or its table silently won't 
 """
 
 from app.models.agent import AgentRun, AgentStep
+from app.models.coding import CodeSubmission, CodingQuestion
 from app.models.course import Course, Week
 from app.models.document import Document, DocumentChunk, DocumentStatus
 from app.models.evaluation import EvaluationMetric, EvaluationRun
@@ -17,6 +18,8 @@ __all__ = [
     "AgentRun",
     "AgentStep",
     "AnswerOption",
+    "CodeSubmission",
+    "CodingQuestion",
     "Course",
     "Difficulty",
     "Document",

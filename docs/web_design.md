@@ -5,7 +5,7 @@ Every change to the interface updates this file and adds an entry to [web_log.md
 
 | | |
 | --- | --- |
-| **Current web version** | `0.1.5` (baseline `0.1.0`, the green "leaf" design pass) |
+| **Current web version** | `0.1.6` (baseline `0.1.0`, the green "leaf" design pass) |
 | **Stack** | React 19, TypeScript, Vite, Tailwind CSS v4 (`@theme` tokens in `frontend/src/index.css`), lucide-react |
 | **Version history** | [web_log.md](web_log.md) and [versions.md](versions.md) |
 | **Overall plan** | [plan.md](plan.md) |
@@ -102,6 +102,10 @@ cards), `p-8` (score card). Shadows are nearly absent (one `hover:shadow-sm`); d
 | Agent badge | `rounded-full bg-leaf-100 text-leaf-800 text-xs px-3 py-1` naming the agent that answered | Assistant |
 | Run log | `<details>` with `text-xs text-stone-500`; one line per step, failed steps in `red-600` | Assistant |
 | Example chip | `rounded-full border border-leaf-200 bg-leaf-50 text-xs text-leaf-800`, fills and sends a sample request | Assistant |
+| Code editor | `<textarea>` as code: `bg-stone-900 text-stone-100 font-mono text-sm rounded-lg p-4`, focus ring `leaf-500`; Tab indents, Shift+Tab leaves | Coding |
+| Result pill | `rounded-full border text-xs`: passed `emerald-50/700`, failed and error `red-50/700`, timed out `amber-50/700` | Coding |
+| Test row | label (`Pass` emerald, `Fail` red, `Not run` stone-400) then the call in `font-mono text-xs`; label text, never color alone | Coding |
+| Warning note | `rounded-xl border-amber-200 bg-amber-50 text-amber-800`, `role="note"`, for a switched-off or risky feature | Coding |
 | Nav item | icon + label; active `bg-leaf-100 text-leaf-800`, idle `text-stone-600` hover `stone-100` | `Layout.tsx` |
 | Icon badge | `h-10 w-10 rounded-lg bg-leaf-100 text-leaf-700` | Home cards |
 | `LeafDecoration` | SVG wash + leaf silhouettes, `corner="bottom-left" \| "top-right"` (rotated 180 degrees), `aria-hidden` | sidebar foot, Home hero |
@@ -123,6 +127,7 @@ Desktop (`md` and up, 768 px):
 |    Study      |                                                  |
 |    Tutor      |                                                  |
 |    Quiz       |                                                  |
+|    Coding     |                                                  |
 |    Progress   |                                                  |
 |               |                                                  |
 |  (leaf art)   |                                                  |
@@ -149,6 +154,7 @@ flowchart LR
     Home --> Study["/study"]
     Home --> Tutor["/tutor"]
     Home --> QuizSetup["/quiz/setup"]
+    Home --> Coding["/coding"]
     Home --> Progress["/progress"]
     Assistant -->|"Open the Tutor page"| Tutor
     Assistant -->|"Build a quiz, Practice a topic"| QuizSetup
@@ -158,8 +164,8 @@ flowchart LR
     Progress -->|"Practice this topic"| QuizSetup
 ```
 
-The sidebar links to Home, Assistant, Documents, Study, Tutor, Quiz Setup and Progress from every page;
-the arrows above are the in-page journeys.
+The sidebar links to Home, Assistant, Documents, Study, Tutor, Quiz Setup, Coding and Progress from every
+page; the arrows above are the in-page journeys.
 
 ## 6. Pages
 
@@ -167,6 +173,7 @@ the arrows above are the in-page journeys.
 | --- | --- | --- | --- | --- |
 | `/` | Home | 0.1.0 (Tutor card 0.1.2, Assistant card 0.1.5) | `5xl` | none |
 | `/assistant` | Assistant | 0.1.5 | `2xl` | courses, `POST /api/agent/chat` |
+| `/coding` | Coding | 0.1.6 | `5xl`, two columns from `md` | `/api/coding/status`, `/questions`, `/questions/{id}`, `POST .../submit` |
 | `/documents` | Documents | 0.1.0 | `2xl` | courses, weeks, documents, upload, delete, search |
 | `/study` | Study | 0.1.0 | `2xl` | `POST /api/study/chat` |
 | `/tutor` | Tutor | 0.1.2 (inline errors 0.1.4) | `lg` start / `2xl` session | courses, weeks, `/api/tutor/sessions...` |
@@ -238,6 +245,35 @@ after submitting: option turns green (correct) / red (wrong), message,
 
 Errors (backend offline, a failed hint or answer) appear as an inline `text-sm text-red-600` message
 (`role="alert"`) at the top of the current screen; the rest of the page stays usable (since 0.1.4).
+
+### Coding
+Two columns from `md` up (problem list on the left, work area on the right); stacked on a phone.
+
+```text
++------------------+--------------------------------------------------------+
+| (Sum of even)  <- selected: leaf-500 border, leaf-50      Sum of even numbers
+|  Easy            | Write sum_even(numbers) that returns the sum of ...      |
+| (Palindrome)     | Examples                                                 |
+|  Medium          |   sum_even([1,2,3,4]) -> 6                               |
+| (FizzBuzz)       |   sum_even([]) -> 0                                      |
+| (Reverse words)  +--------------------------------------------------------+
+|                  | Your code            [dark editor, monospace, 12 rows]   |
+|                  |  def sum_even(numbers):                                  |
+|                  |      ...                                                 |
+|                  | [ Run tests ]  Reset to starter code   Tab indents ...    |
+|                  +--------------------------------------------------------+
+|                  | (Failed)  2 of 5 tests passed          41 ms             |
+|                  | 2 of 5 tests passed. Test 1: for input [[1,2,3,4]] ...   |
+|                  |  Fail  sum_even([1,2,3,4]) returned 10 (expected 6)      |
+|                  |  Pass  sum_even([]) returned 0                           |
+|                  |  Fail  Hidden test 3                                     |
+|                  |  > Program output                                        |
++------------------+--------------------------------------------------------+
+```
+
+If the backend has code execution switched off, an amber note at the top explains how to enable it and the Run
+button is disabled. A syntax error or a hang shows every test that never executed as "Not run" rather than as a
+failure. Errors (backend offline) are an inline alert; the code and previous result stay on screen.
 
 ### Quiz Setup
 Top: the **Quiz Agent panel** (leaf-50 card: difficulty, how many, optional topic label, "Generate
@@ -351,6 +387,26 @@ sequenceDiagram
     A->>S: classify, route and tool steps with timings
 ```
 
+### Running code on the Coding page
+
+```mermaid
+stateDiagram-v2
+    [*] --> Checking
+    Checking --> Disabled : status enabled is false
+    Checking --> Editing : status enabled is true
+    Disabled --> Disabled : Run button stays disabled
+    Editing --> Running : Run tests
+    Running --> Passed : all tests pass
+    Running --> Failed : some tests fail
+    Running --> Error : syntax error, crash or too much output
+    Running --> TimedOut : stopped at the time limit
+    Running --> Editing : backend unreachable, inline alert
+    Passed --> Editing : edit and run again
+    Failed --> Editing : edit and run again
+    Error --> Editing : edit and run again
+    TimedOut --> Editing : edit and run again
+```
+
 ## 8. Charts
 
 All charts are hand-rolled (SVG or CSS), use one hue (`leaf`) for data and neutrals for scaffolding,
@@ -422,6 +478,9 @@ versions in [web_log.md](web_log.md).
 | 11 | Assistant conversation is lost on refresh | held in component state; the run log is stored by the backend but nothing reads it back | load recent runs from `GET /api/agent/runs` |
 | 12 | Assistant has never shown a real answer from a live backend | checked only against a mock serving real orchestrator output | re-check once Docker runs, and screenshot it |
 | 13 | No typing or progress indication beyond the button label | the Send button says "Working..." | a pending message bubble |
+| 14 | The code editor is a bare textarea | no line numbers, syntax highlighting or error line marker; Tab is captured (Shift+Tab leaves) | consider a lightweight editor component once it is worth a dependency |
+| 15 | Coding submission history has no page | stored and served by `GET .../submissions` | a list under the result panel |
+| 16 | The Coding page has never run against a real backend | checked against a mock running the real grader | re-check once Docker runs, and screenshot it |
 
 ## 10. Keeping this file current
 

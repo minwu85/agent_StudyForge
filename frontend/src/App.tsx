@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/layout/Layout'
 import { Assistant } from './pages/Assistant/Assistant'
+import { Coding } from './pages/Coding/Coding'
 import { Documents } from './pages/Documents/Documents'
 import { Home } from './pages/Home/Home'
 import { Progress } from './pages/Progress/Progress'
@@ -21,6 +22,7 @@ function App() {
           <Route path="/study" element={<Study />} />
           <Route path="/tutor" element={<Tutor />} />
           <Route path="/progress" element={<Progress />} />
+          <Route path="/coding" element={<Coding />} />
           <Route path="/quiz/setup" element={<QuizSetup />} />
           <Route path="/quiz/:quizId" element={<Quiz />} />
           <Route path="/results/:quizId" element={<Results />} />

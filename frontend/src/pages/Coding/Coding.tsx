@@ -1,0 +1,254 @@
+import { isAxiosError } from 'axios'
+import { useEffect, useState } from 'react'
+import { getCodingQuestion, getCodingQuestions, getCodingStatus, submitCode } from '../../services/codingApi'
+import type {
+  CaseResult,
+  CodeSubmission,
+  CodingQuestionPublic,
+  CodingQuestionSummary,
+  SubmissionStatus,
+} from '../../types/Coding'
+
+const STATUS_STYLE: Record<SubmissionStatus, string> = {
+  passed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  failed: 'bg-red-50 text-red-700 border-red-200',
+  error: 'bg-red-50 text-red-700 border-red-200',
+  timeout: 'bg-amber-50 text-amber-700 border-amber-200',
+}
+
+const STATUS_LABEL: Record<SubmissionStatus, string> = {
+  passed: 'Passed',
+  failed: 'Failed',
+  error: 'Error',
+  timeout: 'Timed out',
+}
+
+const show = (value: unknown) => JSON.stringify(value)
+const call = (name: string, args: unknown[]) => `${name}(${args.map(show).join(', ')})`
+
+function errorText(error: unknown, fallback: string): string {
+  if (isAxiosError(error) && typeof error.response?.data?.detail === 'string') return error.response.data.detail
+  return fallback
+}
+
+function CaseRow({ result, functionName }: { result: CaseResult; functionName: string }) {
+  if (!result.ran) {
+    return (
+      <li className="flex items-baseline gap-2 text-sm">
+        <span className="w-14 shrink-0 font-medium text-stone-400">Not run</span>
+        <span className="text-stone-500">
+          {result.visible ? call(functionName, result.args ?? []) : `Hidden test ${result.index + 1}`}
+        </span>
+      </li>
+    )
+  }
+
+  const label = result.ok ? 'Pass' : 'Fail'
+  const tone = result.ok ? 'text-emerald-700' : 'text-red-600'
+
+  if (!result.visible) {
+    return (
+      <li className="flex items-baseline gap-2 text-sm">
+        <span className={`w-10 shrink-0 font-medium ${tone}`}>{label}</span>
+        <span className="text-stone-500">Hidden test {result.index + 1}</span>
+      </li>
+    )
+  }
+
+  return (
+    <li className="flex items-baseline gap-2 text-sm">
+      <span className={`w-10 shrink-0 font-medium ${tone}`}>{label}</span>
+      <span className="font-mono text-xs text-stone-700 break-all">
+        {call(functionName, result.args ?? [])} {result.error ? `raised ${result.error}` : `returned ${show(result.got)}`}
+        {!result.ok && !result.error && <span className="text-stone-400"> (expected {show(result.expected)})</span>}
+      </span>
+    </li>
+  )
+}
+
+export function Coding() {
+  const [enabled, setEnabled] = useState<boolean | null>(null)
+  const [questions, setQuestions] = useState<CodingQuestionSummary[]>([])
+  const [question, setQuestion] = useState<CodingQuestionPublic | null>(null)
+  const [code, setCode] = useState('')
+  const [running, setRunning] = useState(false)
+  const [result, setResult] = useState<CodeSubmission | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function select(id: number) {
+    setError(null)
+    setResult(null)
+    try {
+      const detail = await getCodingQuestion(id)
+      setQuestion(detail)
+      setCode(detail.starter_code)
+    } catch {
+      setError('Could not load that problem.')
+    }
+  }
+
+  useEffect(() => {
+    getCodingStatus()
+      .then((status) => setEnabled(status.enabled))
+      .catch(() => setError('Could not reach the backend. Is it running?'))
+    getCodingQuestions()
+      .then((list) => {
+        setQuestions(list)
+        if (list.length > 0) void select(list[0].id)
+      })
+      .catch(() => setError('Could not load the problems. Is the backend running?'))
+  }, [])
+
+  async function handleRun() {
+    if (!question || running) return
+    setRunning(true)
+    setError(null)
+    try {
+      setResult(await submitCode(question.id, code))
+    } catch (err) {
+      setError(errorText(err, 'Could not run your code. Is the backend running?'))
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // Tab indents; Shift+Tab is left alone so keyboard users can still leave the editor.
+    if (e.key !== 'Tab' || e.shiftKey) return
+    e.preventDefault()
+    const el = e.currentTarget
+    const { selectionStart, selectionEnd } = el
+    setCode(code.slice(0, selectionStart) + '    ' + code.slice(selectionEnd))
+    requestAnimationFrame(() => {
+      el.selectionStart = el.selectionEnd = selectionStart + 4
+    })
+  }
+
+  return (
+    <div>
+      <h1 className="text-2xl font-bold text-stone-900 mb-1">Coding</h1>
+      <p className="text-sm text-stone-600 mb-6">
+        Write a Python function, run it against tests, and get feedback. Two tests are shown as examples; the
+        rest are hidden so you can't just special-case them.
+      </p>
+
+      {enabled === false && (
+        <div role="note" className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <p className="font-medium">Code execution is switched off.</p>
+          <p className="mt-1">
+            Running your code means executing it on the computer that hosts the backend, without strong isolation.
+            To turn it on, set <code className="font-mono">CODE_EXECUTION_ENABLED=true</code> in{' '}
+            <code className="font-mono">backend/.env</code> and restart the backend. Read the warning in
+            docs/backend.md first.
+          </p>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="mb-4 text-sm text-red-600">
+          {error}
+        </p>
+      )}
+
+      <div className="flex flex-col md:flex-row gap-6">
+        <ul className="md:w-56 shrink-0 space-y-2">
+          {questions.map((q) => (
+            <li key={q.id}>
+              <button
+                type="button"
+                onClick={() => void select(q.id)}
+                className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                  question?.id === q.id ? 'border-leaf-500 bg-leaf-50' : 'border-stone-200 bg-white hover:bg-stone-50'
+                }`}
+              >
+                <span className="block font-medium text-stone-900">{q.title}</span>
+                <span className="text-xs text-stone-500 capitalize">{q.difficulty}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        {question && (
+          <div className="flex-1 min-w-0 space-y-4">
+            <div className="rounded-xl border border-stone-200 bg-white p-5">
+              <h2 className="font-semibold text-stone-900">{question.title}</h2>
+              <p className="mt-2 text-sm text-stone-700">{question.prompt}</p>
+              <p className="mt-3 text-xs font-medium text-stone-500">Examples</p>
+              <ul className="mt-1 space-y-1">
+                {question.examples.map((example, i) => (
+                  <li key={i} className="font-mono text-xs text-stone-700 break-all">
+                    {call(question.function_name, example.args)} → {show(example.expected)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <label htmlFor="code-editor" className="block text-xs font-medium text-stone-500 mb-1">
+                Your code
+              </label>
+              <textarea
+                id="code-editor"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                onKeyDown={handleKeyDown}
+                spellCheck={false}
+                rows={12}
+                className="w-full rounded-lg border border-stone-300 bg-stone-900 p-4 font-mono text-sm text-stone-100 focus:outline-none focus:ring-2 focus:ring-leaf-500"
+              />
+              <div className="mt-3 flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => void handleRun()}
+                  disabled={running || enabled === false || !code.trim()}
+                  className="rounded-lg bg-leaf-600 px-5 py-2 text-sm font-medium text-white hover:bg-leaf-700 disabled:opacity-50"
+                >
+                  {running ? 'Running…' : 'Run tests'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCode(question.starter_code)}
+                  className="text-xs text-stone-500 underline hover:text-stone-800"
+                >
+                  Reset to starter code
+                </button>
+                <span className="text-xs text-stone-400">Tab indents, Shift+Tab leaves the editor</span>
+              </div>
+            </div>
+
+            {result && (
+              <div className="rounded-xl border border-stone-200 bg-white p-5">
+                <div className="flex items-center gap-3">
+                  <span className={`rounded-full border px-3 py-1 text-xs font-medium ${STATUS_STYLE[result.status]}`}>
+                    {STATUS_LABEL[result.status]}
+                  </span>
+                  <span className="text-sm text-stone-700">
+                    {result.passed} of {result.total} tests passed
+                  </span>
+                  <span className="text-xs text-stone-400">{result.duration_ms} ms</span>
+                </div>
+                <p className="mt-3 text-sm text-stone-800">{result.feedback}</p>
+
+                <ul className="mt-4 space-y-1.5">
+                  {result.cases.map((c) => (
+                    <CaseRow key={c.index} result={c} functionName={question.function_name} />
+                  ))}
+                </ul>
+
+                {(result.stdout || result.stderr) && (
+                  <details className="mt-4 text-xs text-stone-500">
+                    <summary className="cursor-pointer hover:text-stone-800">Program output</summary>
+                    <pre className="mt-2 overflow-x-auto rounded-md bg-stone-100 p-3 text-stone-700 whitespace-pre-wrap">
+                      {result.stdout}
+                      {result.stderr}
+                    </pre>
+                  </details>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

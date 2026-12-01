@@ -29,6 +29,32 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.6 - Coding page: write Python, run it against tests (2026-12-02)
+
+Tag `web-v0.1.6` | Commit: the one this tag points at (also `v0.10`) | Ships with `v0.10` | Verified: `tsc` clean; checked in the browser pane against a mock backend that runs the real grading code (correct, wrong, hidden-only failure, syntax error, infinite loop, `print` output, switched off, 375 px, backend offline); never against a database
+
+### Main change
+- New **`/coding`** page with a "Coding" entry in the sidebar, the mobile top bar and the Home cards: a problem list,
+  the prompt and two example tests, a monospace editor, "Run tests", and a result panel (status pill, "N of M tests
+  passed", feedback, one row per test, collapsed program output).
+- An amber note and a disabled Run button when the backend has code execution switched off.
+- New `services/codingApi.ts` and `types/Coding.ts`.
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| The feature is off by default, so the page must explain itself rather than just fail | It asks `GET /api/coding/status` on load; when disabled it shows an amber `role="note"` with the exact setting to change and disables Run. Verified by running the mock both switched off and on |
+| Hidden tests must not leak through the page | The page only ever receives the two example tests and pass/fail for the rest; hidden rows say "Hidden test N" with no values |
+| A syntax error showed "Fail ... returned null (expected 6)" for tests that never ran (seen on the first real run of the page) | The API now says whether each test `ran`; the page shows "Not run" for those. The backend got the same fix and tests |
+| Program output had stray `\r` characters from Windows line endings | Normalised in the backend runner; the page just shows what it receives |
+| Writing Python in a textarea needs Tab to indent, but capturing Tab traps keyboard users | Tab inserts four spaces at the caret; Shift+Tab is left alone so focus can leave. Checked that the caret lands correctly and Shift+Tab isn't intercepted |
+| Status must not rely on color alone | Test rows carry the words Pass, Fail and Not run; the result pill has a text label as well as a color |
+| A run can take seconds, and a double-click would run it twice | The button shows "Running…" and is disabled for the duration (checked mid-run, against a loop that never ends) |
+| The page has to survive the backend being down (the lesson from 0.1.4) | Inline `role="alert"`; the code, problem list and previous result stay on screen; confirmed with the mock stopped |
+| No real editor | A plain textarea on purpose (no new dependency); line numbers, highlighting and an error-line marker are listed in [web_design.md](web_design.md) section 9 |
+
+---
+
 ## 0.1.5 - Assistant page: ask in plain words, see how it was handled (2026-12-02)
 
 Tag `web-v0.1.5` | Commit: the one this tag points at (also `v0.9`) | Ships with `v0.9` | Verified: `tsc` clean; all four agents, the unknown and failed cases, 375 px width and backend-offline checked in the browser pane against a mock backend serving real orchestrator output (never against a database)

@@ -19,7 +19,7 @@ for the overall plan, and [web_log.md](web_log.md) for the web UI's own version 
 | `v0.7.1` | 7 (patch) | Register tutor/memory models so their tables are created | ✅ Fixed, regression test added |
 | `v0.8` | 8 | Automatic Evaluation | 🔶 Built; 116 unit tests pass; runner not yet run against a database |
 | `v0.9` | 9 | Advanced Agent Infrastructure | 🔶 Built; 196 tests pass; Assistant page checked against a mock backend; never run against a database |
-| `v0.10` | 10 | Optional Coding Sandbox | ⬜ Not started |
+| `v0.10` | 10 | Optional Coding Sandbox | 🔶 Built, off by default; 253 tests pass; runner proven on this machine; never run against a database |
 
 ---
 
@@ -417,7 +417,56 @@ was exercised against the mock backend. The run-log **write** (`agent_service` t
 
 ---
 
-## Docker Desktop blocker (Phases 5-9 integration testing)
+## Phase 10 — Optional Coding Sandbox 🔶 (runner proven on this machine; never run against a database)
+
+The roadmap's optional last stage: a programming-question mode. Write a function in a code editor, submit it,
+run it against tests, evaluate, and get feedback. It is the first stage that **executes code written by the
+user**, so most of the effort went into containing it and proving the containment, not into the feature.
+
+**Built:**
+- `app/sandbox/runner.py`: runs one Python script in a child process with a time limit, an output cap, a scrubbed
+  environment, closed stdin, and the whole process tree killed on timeout.
+- `app/sandbox/judge.py`: syntax-checks, then runs a fixed harness that calls the student's function on each test
+  case and writes results to a file; `feedback.py` turns the outcome into a plain-English explanation (rule-based,
+  the roadmap's "AI feedback" step with no LLM); `samples.py` holds four seed problems.
+- `CodingQuestion` / `CodeSubmission` tables; `GET /api/coding/status`, `/questions`, `/questions/{id}`,
+  `POST /questions/{id}/submit`, `GET /questions/{id}/submissions`. **Off by default**: submitting returns 403 until
+  `CODE_EXECUTION_ENABLED=true` is set in `backend/.env`.
+- New **Coding** page (`/coding`, web `0.1.6`): problem list, prompt and two example tests, a monospace editor, "Run
+  tests", and a result panel with a status pill, per-test rows and the feedback.
+- Tests: **57 new, 253 total**.
+
+**Problems and solutions:**
+
+| Problem | Solution |
+| --- | --- |
+| Running a student's code is a real security risk, and the proper fix (a locked-down Docker container) isn't available because Docker is blocked | Built a deliberately modest runner and said so in its docstring and in a threat-model table in [backend.md](backend.md#coding-sandbox-phase-10). The feature is opt-in (default off); a disabled submit is refused with a 403 *before* the database or the judge is touched, and a test makes either of those explode if reached |
+| "Contained" is only a claim until it's demonstrated | Tests start real child processes and show: an infinite loop is killed at the limit, runaway output is cut off and the process stopped, the child can't read the backend's environment variables, stdin is closed so `input()` can't hang, and a child process the script spawned does not survive a timeout |
+| Those tests could pass without protecting anything | Mutation check, five breaks: child inherits the environment, timeout kills only the parent, hidden cases shown like visible ones, the enabled check removed, the output cap no longer stops the process. Each was caught by exactly its own test; files restored byte-for-byte |
+| A student's `print` could corrupt the results the harness reports | The harness writes results to a file, not stdout, and saves after every case. If the code hangs, the judge still knows which case it was stuck on and says so |
+| Python's isolated mode (`-I`, used so the child ignores `PYTHON*` variables) also drops the script's folder from `sys.path`, which would break `import solution` | The harness puts its own folder on `sys.path` first; the judge tests cover this path end to end |
+| Hidden tests would be pointless if their inputs or answers leaked through the response or the feedback | The service masks hidden cases to just pass/fail; feedback for a hidden failure never shows values. A test uses distinctive secret numbers and asserts they appear nowhere in the response or feedback |
+| Seed problems with wrong test cases would fail correct solutions | Every sample runs a reference solution through the real judge, and the untouched starter code must fail, so a student has to write something |
+| One of my own tests failed on a correct solution | The test, not the product, was wrong: its hidden case claimed `987654 → 123456789`, but a correct `double` returns `1975308`. Fixed the expectation |
+| Looking at the real page showed a syntax-error result listing "Fail … returned null (expected 6)" for tests that never ran | Added a `ran` flag from the judge through the service and API to the page, which now says "Not run"; tests cover syntax error, timeout (case 1 ran, the rest didn't) and the success case |
+| Program output on Windows had stray `\r` characters (`debug [1, 2]\r`), visible in the page | Normalised `\r\n` to `\n` in the runner, with a test |
+| **My own tooling misled me:** the shell collapsed doubled backslashes in my commands, so the "revert the fix" step for that last test silently did nothing and the test appeared to pass without the fix | I noticed because a test passing *without* its fix proves nothing. Rebuilt the pattern from `chr(92)`, confirmed the fix was really removed, and saw it fail without the fix and pass with it. The five earlier mutations were unaffected: each visibly made its test fail |
+| The tree-kill mutation deliberately leaves a child process running; a first process search counted four survivors | The search command's own text matched itself. Re-ran it restricted to real Python processes: zero, and the real runner never leaks. Two orphans from the mutation were killed |
+| Lesson from `v0.7.1` | Both new models were registered in `app/models/__init__.py` and added to the registry test in the same change |
+
+**Known limitations (accepted, documented):** it is not a security boundary (see the threat model): no memory limit, no
+network block, same user and file access as the backend, results file could be forged by a determined student, and a
+grandchild process that outlives a normally-exiting parent isn't killed. Python only; feedback is rule-based; the
+editor is a plain textarea (no highlighting or line numbers); submission history exists in the API but has no page.
+
+**Verification status:** 253 tests pass, `tsc` is clean, and the page was exercised against a mock backend that runs the
+**real** grading code and real schemas (correct, wrong, hidden-only failure, syntax error, infinite loop, `print`
+output, the switched-off state, 375 px width, backend offline). Saving submissions and seeding the problems have
+never run against Postgres (Docker blocked), so the stage is labelled like stages 5 to 9.
+
+---
+
+## Docker Desktop blocker (Phases 5-10 integration testing)
 
 Every session since the Phase 5 build attempted to start Docker Desktop for integration testing
 and failed. What looked at first like ordinary first-run slowness (documented in

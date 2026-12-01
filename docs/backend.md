@@ -3,7 +3,7 @@
 FastAPI + SQLAlchemy + PostgreSQL. This document describes what is actually implemented today
 (Phase 1 MVP + Phase 2 question database + Phase 3 document pipeline + Phase 4 RAG + Phase 5 Quiz
 Agent + Phase 6 Tutor Agent + Phase 7 Personalised Memory + Phase 8 Automatic Evaluation + Phase 9
-Agent Infrastructure — see [roadmap.md](roadmap.md) for the full long-term plan, and
+Agent Infrastructure + Phase 10 Coding Sandbox — see [roadmap.md](roadmap.md) for the full long-term plan, and
 [progress.md](progress.md) for the phase-by-phase build log).
 
 ## Stack
@@ -45,6 +45,7 @@ backend/
 │   │   ├── dependencies.py      re-exports get_db for routes
 │   │   └── routes/
 │   │       ├── agent.py         POST /api/agent/chat, GET /api/agent/runs, GET /api/agent/tools
+│   │       ├── coding.py        GET /api/coding/status|questions(/{id}|/{id}/submissions), POST /api/coding/questions/{id}/submit
 │   │       ├── courses.py       GET /api/courses, GET /api/courses/{id}/weeks
 │   │       ├── documents.py     POST /api/documents/upload, GET/DELETE /api/documents(/{id}), POST /api/documents/search
 │   │       ├── evaluation.py    POST /api/evaluation/run, GET /api/evaluation/runs
@@ -55,6 +56,11 @@ backend/
 │   │       ├── results.py       GET /api/results/{id}, GET /api/results/{id}/review
 │   │       ├── study.py         POST /api/study/chat
 │   │       └── tutor.py         POST /api/tutor/sessions, GET /api/tutor/sessions/{id}, POST .../answer, POST .../hint
+│   ├── sandbox/
+│   │   ├── runner.py            run_python: child process with time limit, output cap, scrubbed env (NOT a security boundary)
+│   │   ├── judge.py             judge: syntax check, fixed harness, per-case results read from a file
+│   │   ├── feedback.py          build_feedback: rule-based explanation (no LLM); hidden cases never revealed
+│   │   └── samples.py           four seed coding problems + VISIBLE_CASE_COUNT
 │   ├── tools/
 │   │   ├── registry.py          ToolRegistry, Tool, ToolError, RunTrace/StepRecord (timed, logged calls)
 │   │   └── default_tools.py     the five tools, bound to one DB session
@@ -66,6 +72,7 @@ backend/
 │   │   └── tutor_agent.py       generate_turn (reuses quiz_agent's chunk selection + cloze stub),
 │   │                              adapt_difficulty, build_hint — see Phase 6 section below
 │   ├── services/
+│   │   ├── coding_service.py    grade (pure), submit (guarded by CODE_EXECUTION_ENABLED), to_public
 │   │   ├── agent_service.py     chat (orchestrate, then store the run and its steps), list_runs, list_tools
 │   │   ├── document_service.py  upload_document (save file + run pipeline), list/get/delete, search_chunks
 │   │   ├── evaluation_service.py run_evaluation (runs the suite, stores metrics), list_runs
@@ -91,6 +98,7 @@ backend/
 │   ├── prompts/
 │   │   └── study_prompts.py     build_study_prompt: ROLE/TASK/CONTEXT/CONSTRAINTS/OUTPUT FORMAT
 │   ├── repositories/
+│   │   ├── coding_repository.py     list_questions, get_question, save_submission, list_submissions
 │   │   ├── agent_repository.py      save, list_recent (runs with their steps)
 │   │   ├── course_repository.py     list_courses, get_by_id
 │   │   ├── week_repository.py       list_weeks_with_counts
@@ -102,6 +110,7 @@ backend/
 │   │   ├── quiz_repository.py       save, get_by_id (with eager-loaded questions)
 │   │   └── tutor_repository.py      save, get_by_id (with eager-loaded turns), save_turn
 │   ├── models/
+│   │   ├── coding.py            CodingQuestion (JSON test cases), CodeSubmission
 │   │   ├── agent.py             AgentRun, AgentStep
 │   │   ├── course.py            Course, Week
 │   │   ├── document.py          Document, DocumentStatus, DocumentChunk (with a pgvector column)
@@ -111,6 +120,7 @@ backend/
 │   │   ├── quiz.py              Quiz, QuizQuestion, QuizStatus
 │   │   └── tutor.py             TutorSession, TutorSessionStatus, TutorTurn
 │   ├── schemas/
+│   │   ├── coding.py             CodingQuestionPublic (examples only), CodeSubmitRequest, CaseResultPublic, CodeSubmissionPublic
 │   │   ├── agent.py              AgentChatRequest, AgentChatResponse, AgentStepPublic, AgentRunPublic, ToolPublic
 │   │   ├── course.py            CoursePublic, WeekSummary
 │   │   ├── document.py          DocumentPublic, ChunkSearchRequest, ChunkSearchResult
@@ -546,6 +556,71 @@ question); a week named in the request ("Quiz me on week 3") is ignored and all 
 is independent (no memory of the conversation); `Skills` and the Exam and Analytics agents from the roadmap
 are not built.
 
+## Coding sandbox (Phase 10)
+
+An optional programming mode: the student writes a Python function, it is run against test cases, and they get
+feedback. It is the one place the backend **executes code written by the user**, so read the threat model before
+turning it on.
+
+```mermaid
+flowchart TB
+    S["Student submits code"] --> R["POST /api/coding/questions/id/submit"]
+    R --> G{"CODE_EXECUTION_ENABLED?"}
+    G -->|"no, the default"| X["403: switched off, nothing else touched"]
+    G -->|"yes"| Q["load question and test cases"]
+    Q --> SY{"does it compile?"}
+    SY -->|"no"| E1["error: syntax, line N, no code run"]
+    SY -->|"yes"| W["temp dir: solution.py, harness.py, config.json"]
+    W --> C["child process: time limit, output cap, scrubbed env"]
+    C --> H["harness calls the function per case and saves results.json after each"]
+    H --> J["judge reads results: passed, failed, error or timeout"]
+    J --> F["rule-based feedback, hidden cases masked"]
+    F --> D[("code_submissions")]
+```
+
+**Switching it on:** set `CODE_EXECUTION_ENABLED=true` in `backend/.env` and restart. `CODE_TIMEOUT_SECONDS`
+(default 5) and `CODE_MAX_OUTPUT_BYTES` (default 10000) tune the limits. `GET /api/coding/status` tells the page
+which state it is in.
+
+### Threat model: what it does and does not protect
+
+| Concern | Today | Evidence |
+| --- | --- | --- |
+| Infinite loop or slow code | Killed at the time limit; the judge reports which case it was stuck on | `test_an_infinite_loop_is_killed_at_the_time_limit`, `test_an_infinite_loop_times_out_and_names_the_case_it_was_stuck_on` |
+| Runaway output | Cut off at the cap and the process stopped | `test_runaway_output_is_cut_off_and_the_process_killed` |
+| Reading the backend's secrets through environment variables | The child starts with a minimal environment (`-I`, nothing inherited) | `test_the_child_cannot_see_the_backends_environment` |
+| `input()` hanging the run | stdin is closed; it raises `EOFError` | `test_stdin_is_closed_so_input_cannot_hang` |
+| Leftover processes after a timeout | The whole process tree is killed (`taskkill /T` on Windows, a process group elsewhere) | `test_a_timeout_kills_child_processes_the_script_started` |
+| Hidden test answers leaking | Masked in the response and never shown in feedback | `test_nothing_about_a_failing_hidden_case_reaches_the_response_or_the_feedback` |
+| Running when nobody opted in | Refused with a 403 before the database or the judge is touched | `test_submitting_while_disabled_is_refused_before_anything_runs` |
+| **Reading or writing files, or using the network, as the backend's user** | **Not prevented.** The child runs as the same user with the same access | none: a known gap |
+| **Using lots of memory or CPU within the time limit** | **Not prevented.** There is no memory limit | none |
+| **A determined student forging a pass** (their code can write the results file) | **Not prevented.** It only cheats themselves, which is fine for a single-user study tool and not for an exam | none |
+| A grandchild process that outlives a normally-exiting parent | **Not killed** | none |
+
+So it is reasonable for running your own practice code on your own computer, and **not** safe for running other
+people's code or for exposing the backend on a network. The intended production runner is a locked-down container
+(no network, read-only filesystem, memory and CPU limits, an unprivileged user). `runner.run_python` is the single
+function to replace; Docker being unavailable on this machine is why that isn't built.
+
+**How a problem is judged.** `judge.judge(code, function_name, cases, timeout, cap)` compiles the code in the backend
+process for a friendly syntax message, then writes `solution.py`, a fixed `harness.py` and `config.json` (function
+name and cases) to a temp directory and runs the harness. The harness imports the solution, calls the function once
+per case, compares with `==` after a JSON round-trip (so a returned tuple equals an expected list), and rewrites
+`results.json` after every case. Results go to a file rather than stdout so a student's `print` can't corrupt them.
+Each case also reports `ran`, so a syntax error or a hang shows "Not run" instead of a fake failure.
+
+**Visible and hidden cases.** The first `VISIBLE_CASE_COUNT` (2) cases are shown as examples; the rest are hidden, and
+the response gives only pass/fail for them. A solution that special-cases the examples fails the hidden ones.
+
+**Feedback is rule-based** (no LLM), the same labelled-stand-in pattern as the rest of the project. It names the first
+failing visible case with its input, expected and actual values, says when a hidden test failed without revealing it,
+and has its own message for syntax, load, crash, output and timeout outcomes.
+
+**Known limits.** Python only; one function per problem; submission history is stored and available at
+`GET /api/coding/questions/{id}/submissions` but has no page; saving submissions and seeding the four sample
+problems have never run against Postgres (Docker blocked).
+
 ## Progress aggregation
 
 `GET /api/progress` aggregates every *completed* `Quiz`: `score_trend` is one point per quiz
@@ -595,6 +670,11 @@ frontend never computes or trusts a score itself.
 | POST   | `/api/agent/chat`             | Orchestrator: `{message (1-1000 chars), course_id}` → routes to an agent, returns `{run_id, intent, agent, status, reply, data, steps[]}` and stores the run |
 | GET    | `/api/agent/runs`             | Recent orchestrator runs with their steps (`?limit=`, default 10) |
 | GET    | `/api/agent/tools`            | The tool registry: name and description of each tool |
+| GET    | `/api/coding/status`          | `{enabled}`: whether code execution is switched on |
+| GET    | `/api/coding/questions`       | The coding problems (title, difficulty, function name) |
+| GET    | `/api/coding/questions/{id}`  | One problem with its prompt, starter code and the two visible example tests (hidden tests are never sent) |
+| POST   | `/api/coding/questions/{id}/submit` | `{code (1-20000 chars)}` → runs it against the tests; **403 unless `CODE_EXECUTION_ENABLED=true`** |
+| GET    | `/api/coding/questions/{id}/submissions` | Recent submissions for a problem (status, score, feedback) |
 
 Interactive docs: `http://localhost:8000/docs` (FastAPI's auto-generated Swagger UI) while the
 server is running.
@@ -646,7 +726,7 @@ python -m pytest -q                      # config in backend/pytest.ini (testpat
 
 Tests live in `backend/tests/unit/` and need **no database** (they test logic, with database and
 embedding calls replaced by fakes). Stages 1 to 4 were verified manually via `curl` and a browser
-walkthrough; automated tests start at `v0.7.1` and the suite reached **116 tests at `v0.8` and 196 at `v0.9`**:
+walkthrough; automated tests start at `v0.7.1` and the suite reached **116 tests at `v0.8`, 196 at `v0.9` and 253 at `v0.10`**:
 
 | File | What it pins down |
 | --- | --- |
@@ -663,13 +743,25 @@ walkthrough; automated tests start at `v0.7.1` and the suite reached **116 tests
 | `test_agent_service.py` | one stored run with ordered steps; failed runs stored as `failed`; the five documented tools; message length limits |
 | `test_response_schemas.py` | the API response models accept the ORM objects and dataclasses the services build (quiz agent, tutor, evaluation, agent run), and a tutor turn never exposes `correct_answer` while unanswered |
 | `tests/evaluation/test_intent_routing.py` | 43 labelled phrasings must route 100% correctly; known misroutes are pinned |
+| `test_sandbox_runner.py` (9) | the runner's safety claims, with real child processes: output and exit code, time limit, output cap, environment scrub, closed stdin, working directory, process-tree kill, line endings |
+| `test_sandbox_judge.py` (14) | correct and wrong solutions, per-case exceptions, syntax and load errors, a hang naming its case, `print` not corrupting results, tuples equal to lists, the `ran` flag |
+| `test_sandbox_feedback.py` (7) | the feedback wording per outcome, and that hidden values never appear |
+| `test_coding_samples.py` (13) | each seed problem passes with a reference solution, fails with the starter code, and is well formed |
+| `test_coding_service.py` (14) | hidden-case masking, the disabled guard, a real judged submission stored, request limits, and response models reading ORM objects |
 
 **Checking that the tests can fail.** Both new batches passed on their first run, so deliberate bugs
 were injected to prove the suite notices. At `v0.8`: always-letter-A in the tutor, a shifted letter in
 the quiz agent, a difficulty rule that never steps down. At `v0.9`: routing priority swapped, a tutor
-schema that leaks `correct_answer`, and a registry that logs a failed call as ok. Each was caught by
+schema that leaks `correct_answer`, and a registry that logs a failed call as ok. At `v0.10`, five breaks
+of the sandbox's safety properties (child inherits the environment, timeout kills only the parent, hidden
+cases shown, the enabled check removed, the output cap no longer stops the process). Each was caught by
 exactly the test written for it, then the code was restored (for uncommitted files, from a backup,
 verified byte-for-byte). Worth repeating for any new test of important logic.
+
+**A trap when scripting these checks:** the shell used here collapses doubled backslashes, so a "revert the fix"
+step involving `\\r\\n` silently did nothing and a test appeared to pass without its fix. If a mutated test still
+passes, first check the mutation was actually applied (build patterns with `chr(92)` rather than typing
+backslashes), then trust the result.
 
 **Model registry rule.** `seed.py` creates tables with `Base.metadata.create_all`, which only sees
 models that have been imported. Every new `models/*.py` must be imported in

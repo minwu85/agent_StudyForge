@@ -20,6 +20,8 @@ EXPECTED_TABLES = {
     "evaluation_metrics",
     "agent_runs",
     "agent_steps",
+    "coding_questions",
+    "code_submissions",
 }
 
 

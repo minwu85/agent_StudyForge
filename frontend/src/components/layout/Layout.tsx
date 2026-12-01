@@ -1,4 +1,4 @@
-import { BarChart3, Bot, ClipboardList, FileText, GraduationCap, Home as HomeIcon, Leaf, Sparkles } from 'lucide-react'
+import { BarChart3, Bot, ClipboardList, Code, FileText, GraduationCap, Home as HomeIcon, Leaf, Sparkles } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { LeafDecoration } from '../common/LeafDecoration'
 
@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { to: '/study', label: 'Study', icon: Sparkles, end: false },
   { to: '/tutor', label: 'Tutor', icon: GraduationCap, end: false },
   { to: '/quiz/setup', label: 'Quiz', icon: ClipboardList, end: false },
+  { to: '/coding', label: 'Coding', icon: Code, end: false },
   { to: '/progress', label: 'Progress', icon: BarChart3, end: false },
 ] as const
 

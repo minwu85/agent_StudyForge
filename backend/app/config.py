@@ -6,6 +6,11 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     storage_dir: str = "storage/documents"
 
+    # Running student code is OFF unless explicitly enabled; see docs/backend.md ("Coding sandbox").
+    code_execution_enabled: bool = False
+    code_timeout_seconds: float = 5.0
+    code_max_output_bytes: int = 10_000
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
     @property

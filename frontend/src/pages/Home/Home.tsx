@@ -1,4 +1,4 @@
-import { BarChart3, Bot, ClipboardList, FileText, GraduationCap, Sparkles } from 'lucide-react'
+import { BarChart3, Bot, ClipboardList, Code, FileText, GraduationCap, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { LeafDecoration } from '../../components/common/LeafDecoration'
 
@@ -32,6 +32,12 @@ const QUICK_LINKS = [
     icon: ClipboardList,
     title: 'Quiz',
     description: 'Build a timed exam filtered by week, topic, or difficulty.',
+  },
+  {
+    to: '/coding',
+    icon: Code,
+    title: 'Coding',
+    description: 'Write Python functions and get them tested, with feedback on what failed.',
   },
   {
     to: '/progress',

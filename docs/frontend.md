@@ -2,8 +2,8 @@
 
 React + TypeScript, built with Vite. This document describes what is actually implemented today
 (Phase 1 MVP + Phase 2 question database + Phase 3 document pipeline + Phase 4 RAG + Phase 5 Quiz
-Agent + Phase 6 Tutor Agent + Phase 7 Personalised Memory + Phase 9 Assistant, plus a design pass and a
-Progress page — see [roadmap.md](roadmap.md) for the full long-term plan, and [progress.md](progress.md)
+Agent + Phase 6 Tutor Agent + Phase 7 Personalised Memory + Phase 9 Assistant + Phase 10 Coding, plus a
+design pass and a Progress page — see [roadmap.md](roadmap.md) for the full long-term plan, and [progress.md](progress.md)
 for the phase-by-phase build log). Stage 8 (evaluation) has no UI.
 
 ## Stack
@@ -52,6 +52,8 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
 /progress       Progress     Quizzes completed, average score, a score-over-time chart, accuracy by
                               topic, and a Learning memory section (weak/strong topics, a practice
                               recommendation, recent mistakes)
+/coding         Coding       Write a Python function in a plain editor, run it against tests, see per-test
+                              results and feedback (needs CODE_EXECUTION_ENABLED on the backend)
 /quiz/setup     QuizSetup    Pick weeks, topic, difficulty, question count, time limit → creates a quiz;
                               also hosts the Quiz Agent panel (generate questions from documents);
                               reads ?topic=&difficulty= query params to pre-fill from a memory recommendation
@@ -79,6 +81,7 @@ frontend/src/
 │   ├── Home/Home.tsx
 │   ├── Documents/Documents.tsx
 │   ├── Assistant/Assistant.tsx
+│   ├── Coding/Coding.tsx
 │   ├── Study/Study.tsx
 │   ├── Tutor/Tutor.tsx
 │   ├── Progress/Progress.tsx
@@ -91,6 +94,7 @@ frontend/src/
 │   ├── courseApi.ts          typed wrapper for course/week endpoints
 │   ├── documentApi.ts        typed wrapper for document upload/list/delete/search
 │   ├── agentApi.ts           typed wrapper for /api/agent/chat
+│   ├── codingApi.ts          typed wrapper for /api/coding (status, questions, question, submit)
 │   ├── studyApi.ts           typed wrapper for /api/study/chat
 │   ├── tutorApi.ts           typed wrapper for /api/tutor/sessions (create/get/answer/hint)
 │   ├── memoryApi.ts          typed wrapper for /api/memory/profile
@@ -102,6 +106,7 @@ frontend/src/
 │   ├── Course.ts
 │   ├── Document.ts
 │   ├── Agent.ts
+│   ├── Coding.ts
 │   ├── Study.ts
 │   ├── Tutor.ts
 │   ├── Memory.ts
@@ -206,6 +211,28 @@ The page never decides which agent to use; it only renders what `intent`, `agent
 say. Errors are inline (`role="alert"`), the earlier conversation stays on screen, and the typed text is
 kept so the student can retry. The study reply is shown as-is: when no LLM is connected the reply text
 itself says so, so there is no separate banner (an earlier draft had one and it repeated the sentence).
+
+## How the Coding page works
+
+```text
+Coding
+  → getCodingStatus()                  on mount: { enabled }. If false, an amber note explains how to turn it on
+                                        and the Run button is disabled
+  → getCodingQuestions()               the problem list; the first problem is selected automatically
+  → getCodingQuestion(id)              prompt, starter code and the two visible example tests;
+                                        the editor is filled with the starter code
+  → submitCode(id, code)               on "Run tests" → POST /api/coding/questions/{id}/submit
+                                        result: status pill, "N of M tests passed", feedback, one row per test,
+                                        and the program's output in a collapsed block
+```
+
+**Rows say whether a test ran.** Each test comes back with `visible` and `ran`: a visible test shows
+`fn(args) returned X (expected Y)`, a hidden one shows only Pass or Fail, and a test that never executed (syntax
+error, or code stuck earlier) shows "Not run" instead of a made-up failure.
+
+**The editor** is a plain `<textarea>` styled as code (no editor library). Tab inserts four spaces at the caret;
+Shift+Tab is deliberately left alone so keyboard users can still leave the editor. Errors, including the backend's
+403 text, are an inline `role="alert"`, and the code and previous result stay on screen.
 
 ## How the Study page works
 

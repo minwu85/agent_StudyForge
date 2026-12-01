@@ -12,8 +12,10 @@ from sqlalchemy import text
 
 from app.config import settings
 from app.database.connection import Base, SessionLocal, engine
+from app.models.coding import CodingQuestion
 from app.models.course import Course, Week
 from app.models.question import AnswerOption, Difficulty, Question
+from app.sandbox.samples import SAMPLE_CODING_QUESTIONS
 
 WEEKS = [
     (1, "Programming Fundamentals", "Python Basics"),
@@ -414,8 +416,15 @@ def seed():
             Question(course_id=course.id, week_id=week_id_by_topic[data["topic"]], **data)
             for data in SAMPLE_QUESTIONS
         )
+        db.add_all(
+            CodingQuestion(course_id=course.id, week_id=week_id_by_topic["Python Basics"], **data)
+            for data in SAMPLE_CODING_QUESTIONS
+        )
         db.commit()
-        print(f"Seeded 1 course, {len(WEEKS)} weeks, and {len(SAMPLE_QUESTIONS)} questions.")
+        print(
+            f"Seeded 1 course, {len(WEEKS)} weeks, {len(SAMPLE_QUESTIONS)} questions "
+            f"and {len(SAMPLE_CODING_QUESTIONS)} coding questions."
+        )
     finally:
         db.close()
 

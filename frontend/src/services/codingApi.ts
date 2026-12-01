@@ -1,0 +1,22 @@
+import { api } from './api'
+import type { CodeSubmission, CodingQuestionPublic, CodingQuestionSummary, CodingStatus } from '../types/Coding'
+
+export async function getCodingStatus(): Promise<CodingStatus> {
+  const { data } = await api.get<CodingStatus>('/coding/status')
+  return data
+}
+
+export async function getCodingQuestions(): Promise<CodingQuestionSummary[]> {
+  const { data } = await api.get<CodingQuestionSummary[]>('/coding/questions')
+  return data
+}
+
+export async function getCodingQuestion(questionId: number): Promise<CodingQuestionPublic> {
+  const { data } = await api.get<CodingQuestionPublic>(`/coding/questions/${questionId}`)
+  return data
+}
+
+export async function submitCode(questionId: number, code: string): Promise<CodeSubmission> {
+  const { data } = await api.post<CodeSubmission>(`/coding/questions/${questionId}/submit`, { code })
+  return data
+}
