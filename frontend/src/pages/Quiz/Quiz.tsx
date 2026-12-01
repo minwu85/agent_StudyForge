@@ -10,7 +10,8 @@ export function Quiz() {
   const navigate = useNavigate()
 
   const [quiz, setQuiz] = useState<QuizPublic | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [answers, setAnswers] = useState<Record<number, AnswerOption>>({})
   const [flagged, setFlagged] = useState<Set<number>>(new Set())
@@ -26,7 +27,7 @@ export function Quiz() {
         }
         setQuiz(data)
       })
-      .catch(() => setError('Could not load this quiz.'))
+      .catch(() => setLoadError('Could not load this quiz.'))
   }, [quizId, navigate])
 
   const totalSeconds = quiz?.time_limit_minutes ? quiz.time_limit_minutes * 60 : null
@@ -34,6 +35,7 @@ export function Quiz() {
   const handleSubmit = async () => {
     if (!quiz || submitting) return
     setSubmitting(true)
+    setSubmitError(null)
     try {
       await submitQuiz(quiz.id, {
         answers: quiz.quiz_questions.map((qq) => ({
@@ -44,7 +46,7 @@ export function Quiz() {
       })
       navigate(`/results/${quiz.id}`)
     } catch {
-      setError('Could not submit the quiz. Please try again.')
+      setSubmitError('Could not submit the quiz. Your answers are still here, so please try again.')
       setSubmitting(false)
     }
   }
@@ -57,7 +59,7 @@ export function Quiz() {
   const current = questions[currentIndex]
   const answeredCount = Object.keys(answers).length
 
-  if (error) return <p className="text-red-600">{error}</p>
+  if (loadError) return <p className="text-red-600">{loadError}</p>
   if (!quiz || !current) return <p className="text-stone-500">Loading quiz…</p>
 
   const selectAnswer = (option: AnswerOption) => {
@@ -82,6 +84,11 @@ export function Quiz() {
 
   return (
     <div>
+      {submitError && (
+        <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          {submitError}
+        </p>
+      )}
       <div className="flex items-center justify-between mb-6">
         <div className="text-sm text-stone-500">
           Question {currentIndex + 1} of {questions.length} &middot; {answeredCount} answered

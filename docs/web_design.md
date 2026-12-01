@@ -5,7 +5,7 @@ Every change to the interface updates this file and adds an entry to [web_log.md
 
 | | |
 | --- | --- |
-| **Current web version** | `0.1.6` (baseline `0.1.0`, the green "leaf" design pass) |
+| **Current web version** | `0.1.7` (baseline `0.1.0`, the green "leaf" design pass) |
 | **Stack** | React 19, TypeScript, Vite, Tailwind CSS v4 (`@theme` tokens in `frontend/src/index.css`), lucide-react |
 | **Version history** | [web_log.md](web_log.md) and [versions.md](versions.md) |
 | **Overall plan** | [plan.md](plan.md) |
@@ -470,7 +470,7 @@ versions in [web_log.md](web_log.md).
 | 3 | No shared `Button`, `Card`, `Input` components | same class strings repeated on every page | extract after the scale is fixed |
 | 4 | Trend chart stretches | `preserveAspectRatio="none"` can turn point circles into ovals | size the viewBox from the container |
 | 5 | Duplicate SVG id | each `LeafDecoration` defines `id="leafWash"`, and a page can show three | use `useId()` |
-| 6 | Accessibility not audited | no `focus:`/`focus-visible` classes at all (browser defaults only); Tutor answers are buttons, not a radio group | audit, add visible focus rings, group options |
+| 6 | Accessibility only partly done | **done in 0.1.7:** every form control on six pages has an accessible name (a test enforces it). **Still open:** no `focus:`/`focus-visible` classes (browser defaults only); Tutor answers are buttons, not a radio group; no contrast check | add visible focus rings, group options, check contrast |
 | 7 | Loading states are plain text | "Loading..." paragraphs | skeleton blocks |
 | 8 | No dark mode | no `dark:` classes | later, tokens make it feasible |
 | 9 | Charts have no hover detail | numbers only | tooltips |
@@ -481,6 +481,14 @@ versions in [web_log.md](web_log.md).
 | 14 | The code editor is a bare textarea | no line numbers, syntax highlighting or error line marker; Tab is captured (Shift+Tab leaves) | consider a lightweight editor component once it is worth a dependency |
 | 15 | Coding submission history has no page | stored and served by `GET .../submissions` | a list under the result panel |
 | 16 | The Coding page has never run against a real backend | checked against a mock running the real grader | re-check once Docker runs, and screenshot it |
+
+### Behaviour conventions (added in 0.1.7, enforced by tests)
+
+- **Errors are inline.** A failed action shows a `role="alert"` message and leaves what the student has on screen
+  (answers, code, session). Only a failed *initial load* may replace the page.
+- **Late responses are ignored.** A response is applied only if it belongs to the latest request for that action.
+- **Timers use a deadline**, not tick counts, so background tabs cannot stretch an exam.
+- **Every control has a name** (`<label htmlFor>` or `aria-label`); a placeholder is not a name.
 
 ## 10. Keeping this file current
 

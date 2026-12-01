@@ -219,6 +219,7 @@ export function Assistant() {
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           maxLength={1000}
+          aria-label="Your request"
           placeholder="e.g. Quiz me with 5 hard questions"
           className="flex-1 rounded-md border border-stone-300 px-3 py-2"
         />

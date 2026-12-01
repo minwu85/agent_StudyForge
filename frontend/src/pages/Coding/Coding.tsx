@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getCodingQuestion, getCodingQuestions, getCodingStatus, submitCode } from '../../services/codingApi'
 import type {
   CaseResult,
@@ -75,15 +75,25 @@ export function Coding() {
   const [result, setResult] = useState<CodeSubmission | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  // Responses can arrive out of order. Each selection and each run gets a number, and a response is ignored
+  // if a newer one has started since (otherwise a slow reply overwrites the problem the student clicked last,
+  // or a finished run shows up under a different problem).
+  const selectionRef = useRef(0)
+  const runRef = useRef(0)
+
   async function select(id: number) {
+    const mine = ++selectionRef.current
+    runRef.current++ // switching problems abandons any run still in flight
+    setRunning(false)
     setError(null)
     setResult(null)
     try {
       const detail = await getCodingQuestion(id)
+      if (mine !== selectionRef.current) return
       setQuestion(detail)
       setCode(detail.starter_code)
     } catch {
-      setError('Could not load that problem.')
+      if (mine === selectionRef.current) setError('Could not load that problem.')
     }
   }
 
@@ -101,14 +111,16 @@ export function Coding() {
 
   async function handleRun() {
     if (!question || running) return
+    const mine = ++runRef.current
     setRunning(true)
     setError(null)
     try {
-      setResult(await submitCode(question.id, code))
+      const submitted = await submitCode(question.id, code)
+      if (mine === runRef.current) setResult(submitted)
     } catch (err) {
-      setError(errorText(err, 'Could not run your code. Is the backend running?'))
+      if (mine === runRef.current) setError(errorText(err, 'Could not run your code. Is the backend running?'))
     } finally {
-      setRunning(false)
+      if (mine === runRef.current) setRunning(false)
     }
   }
 

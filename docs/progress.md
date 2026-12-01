@@ -21,6 +21,7 @@ for the overall plan, and [web_log.md](web_log.md) for the web UI's own version 
 | `v0.9` | 9 | Advanced Agent Infrastructure | 🔶 Built; 196 tests pass; Assistant page checked against a mock backend; never run against a database |
 | `v0.10` | 10 | Optional Coding Sandbox | 🔶 Built, off by default; 253 tests pass; runner proven on this machine; never run against a database |
 | `v0.11` | 11 (beyond the roadmap) | Database-backed integration tests | ✅ 74 tests on SQLite; found and fixed 4 real bugs in stages 3, 5, 6 and 7; not Postgres |
+| `v0.12` | 12 (beyond the roadmap) | Frontend tests | ✅ 98 frontend tests (425 in all); found and fixed 5 classes of real bug in the exam timer and four pages; web `0.1.7` |
 
 > **Reading the statuses above after stage 11:** where a row says a stage was "never run against a database", that
 > was true when it was written. Since `v0.11` every stage's database code has run against real SQL on **SQLite**
@@ -520,7 +521,46 @@ started at `attempts=0`), which is exactly the assumption that was wrong.
 **Still not verified (be clear about this):** anything only Postgres can show: pgvector similarity search actually
 executing, the real embedding model, native enum and JSON behaviour, concurrent requests, and the full upload with
 real embeddings. SQLite is looser about types than Postgres, so a pass here is strong evidence, not proof. The
-live test (planned tag `v0.11.1`) is still the real finish line, but it should now find far less.
+live test (planned tag `v0.12.1`, renamed from `v0.11.1` once stage 12 took the next number) is still the real
+finish line, but it should now find far less.
+
+---
+
+## Stage 12 — Frontend tests (beyond the roadmap) ✅ (5 classes of real bug found and fixed)
+
+Stage 11 gave the backend real evidence; the frontend had only `tsc` and a few manual browser checks. This stage
+adds a test setup (Vitest, jsdom, Testing Library, `user-event`) and 98 tests of the pages and the exam timer, with
+the API modules mocked. Details of the setup and the table of test files are in [frontend.md](frontend.md#tests-stage-12).
+
+**Built:** `npm test` (98 tests, a few seconds, no backend), one test file per page that has behaviour, a hook test
+for `useTimer`, a layout test, and a sweep that checks every form control on six pages has an accessible name.
+Backend tests are unchanged at 327; the project now has **425 tests**.
+
+**Five classes of bug the tests found, all fixed:**
+
+| Bug | What a student would have seen | Cause and fix |
+| --- | --- | --- |
+| 1. Exam timer counted ticks, not time | Browsers throttle timers in a background tab, so a student could switch tabs and get **more time than the limit** | `useTimer` decremented once per `setInterval` tick. Now it fixes a wall-clock **deadline** when it starts and re-reads the clock every 250 ms and when the tab becomes visible; `onExpire` fires exactly once |
+| 2. A failed submit wiped the exam | If the network dropped at the moment of submitting, the page was replaced by "Could not load this quiz" and **every answer was lost** | One `error` state served both loading and submitting. Split into `loadError` (full page) and `submitError` (inline alert, answers kept, retry allowed) |
+| 3. Late responses overwrote newer state (Coding) | Pick problem A, then B quickly: **A's slow response replaced B's code**. Or run tests, switch problem: the old result appeared on the new one | Request tokens (`selectionRef`, `runRef`): a response is applied only if it is still the latest request; switching problems also clears the "running" state |
+| 4. Quiz Setup could not be submitted in two cases | Arriving from a link with an unknown topic left the select empty; a default of 10 questions when fewer existed **blocked creating the quiz** | An unknown topic now falls back to "Any topic"; the question count is clamped to what exists, and the clamped value is what is shown and sent |
+| 5. Unnamed form controls | A screen reader announced "edit text" for Quiz Setup's fields: **seven labels were not linked** to their inputs, and the Documents, Study and Assistant boxes had only a placeholder | `htmlFor`/`id` pairs and `aria-label`s; the sweep test now fails if a control loses its name |
+
+**Problems and solutions:**
+
+| Problem | Solution |
+| --- | --- |
+| The timer needs time to pass, and a single big jump inside one `act()` batches updates so it ticks only once | Fake timers advanced in 250 ms steps, each in its own `act()` |
+| Passing tests prove nothing if they cannot fail | Each fix was reverted in turn with a script and its tests were confirmed to fail; files were restored byte-for-byte and compared |
+| **My own tooling slip, a third time:** the Bash tool collapsed doubled backslashes in a patch script, so a "revert" matched nothing and a test passed without its fix | Confirm the number of replacements before and after every mutation; use the file tools or `chr(92)`; recorded in memory |
+| Several of my own tests were wrong, not the product: inconsistent fixture data, ambiguous text matchers (a topic named twice on screen), a wrong argument format | Fixed the tests; none changed product code |
+| `npm audit` reported 5 high-severity advisories | They were already in the lockfile before this stage (not from the new packages). `npm audit fix` raised Vite and react-router-dom to patched versions; audit now reports 0, and the tests plus a production build still pass |
+| Whether the new Quiz Setup fixes work in a real browser, not just jsdom | Ran the dev server against a throwaway mock backend and drove the page: unknown topic, clamped count, and the payload actually sent |
+| No linter was mentioned in the frontend docs | Corrected: `oxlint` was configured all along; it now runs with the tests and the build as the routine checks |
+
+**Not covered, be clear:** the tests mock the API, so they don't prove the backend and the frontend agree on a
+response's shape; there are no end-to-end browser tests; no automated visual or contrast checks; the code editor is
+still a plain textarea; and the Postgres gap from stage 11 is unchanged.
 
 ---
 

@@ -63,14 +63,22 @@ export function QuizSetup() {
     })
   }
 
+  // A topic from a link may not exist (a typo, or a topic that has since been removed). The select can only show
+  // topics it has, so treat an unknown one as "any" everywhere instead of filtering by something invisible.
+  const effectiveTopic = topic === 'any' || topics.some((t) => t.topic === topic) ? topic : 'any'
+
   const maxAvailable =
     selectedWeekIds.size > 0
       ? weeks
           .filter((w) => selectedWeekIds.has(w.id))
           .reduce((sum, w) => sum + w.question_count, 0)
-      : topic === 'any'
+      : effectiveTopic === 'any'
         ? topics.reduce((sum, t) => sum + t.question_count, 0)
-        : (topics.find((t) => t.topic === topic)?.question_count ?? 0)
+        : (topics.find((t) => t.topic === effectiveTopic)?.question_count ?? 0)
+
+  // The input's max is what is available, so a default of 10 on a topic with 6 questions would make the browser
+  // refuse to submit the form. Show and send the number that is actually possible.
+  const count = maxAvailable > 0 ? Math.min(questionCount, maxAvailable) : questionCount
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -78,10 +86,10 @@ export function QuizSetup() {
     setError(null)
     try {
       const quiz = await createQuiz({
-        topic: topic === 'any' ? null : topic,
+        topic: effectiveTopic === 'any' ? null : effectiveTopic,
         difficulty: difficulty === 'any' ? null : difficulty,
         week_ids: selectedWeekIds.size > 0 ? Array.from(selectedWeekIds) : null,
-        question_count: questionCount,
+        question_count: count,
         time_limit_minutes: timeLimit === '' ? null : timeLimit,
       })
       navigate(`/quiz/${quiz.id}`)
@@ -134,8 +142,9 @@ export function QuizSetup() {
 
         <div className="grid grid-cols-2 gap-3 mb-3">
           <div>
-            <label className="block text-xs font-medium text-stone-700 mb-1">Difficulty</label>
+            <label htmlFor="gen-difficulty" className="block text-xs font-medium text-stone-700 mb-1">Difficulty</label>
             <select
+              id="gen-difficulty"
               value={genDifficulty}
               onChange={(e) => setGenDifficulty(e.target.value as Difficulty)}
               className="w-full rounded-md border border-stone-300 px-2 py-1.5 text-sm bg-white"
@@ -148,8 +157,9 @@ export function QuizSetup() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-stone-700 mb-1">How many</label>
+            <label htmlFor="gen-count" className="block text-xs font-medium text-stone-700 mb-1">How many</label>
             <input
+              id="gen-count"
               type="number"
               min={1}
               max={20}
@@ -161,8 +171,9 @@ export function QuizSetup() {
         </div>
 
         <div className="mb-3">
-          <label className="block text-xs font-medium text-stone-700 mb-1">Topic label (optional)</label>
+          <label htmlFor="gen-topic" className="block text-xs font-medium text-stone-700 mb-1">Topic label (optional)</label>
           <input
+            id="gen-topic"
             type="text"
             value={genTopic}
             onChange={(e) => setGenTopic(e.target.value)}
@@ -251,9 +262,10 @@ export function QuizSetup() {
         )}
 
         <div>
-          <label className="block text-sm font-medium text-stone-700 mb-1">Topic</label>
+          <label htmlFor="quiz-topic" className="block text-sm font-medium text-stone-700 mb-1">Topic</label>
           <select
-            value={topic}
+            id="quiz-topic"
+            value={effectiveTopic}
             onChange={(e) => setTopic(e.target.value)}
             className="w-full rounded-md border border-stone-300 px-3 py-2"
           >
@@ -267,8 +279,9 @@ export function QuizSetup() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-stone-700 mb-1">Difficulty</label>
+          <label htmlFor="quiz-difficulty" className="block text-sm font-medium text-stone-700 mb-1">Difficulty</label>
           <select
+            id="quiz-difficulty"
             value={difficulty}
             onChange={(e) => setDifficulty(e.target.value as Difficulty | 'any')}
             className="w-full rounded-md border border-stone-300 px-3 py-2"
@@ -282,24 +295,26 @@ export function QuizSetup() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-stone-700 mb-1">
+          <label htmlFor="quiz-count" className="block text-sm font-medium text-stone-700 mb-1">
             Number of questions {maxAvailable > 0 && `(up to ${maxAvailable} available)`}
           </label>
           <input
+            id="quiz-count"
             type="number"
             min={1}
             max={Math.max(maxAvailable, 1)}
-            value={questionCount}
+            value={count}
             onChange={(e) => setQuestionCount(Number(e.target.value))}
             className="w-full rounded-md border border-stone-300 px-3 py-2"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-stone-700 mb-1">
+          <label htmlFor="quiz-time" className="block text-sm font-medium text-stone-700 mb-1">
             Time limit (minutes, optional)
           </label>
           <input
+            id="quiz-time"
             type="number"
             min={1}
             value={timeLimit}

@@ -81,13 +81,14 @@ flowchart TB
     S8 --> S9["v0.9 Agent infrastructure"]
     S9 --> S10["v0.10 Coding sandbox"]
     S10 --> S11["v0.11 SQLite integration tests: 4 bugs fixed"]
-    S11 --> G{{"Fix Docker, live-test on Postgres, tag v0.11.1"}}
+    S11 --> S12["v0.12 Frontend tests: 5 bug classes fixed"]
+    S12 --> G{{"Fix Docker, live-test on Postgres, tag v0.12.1"}}
     G --> N["Next: decide on a real LLM, then the backlog"]
 
     classDef done fill:#e5edd9,stroke:#4f7838,color:#2b4021
     classDef unverified fill:#fef3c7,stroke:#d97706,color:#78350f
     classDef planned fill:#f5f5f4,stroke:#a8a29e,color:#44403c
-    class S1,S2,S3,S4,P,S11 done
+    class S1,S2,S3,S4,P,S11,S12 done
     class S5,S6,S7,S8,S9,S10 unverified
     class N planned
 ```
@@ -110,10 +111,11 @@ database code has run for real on SQLite, which found four bugs; Postgres itself
 | `v0.9` | Advanced Agent Infrastructure | built, logic and UI tested with fakes, never run against a database | orchestrator, tool registry, agent run log, Assistant page; 196 tests | one request routed to the right agent, with a logged run |
 | `v0.10` | Optional Coding Sandbox | built (off by default), runner proven with real processes, now also run through the API on SQLite | coding problems, a time-limited runner, a harness that judges functions against hidden tests, rule-based feedback, the Coding page; 253 tests | a submission is judged, stored and explained; **not** isolated enough for untrusted code |
 | `v0.11` | Database-backed integration tests (beyond the roadmap) | done | the real repositories, services and API routes against in-memory SQLite, plus compiled Postgres SQL checks; 327 tests; found and fixed 4 real bugs | a seeded database supports every flow; Postgres still to be confirmed live |
+| `v0.12` | Frontend tests (beyond the roadmap) | done | Vitest + Testing Library: 98 tests of the pages and the exam timer with the API mocked; deadline-based timer, failed submit keeps the exam, stale responses ignored, Quiz Setup fixes, labelled form controls; 425 tests in all; web `0.1.7` | `npm test` green and the tests shown to fail without each fix; API shapes still only checked by the backend's own tests |
 
 ## 4. Recommended order from here
 
-1. **Unblock Docker, then live-test on Postgres** and record the result as `v0.11.1`. `v0.11` already ran every
+1. **Unblock Docker, then live-test on Postgres** and record the result as `v0.12.1`. `v0.11` already ran every
    stage's database code on SQLite and found four real bugs (quiz submission, tutor start and document delete were
    all broken), so the live test should now find fewer, but SQLite is not Postgres: pgvector search, the real
    embedding model and native enum/JSON behaviour are still unverified. Steps: restart Windows (see
@@ -187,10 +189,10 @@ Standing rules, from the project owner:
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Docker Desktop will not start | nothing can be checked against Postgres | documented root cause, restart Windows, `v0.11.1` follow-up; meanwhile `v0.11` runs everything on SQLite |
+| Docker Desktop will not start | nothing can be checked against Postgres | documented root cause, restart Windows, `v0.12.1` follow-up; meanwhile `v0.11` runs everything on SQLite |
 | SQLite is not Postgres | a pass on SQLite could still fail on Postgres (pgvector, native enums, stricter types) | Postgres-dialect SQL is compiled and inspected in tests; the live run is still required |
 | The coding runner is not isolated | whoever can reach the backend with execution enabled can run code as the backend's user | off by default, documented threat model, "not for untrusted code or a networked backend", a container runner as the real fix |
 | Stubs read as finished features | misleading demos | every stub is labelled in the UI, API response, and docs |
-| Fakes hide real bugs | unit tests passed while quiz submission, tutor start and document delete were broken | 74 integration tests run the real code and SQL (`v0.11`); 327 tests in all, mutation-checked |
+| Fakes hide real bugs | unit tests passed while quiz submission, tutor start and document delete were broken | 74 integration tests run the real code and SQL (`v0.11`); 98 frontend tests (`v0.12`) found timer, submit, stale-response and labelling bugs; 425 tests in all, mutation-checked |
 | Rule-based routing misreads some phrasings | the Assistant sends a request to the wrong agent or says it doesn't understand | 43 labelled phrasings are held at 100%; known misroutes are pinned and documented; an LLM fallback is the real fix |
 | One global profile | "personalised" is single-user only | documented limitation; multi-user is a later stage |

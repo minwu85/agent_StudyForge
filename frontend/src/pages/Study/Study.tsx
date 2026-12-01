@@ -48,6 +48,7 @@ export function Study() {
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
+          aria-label="Your question"
           placeholder="Ask a question about your uploaded material…"
           className="flex-1 rounded-md border border-stone-300 px-3 py-2"
         />

@@ -92,8 +92,9 @@ export function Documents() {
 
         <form onSubmit={handleUpload} className="rounded-lg border border-stone-200 bg-white p-5 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-stone-700 mb-1">Week (optional)</label>
+            <label htmlFor="doc-week" className="block text-sm font-medium text-stone-700 mb-1">Week (optional)</label>
             <select
+              id="doc-week"
               value={selectedWeekId}
               onChange={(e) => setSelectedWeekId(e.target.value)}
               className="w-full rounded-md border border-stone-300 px-3 py-2"
@@ -107,8 +108,9 @@ export function Documents() {
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-stone-700 mb-1">PDF file</label>
+            <label htmlFor="doc-file" className="block text-sm font-medium text-stone-700 mb-1">PDF file</label>
             <input
+              id="doc-file"
               ref={fileInputRef}
               type="file"
               accept="application/pdf"
@@ -162,6 +164,7 @@ export function Documents() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search your material"
             placeholder="e.g. What ordering does a stack use?"
             className="flex-1 rounded-md border border-stone-300 px-3 py-2"
           />

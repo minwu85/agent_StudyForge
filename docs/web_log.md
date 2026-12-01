@@ -29,6 +29,31 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.7 - Tested pages: honest timer, no lost answers, no stale results, labelled fields (2026-12-02)
+
+Tag `web-v0.1.7` | Commit: the one this tag points at (also `v0.12`) | Ships with `v0.12` | Verified: 98 frontend tests (mutation-checked), `tsc` and `oxlint` clean, production build, `npm audit` 0 advisories; Quiz Setup fixes also driven in the browser pane against a mock backend
+
+### Main change
+- No new page. The first automated tests for the frontend found bugs in the exam timer and four pages, all fixed here.
+- **Exam timer** runs against a wall-clock deadline, so a throttled background tab cannot slow it.
+- **Quiz**: a failed submit shows an inline alert and keeps the exam and every answer, so the student can retry.
+- **Coding**: a slow response for a problem the student already left no longer overwrites the current one.
+- **Quiz Setup**: an unknown topic falls back to "Any topic" and the question count never exceeds what exists.
+- **Labels**: every form control now has an accessible name (Quiz Setup, Documents, Study, Assistant).
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| A tick-counting timer gives extra time when the tab is in the background | Fix a deadline at start; re-read `Date.now()` every 250 ms and on `visibilitychange`; fire `onExpire` once |
+| One `error` state meant a failed submit replaced the whole exam with "Could not load this quiz" | `loadError` (full page) and `submitError` (inline `role="alert"`, answers kept, cleared on the next try) |
+| Late responses overwrote newer state on the Coding page | A request counter per action; only the latest response is applied |
+| Quiz Setup could be left unsubmittable (unknown topic, or a default count larger than the questions available) | Fall back to "Any topic"; clamp the count and send the clamped value |
+| Seven Quiz Setup labels were not linked to their fields; three other inputs had only placeholders | `htmlFor`/`id` and `aria-label`; a sweep test fails if any control on six pages loses its name |
+| Proving the fixes work in a real browser, not just jsdom | Ran the dev server against a mock backend and checked the request payload |
+| The dependency audit had 5 high advisories | Already in the lockfile; `npm audit fix` updated Vite and react-router-dom; audit is at 0 |
+
+---
+
 ## 0.1.6 - Coding page: write Python, run it against tests (2026-12-02)
 
 Tag `web-v0.1.6` | Commit: the one this tag points at (also `v0.10`) | Ships with `v0.10` | Verified: `tsc` clean; checked in the browser pane against a mock backend that runs the real grading code (correct, wrong, hidden-only failure, syntax error, infinite loop, `print` output, switched off, 375 px, backend offline); never against a database

@@ -128,7 +128,9 @@ Quiz
   → local state:             answers: Record<questionId, AnswerOption>
                               flagged: Set<questionId>
                               currentIndex: number
-  → useTimer(...)             counts down time_limit_minutes*60 if set; auto-submits at 0
+  → useTimer(...)             counts down time_limit_minutes*60 if set, against a wall-clock DEADLINE
+                              (checked every 250 ms and on tab-visible), so a throttled background tab can't
+                              slow it; auto-submits once at 0
   → submitQuiz(quizId, {...}) on manual submit (confirms first if questions are unanswered)
                               → navigate(`/results/${quiz.id}`)
 
@@ -320,12 +322,48 @@ The dev server proxy (in `vite.config.ts`) means the frontend can call relative 
 `/api/quizzes` regardless of the backend's actual port — no `.env` or CORS config needed for
 local development beyond what's already in `backend/.env.example`.
 
-## Type checking
+## Checks and tests
 
 ```bash
-npx tsc -b --noEmit
+cd frontend
+npx tsc -b --noEmit     # type-check (strict, noUnusedLocals, noUnusedParameters)
+npm run lint            # oxlint, config in .oxlintrc.json; the project is warning-free
+npm test                # vitest run: 98 tests, no browser and no backend needed
+npm run build           # tsc -b && vite build: the production bundle
 ```
 
-There's no ESLint config in this project yet (the current Vite `react-ts` template doesn't ship
-one by default) — `tsc` with `strict`, `noUnusedLocals`, and `noUnusedParameters` enabled is the
-only static check today.
+(An earlier version of this file said there was no linter. That was wrong: `oxlint` is configured in
+`.oxlintrc.json`, and stage 12 added it to the routine checks.)
+
+### Tests (stage 12)
+
+Vitest in a jsdom environment with Testing Library and `user-event`; config is the `test` block in `vite.config.ts`
+and `src/test/setup.ts`. Each test file sits next to the thing it tests. **API modules are mocked** with
+`vi.mock('../../services/...')`, so a page is tested against fixtures shaped like the real responses, with no
+backend. That is fast and exact about what the page does with a response; it cannot tell you whether the
+backend actually sends that shape (the backend's own response-schema tests cover that side).
+
+| File | Tests | What it pins down |
+| --- | --- | --- |
+| `hooks/useTimer.test.ts` | 15 | countdown, one `onExpire`, no limit, a limit arriving late, **wall-clock deadline (a throttled hidden tab can't slow the exam)**, catch-up on `visibilitychange`, unmount cleanup, latest callback; `formatSeconds` |
+| `pages/Quiz/Quiz.test.tsx` | 9 | answers and flags submitted, unanswered confirm, redirect when already submitted, **a failed submit keeps the exam and answers and allows retry**, auto-submit exactly once at expiry, red timer |
+| `pages/Tutor/Tutor.test.tsx` | 14 | start, week selection, correct and wrong feedback, difficulty up and down wording, **errors stay inline (web 0.1.4)**, hints, end of session |
+| `pages/Coding/Coding.test.tsx` | 14 | disabled note, results with visible and hidden tests, **"Not run" rows**, timeout and output, Tab and Shift+Tab, reset, and **late responses are ignored** |
+| `pages/QuizSetup/QuizSetup.test.tsx` | 12 | defaults, weeks, **pre-fill from a link, an unknown topic falls back to "Any topic", the count never exceeds what exists**, the Quiz Agent panel |
+| `pages/Assistant/Assistant.test.tsx` | 11 | bubble, badge and reply, example chips, extras per agent, failed run in red, the step log, offline keeps the conversation |
+| `pages/Progress/Progress.test.tsx` | 7 | stats, trend points, empty states, memory panel and its practice link, a failing memory call doesn't hide the page |
+| `components/layout/Layout.test.tsx` | 10 | every page linked in order in both the sidebar and the top bar; correct highlight |
+| `test/accessibility.test.tsx` | 6 | **every form control on six pages has an accessible name** |
+
+**Testing time.** A self-re-arming timer needs time to pass in small steps, each in its own `act()`, as real time
+does. One big jump in a single `act()` batches the updates and lets the timer tick only once, which looks like a
+bug in the code but is an artefact of the test. The timer tests therefore advance in 250 ms steps, each in its own
+`act()`.
+
+**Late responses.** When a page starts a request and the user does something else before it returns, the response
+must be ignored. `Coding.tsx` uses a counter per action (`selectionRef`, `runRef`) for this; the tests resolve a
+slow promise *after* the student has moved on and check nothing stale appears.
+
+**Checking that the tests can fail.** The four code fixes below were each reverted to their original committed
+version and the matching tests failed (and the original timer also failed the Quiz page's auto-submit test); two
+accessibility fixes were removed and the sweep failed on exactly those pages. Files were restored and compared.

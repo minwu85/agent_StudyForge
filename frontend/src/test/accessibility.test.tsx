@@ -1,0 +1,64 @@
+/**
+ * Every form control on every page needs a name a screen reader can announce. A `placeholder` is not a name,
+ * and a `<label>` that isn't linked to its field doesn't count. Written after Quiz Setup turned out to have
+ * seven unlinked labels; this keeps the whole class of mistake from coming back.
+ */
+import { render, waitFor } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import { Assistant } from '../pages/Assistant/Assistant'
+import { Coding } from '../pages/Coding/Coding'
+import { Documents } from '../pages/Documents/Documents'
+import { QuizSetup } from '../pages/QuizSetup/QuizSetup'
+import { Study } from '../pages/Study/Study'
+import { Tutor } from '../pages/Tutor/Tutor'
+
+const course = { id: 1, name: 'Intro to CS', description: null }
+const week = { id: 10, week_number: 1, title: 'Fundamentals', question_count: 5, difficulties: ['easy' as const] }
+const problem = {
+  id: 1, title: 'Sum', difficulty: 'easy' as const, function_name: 'sum_even', prompt: 'Write sum_even.',
+  starter_code: 'def sum_even(n):\n    pass\n', examples: [],
+}
+
+vi.mock('../services/courseApi', () => ({ getCourses: vi.fn(async () => [course]), getWeeks: vi.fn(async () => [week]) }))
+vi.mock('../services/quizApi', () => ({ getTopics: vi.fn(async () => []), createQuiz: vi.fn(), generateQuestions: vi.fn() }))
+vi.mock('../services/documentApi', () => ({
+  getDocuments: vi.fn(async () => []), uploadDocument: vi.fn(), deleteDocument: vi.fn(), searchDocuments: vi.fn(),
+}))
+vi.mock('../services/studyApi', () => ({ askStudy: vi.fn() }))
+vi.mock('../services/agentApi', () => ({ sendAgentMessage: vi.fn() }))
+vi.mock('../services/tutorApi', () => ({ createTutorSession: vi.fn(), getTutorHint: vi.fn(), submitTutorAnswer: vi.fn() }))
+vi.mock('../services/codingApi', () => ({
+  getCodingStatus: vi.fn(async () => ({ enabled: true })),
+  getCodingQuestions: vi.fn(async () => [problem]),
+  getCodingQuestion: vi.fn(async () => problem),
+  submitCode: vi.fn(),
+}))
+
+const PAGES: [string, () => ReactElement, string][] = [
+  ['Quiz Setup', () => <QuizSetup />, 'Intro to CS'],
+  ['Documents', () => <Documents />, 'Documents'],
+  ['Study', () => <Study />, 'Study'],
+  ['Assistant', () => <Assistant />, 'Assistant'],
+  ['Tutor', () => <Tutor />, 'Tutor'],
+  ['Coding', () => <Coding />, 'Coding'],
+]
+
+describe('form controls have accessible names', () => {
+  it.each(PAGES)('%s', async (_name, page, readyText) => {
+    const { container, findAllByText } = render(<MemoryRouter>{page()}</MemoryRouter>)
+    await findAllByText(readyText)
+    await waitFor(() => expect(container.querySelectorAll('input, select, textarea').length).toBeGreaterThan(0))
+    await new Promise((resolve) => setTimeout(resolve, 50)) // let the mocked data settle into the form
+
+    const controls = [...container.querySelectorAll<HTMLElement>('input, select, textarea')].filter(
+      (el) => (el as HTMLInputElement).type !== 'hidden',
+    )
+
+    expect(controls.length).toBeGreaterThan(0)
+    for (const control of controls) {
+      expect(control, `unnamed <${control.tagName.toLowerCase()} ${control.getAttribute('type') ?? ''}> in ${_name}`).toHaveAccessibleName()
+    }
+  })
+})
