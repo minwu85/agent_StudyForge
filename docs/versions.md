@@ -28,12 +28,12 @@ so the two tags can point at the same commit. Think of `v0.N` as "what the syste
 | `v0.7.1` | 7 - patch: tutor/memory tables were never created | `ed3b18b` | 2026-12-01 | fixed; regression test (unit, no DB) |
 | `v0.8` | 8 - Automatic Evaluation | the commit tagged `v0.8` | 2026-12-01 | **logic tested (116 unit tests, mutation-checked); runner not run against a database** |
 | `v0.9` | 9 - Advanced Agent Infrastructure | the commit tagged `v0.9` | 2026-12-02 | **logic and UI tested with fakes (196 unit tests, mutation-checked; page checked against a mock backend); never run against a database** |
-| `v0.10` | 10 - Optional Coding Sandbox | planned | | |
+| `v0.10` | 10 - Optional Coding Sandbox | the commit tagged `v0.10` | 2026-12-02 | **runner safety properties proven with real processes (253 unit tests, mutation-checked); page checked against a mock running the real grader; off by default; never run against a database** |
 
 "Not live-tested" means the backend imports and every route registers, and the frontend
 type-checks, but nothing has run against a real database yet, because Docker Desktop will not start
 on this machine (see [docker-desktop-setup.md](docker-desktop-setup.md)). When that's fixed, the live
-test results for `v0.5` to `v0.8` are recorded as a patch version, `v0.8.1`, rather than by editing
+test results for `v0.5` to `v0.10` are recorded as a patch version, `v0.10.1`, rather than by editing
 the stage commits. (`v0.7.1` was already used for a bug found without a database; see
 [progress.md](progress.md).)
 
@@ -49,6 +49,7 @@ The design pass (`web-v0.1.0`, commit `9d6f2dd`) sits between `v0.4` and `v0.5`;
 | `web-v0.1.3` | `ec6e769` | v0.7 | Learning-memory panel; Quiz Setup pre-fill from URL |
 | `web-v0.1.4` | `38239e0` | (none, web-only) | Quiz Agent copy fix; Tutor errors inline instead of replacing the page |
 | `web-v0.1.5` | the commit tagged `v0.9` | v0.9 | Assistant page: plain-words requests, agent badge, replies with extras, step log |
+| `web-v0.1.6` | the commit tagged `v0.10` | v0.10 | Coding page: editor, run tests, per-test results, feedback, switched-off note |
 
 Later web versions are appended to [web_log.md](web_log.md) as they ship.
 
