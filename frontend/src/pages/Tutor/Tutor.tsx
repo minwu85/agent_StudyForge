@@ -66,6 +66,7 @@ export function Tutor() {
   async function handleSubmit() {
     if (!session || !selectedOption || submitting) return
     setSubmitting(true)
+    setError(null)
     try {
       const response = await submitTutorAnswer(session.id, { selected_answer: selectedOption })
       setResult(response)
@@ -80,6 +81,7 @@ export function Tutor() {
   async function handleHint() {
     if (!session || hintLoading) return
     setHintLoading(true)
+    setError(null)
     try {
       const response = await getTutorHint(session.id)
       setHint(response.hint)
@@ -95,15 +97,21 @@ export function Tutor() {
     setResult(null)
     setSelectedOption(null)
     setHint(null)
+    setError(null)
   }
 
-  if (error) return <p className="text-red-600">{error}</p>
+  const errorBanner = error ? (
+    <p role="alert" className="mb-4 text-sm text-red-600">
+      {error}
+    </p>
+  ) : null
 
   if (!session) {
     return (
       <div className="max-w-lg mx-auto">
         <h1 className="text-2xl font-bold text-stone-900 mb-1">Tutor</h1>
         {course && <p className="text-sm text-stone-500 mb-6">{course.name}</p>}
+        {errorBanner}
         <p className="text-sm text-stone-600 mb-6">
           The Tutor Agent walks through your uploaded material one passage at a time: it shows you a
           passage, checks your understanding with a question, gives feedback, and adjusts difficulty
@@ -163,7 +171,10 @@ export function Tutor() {
           processed material available for the weeks you picked.
         </p>
         <button
-          onClick={() => setSession(null)}
+          onClick={() => {
+            setSession(null)
+            setError(null)
+          }}
           className="rounded-lg bg-leaf-600 px-6 py-3 text-white font-medium hover:bg-leaf-700"
         >
           Start another session
@@ -182,6 +193,7 @@ export function Tutor() {
 
   return (
     <div className="max-w-2xl mx-auto">
+      {errorBanner}
       <div className="flex items-center justify-between mb-6 text-sm text-stone-500">
         <span>
           Question {session.questions_asked + (answered ? 0 : 1)} &middot; {session.questions_correct}/

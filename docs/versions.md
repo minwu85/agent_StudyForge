@@ -44,6 +44,7 @@ The design pass (`web-v0.1.0`, commit `9d6f2dd`) sits between `v0.4` and `v0.5`;
 | `web-v0.1.1` | `7b7e665` | v0.5 | Quiz Agent panel on Quiz Setup |
 | `web-v0.1.2` | `eaeb832` | v0.6 | Tutor page, nav item, Home card |
 | `web-v0.1.3` | `ec6e769` | v0.7 | Learning-memory panel; Quiz Setup pre-fill from URL |
+| `web-v0.1.4` | the commit this tag points at | (none, web-only) | Quiz Agent copy fix; Tutor errors inline instead of replacing the page |
 
 Later web versions are appended to [web_log.md](web_log.md) as they ship.
 

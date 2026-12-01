@@ -127,7 +127,7 @@ export function QuizSetup() {
           <h2 className="font-semibold text-stone-900">Quiz Agent: generate questions</h2>
         </div>
         <p className="text-sm text-stone-600 mb-4">
-          Turns your uploaded documents into new questions for the weeks selected above (or all weeks, if
+          Turns your uploaded documents into new questions for the weeks selected below (or all weeks, if
           none are selected) — retrieval + rule-based evaluation run for real; generation itself is a local
           stub until an LLM is wired up (see Study page).
         </p>

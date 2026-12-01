@@ -5,7 +5,7 @@ Every change to the interface updates this file and adds an entry to [web_log.md
 
 | | |
 | --- | --- |
-| **Current web version** | `0.1.3` (baseline `0.1.0`, the green "leaf" design pass) |
+| **Current web version** | `0.1.4` (baseline `0.1.0`, the green "leaf" design pass) |
 | **Stack** | React 19, TypeScript, Vite, Tailwind CSS v4 (`@theme` tokens in `frontend/src/index.css`), lucide-react |
 | **Version history** | [web_log.md](web_log.md) and [versions.md](versions.md) |
 | **Overall plan** | [plan.md](plan.md) |
@@ -160,7 +160,7 @@ above are the in-page journeys.
 | `/` | Home | 0.1.0 (Tutor card 0.1.2) | `5xl` | none |
 | `/documents` | Documents | 0.1.0 | `2xl` | courses, weeks, documents, upload, delete, search |
 | `/study` | Study | 0.1.0 | `2xl` | `POST /api/study/chat` |
-| `/tutor` | Tutor | 0.1.2 | `lg` start / `2xl` session | courses, weeks, `/api/tutor/sessions...` |
+| `/tutor` | Tutor | 0.1.2 (inline errors 0.1.4) | `lg` start / `2xl` session | courses, weeks, `/api/tutor/sessions...` |
 | `/quiz/setup` | Quiz Setup | 0.1.0 (agent panel 0.1.1, URL pre-fill 0.1.3) | `lg` | topics, courses, weeks, generate-questions, create quiz |
 | `/quiz/:id` | Quiz | 0.1.0 | `5xl` | get quiz, submit |
 | `/results/:id` | Results | 0.1.0 | `5xl` | result summary, review |
@@ -200,6 +200,9 @@ Question 3 - 2/2 correct                       [ Difficulty: Medium ]
 after submitting: option turns green (correct) / red (wrong), message,
 "Difficulty increased to Hard...", and a Continue button
 ```
+
+Errors (backend offline, a failed hint or answer) appear as an inline `text-sm text-red-600` message
+(`role="alert"`) at the top of the current screen; the rest of the page stays usable (since 0.1.4).
 
 ### Quiz Setup
 Top: the **Quiz Agent panel** (leaf-50 card: difficulty, how many, optional topic label, "Generate

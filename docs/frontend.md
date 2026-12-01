@@ -225,6 +225,12 @@ result — just inline instead of on a separate Results page, since a tutoring s
 give feedback immediately rather than at the end. A "Session complete" screen (no more turns
 returned) shows the running `questions_correct`/`questions_asked` tally and offers to start again.
 
+**Errors are inline, not page-replacing** (web 0.1.4): a single `error` string is rendered as a red
+`role="alert"` line at the top of the start screen or the session screen, so a failed hint or answer
+never wipes the session. It is cleared at the start of the next submit/hint, on Continue, and on "Start
+another session". Earlier versions returned only the error text for the whole page; see
+[web_log.md](web_log.md) for the history.
+
 ## How the Progress page works
 
 ```text
