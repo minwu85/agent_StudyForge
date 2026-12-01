@@ -4,6 +4,7 @@ seed.py calls `Base.metadata.create_all`, which only creates tables for models t
 imported. Every model module must be imported here, or its table silently won't exist.
 """
 
+from app.models.agent import AgentRun, AgentStep
 from app.models.course import Course, Week
 from app.models.document import Document, DocumentChunk, DocumentStatus
 from app.models.evaluation import EvaluationMetric, EvaluationRun
@@ -13,6 +14,8 @@ from app.models.quiz import Quiz, QuizQuestion, QuizStatus
 from app.models.tutor import TutorSession, TutorSessionStatus, TutorTurn
 
 __all__ = [
+    "AgentRun",
+    "AgentStep",
     "AnswerOption",
     "Course",
     "Difficulty",

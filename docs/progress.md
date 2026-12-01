@@ -18,7 +18,7 @@ for the overall plan, and [web_log.md](web_log.md) for the web UI's own version 
 | `v0.7` | 7 | Personalised Memory | 🔶 Code complete, not yet integration-tested (Docker Desktop blocked — root cause found, see below) |
 | `v0.7.1` | 7 (patch) | Register tutor/memory models so their tables are created | ✅ Fixed, regression test added |
 | `v0.8` | 8 | Automatic Evaluation | 🔶 Built; 116 unit tests pass; runner not yet run against a database |
-| `v0.9` | 9 | Advanced Agent Infrastructure | ⬜ Not started |
+| `v0.9` | 9 | Advanced Agent Infrastructure | 🔶 Built; 196 tests pass; Assistant page checked against a mock backend; never run against a database |
 | `v0.10` | 10 | Optional Coding Sandbox | ⬜ Not started |
 
 ---
@@ -372,7 +372,52 @@ integration unverified", the same honest label as stages 5 to 7.
 
 ---
 
-## Docker Desktop blocker (Phases 5-8 integration testing)
+## Phase 9 — Advanced Agent Infrastructure 🔶 (logic and UI tested with fakes; never run against a database)
+
+The roadmap's agent platform (sections 20, 22, 26): an **orchestrator** that decides which agent a request
+is for, a **tool registry** the agents call through, and an **agent run log** of every step. Until now each
+agent was wired directly to its own page and endpoint; there was nothing that took "a request in plain words"
+and routed it.
+
+**Built:**
+- `app/tools/registry.py` + `default_tools.py`: a `ToolRegistry` of five named tools (`search_knowledge`,
+  `compose_answer`, `generate_questions`, `start_tutor_session`, `get_weak_topics`). Every call is timed and
+  recorded as a step on the run's trace.
+- `app/agents/orchestrator.py`: rule-based intent detection (study / quiz / tutor / progress / unknown), quiz
+  parameter parsing ("5 hard questions"), and one handler per intent that calls tools through the registry.
+- `AgentRun` / `AgentStep` tables and `POST /api/agent/chat`, `GET /api/agent/runs`, `GET /api/agent/tools`.
+- New **Assistant** page (`/assistant`, web `0.1.5`): type a request, see the reply from the agent that handled it,
+  and open "How this was handled" to see the classify / route / tool steps with timings.
+- Tests: `tests/evaluation/test_intent_routing.py` (43 labelled phrasings, 100% required) and unit tests for
+  the registry, orchestrator, service and API response schemas. Suite total: **196 tests**.
+
+**Problems and solutions:**
+
+| Problem | Solution |
+| --- | --- |
+| No LLM to understand what a request means | Ordered keyword rules (tutor, then quiz, then progress, then study, else unknown). Deterministic, free and testable. Held to a labelled table of 43 phrasings that must stay 100% correct; new misroutes are added there first |
+| The routing's limits would be easy to forget | Probed and pinned them as tests: "Explain how to make questions harder" routes to *quiz* (it says "make ... questions"), "I need to understand heaps" routes to *unknown* (a statement, not a question), and `Week 3` in a request is ignored. If routing improves, those tests fail and say to promote the phrasing |
+| The orchestrator needs a database and services, which makes it untestable here | Tools are passed in through a registry built per request; only `default_tools.py` touches the database. Tests give the orchestrator a fake registry |
+| A service failure ("no processed documents" is an HTTP 404 inside a tool) must not turn the chat into a 500 | The registry wraps any tool exception into a `ToolError` (using the exception's `.detail`), logs a *failed* step, and the orchestrator returns a friendly "I couldn't complete that" with run status `failed` |
+| I wrote two step shapes for one thing (`order` in the live reply, `step_order` in the stored run) before any client existed | Collapsed to one `AgentStepPublic` (`step_order`) before the frontend was written |
+| Earlier stages' API responses have never run, so a response-schema mismatch would only show up live (as a 500) | Contract tests build the same ORM objects and dataclasses the services build and push them through the real response models (quiz-agent, tutor, answer, evaluation, agent run). All passed; no bug found. One also asserts a tutor turn never exposes `correct_answer` while unanswered |
+| All tests passed on the first run | Mutation check: swapped the routing priority, made the tutor schema leak `correct_answer`, and made the registry log a failed call as ok. Each was caught by the intended test; files restored byte-for-byte |
+| No database to try the page against | A throwaway mock backend served **real** `orchestrator.handle` output through the **real** `AgentChatResponse` schema with canned tools, so the page was checked against true payload shapes: all four agents, the unknown and failed cases, mobile width, and backend-offline |
+| Looking at the real page showed the study reply said "No LLM is connected yet" twice (the reply itself, then my amber banner) | Removed the banner; the reply is self-explanatory, and a real LLM's answer would never have shown it anyway |
+| Lesson from `v0.7.1` | The new models were registered in `app/models/__init__.py` and added to the registry test in the same change |
+
+**Not built / limits (accepted, documented):** the roadmap's Exam and Analytics agents (progress is answered
+from the learning memory), "skills", an LLM fallback for ambiguous requests, scoping a request to a week ("Week 3"
+is ignored), and memory across messages (each message is independent). The assistant page keeps its
+conversation only until refresh; the run log is stored but has no page yet.
+
+**Verification status:** 196 tests pass, the three agent routes register, `tsc` is clean, and the Assistant page
+was exercised against the mock backend. The run-log **write** (`agent_service` to Postgres) and the real tools
+(retrieval, tutor session, memory) have only run against fakes. The same honest label as stages 5 to 8.
+
+---
+
+## Docker Desktop blocker (Phases 5-9 integration testing)
 
 Every session since the Phase 5 build attempted to start Docker Desktop for integration testing
 and failed. What looked at first like ordinary first-run slowness (documented in

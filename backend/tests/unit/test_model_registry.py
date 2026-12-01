@@ -18,6 +18,8 @@ EXPECTED_TABLES = {
     "mistakes",
     "evaluation_runs",
     "evaluation_metrics",
+    "agent_runs",
+    "agent_steps",
 }
 
 

@@ -1,7 +1,19 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import courses, documents, evaluation, memory, progress, questions, quizzes, results, study, tutor
+from app.api.routes import (
+    agent,
+    courses,
+    documents,
+    evaluation,
+    memory,
+    progress,
+    questions,
+    quizzes,
+    results,
+    study,
+    tutor,
+)
 from app.config import settings
 
 app = FastAPI(title="StudyForge API")
@@ -14,6 +26,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(agent.router)
 app.include_router(courses.router)
 app.include_router(documents.router)
 app.include_router(evaluation.router)

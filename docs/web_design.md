@@ -5,7 +5,7 @@ Every change to the interface updates this file and adds an entry to [web_log.md
 
 | | |
 | --- | --- |
-| **Current web version** | `0.1.4` (baseline `0.1.0`, the green "leaf" design pass) |
+| **Current web version** | `0.1.5` (baseline `0.1.0`, the green "leaf" design pass) |
 | **Stack** | React 19, TypeScript, Vite, Tailwind CSS v4 (`@theme` tokens in `frontend/src/index.css`), lucide-react |
 | **Version history** | [web_log.md](web_log.md) and [versions.md](versions.md) |
 | **Overall plan** | [plan.md](plan.md) |
@@ -98,6 +98,10 @@ cards), `p-8` (score card). Shadows are nearly absent (one `hover:shadow-sm`); d
 | Card | `rounded-lg/xl border border-stone-200 bg-white p-5` | everywhere |
 | Callout | tinted bg + border: leaf (info/agent), amber (caution/stub) | Quiz Agent, Study, Progress |
 | Option row | full-width row; states: idle, selected (`leaf`), correct (`emerald`), wrong (`red`) | Quiz, Tutor |
+| Message bubble | `bg-leaf-600 text-white rounded-lg px-4 py-2`, right-aligned, max 85 percent wide | Assistant |
+| Agent badge | `rounded-full bg-leaf-100 text-leaf-800 text-xs px-3 py-1` naming the agent that answered | Assistant |
+| Run log | `<details>` with `text-xs text-stone-500`; one line per step, failed steps in `red-600` | Assistant |
+| Example chip | `rounded-full border border-leaf-200 bg-leaf-50 text-xs text-leaf-800`, fills and sends a sample request | Assistant |
 | Nav item | icon + label; active `bg-leaf-100 text-leaf-800`, idle `text-stone-600` hover `stone-100` | `Layout.tsx` |
 | Icon badge | `h-10 w-10 rounded-lg bg-leaf-100 text-leaf-700` | Home cards |
 | `LeafDecoration` | SVG wash + leaf silhouettes, `corner="bottom-left" \| "top-right"` (rotated 180 degrees), `aria-hidden` | sidebar foot, Home hero |
@@ -114,7 +118,8 @@ Desktop (`md` and up, 768 px):
 | [leaf] StudyForge                                                |
 |               |                                                  |
 |  > Home       |     page content                                 |
-|    Documents  |     max-w-5xl, centered, bg stone-50             |
+|    Assistant  |     max-w-5xl, centered, bg stone-50             |
+|    Documents  |                                                  |
 |    Study      |                                                  |
 |    Tutor      |                                                  |
 |    Quiz       |                                                  |
@@ -130,7 +135,7 @@ Mobile (below 768 px): the sidebar is replaced by a fixed top bar.
 ```text
 +----------------------------------+
 | [leaf] StudyForge                |   fixed, white, bottom border
-| Home  Documents  Study  Tutor -> |   horizontal scroll
+| Home  Assistant  Documents  ...  |   horizontal scroll
 +----------------------------------+
 |  page content  (pt-28)           |
 ```
@@ -139,25 +144,29 @@ Mobile (below 768 px): the sidebar is replaced by a fixed top bar.
 
 ```mermaid
 flowchart LR
-    Home["/ Home"] --> Documents["/documents"]
+    Home["/ Home"] --> Assistant["/assistant"]
+    Home --> Documents["/documents"]
     Home --> Study["/study"]
     Home --> Tutor["/tutor"]
     Home --> QuizSetup["/quiz/setup"]
     Home --> Progress["/progress"]
+    Assistant -->|"Open the Tutor page"| Tutor
+    Assistant -->|"Build a quiz, Practice a topic"| QuizSetup
     QuizSetup -->|"Start Exam"| Quiz["/quiz/:quizId"]
     Quiz -->|"Submit"| Results["/results/:quizId"]
     Results -->|"Take Another Quiz"| QuizSetup
     Progress -->|"Practice this topic"| QuizSetup
 ```
 
-The sidebar links to Home, Documents, Study, Tutor, Quiz Setup and Progress from every page; the arrows
-above are the in-page journeys.
+The sidebar links to Home, Assistant, Documents, Study, Tutor, Quiz Setup and Progress from every page;
+the arrows above are the in-page journeys.
 
 ## 6. Pages
 
 | Route | Page | Since | Width | Data |
 | --- | --- | --- | --- | --- |
-| `/` | Home | 0.1.0 (Tutor card 0.1.2) | `5xl` | none |
+| `/` | Home | 0.1.0 (Tutor card 0.1.2, Assistant card 0.1.5) | `5xl` | none |
+| `/assistant` | Assistant | 0.1.5 | `2xl` | courses, `POST /api/agent/chat` |
 | `/documents` | Documents | 0.1.0 | `2xl` | courses, weeks, documents, upload, delete, search |
 | `/study` | Study | 0.1.0 | `2xl` | `POST /api/study/chat` |
 | `/tutor` | Tutor | 0.1.2 (inline errors 0.1.4) | `lg` start / `2xl` session | courses, weeks, `/api/tutor/sessions...` |
@@ -168,8 +177,34 @@ above are the in-page journeys.
 
 ### Home
 Hero card (white, `rounded-2xl`, a `LeafDecoration` in two opposite corners) with title, one sentence
-and a "Start a New Quiz" button; below it a two-column grid of five quick-link cards (icon badge, title,
+and a "Start a New Quiz" button; below it a two-column grid of six quick-link cards (icon badge, title,
 one line).
+
+### Assistant
+A conversation, newest at the bottom, then the input. Each exchange is a right-aligned green message
+bubble followed by a white card: an agent badge, the reply, extras for that agent, and a collapsed
+"How this was handled" list of the run's steps.
+
+```text
+                                        [ Quiz me with 3 hard questions ]   <- leaf-600 bubble, right
++--------------------------------------------------------------+
+| (Quiz Agent)                                    <- leaf-100 pill
+| Generated 2 of 3 hard question(s) from your material ...
+|  - A binary heap stores elements in an _____ so ...
+|  Build a quiz with these questions                <- leaf-700 link
+|  > How this was handled (run #3)                  <- details, xs, stone-500
+|      1. classify - classify_intent - 0 ms - intent=quiz
+|      2. route - quiz_agent - 0 ms - routed to quiz_agent
+|      3. tool - generate_questions - 41 ms - course_id=1, difficulty='hard', count=3
++--------------------------------------------------------------+
+[ Ask in plain words...                         ] [ Send ]
+ (Explain how a binary heap works) (Quiz me ...) (Teach me ...) (What are my weakest topics?)
+```
+
+Extras by agent: Study shows source lines (file, page, match %); Quiz lists the generated questions and
+links to Quiz Setup; Tutor links to `/tutor`; Learning memory shows weak (red) and strong (emerald) topics and a
+"Practice <topic>" link. A failed run shows its reply in `red-600` and the failed step in red. Errors
+(backend offline) are an inline alert above the conversation, which stays on screen.
 
 ### Documents
 Upload card (week select, file input, full-width primary button) then the document list; each row shows
@@ -238,6 +273,10 @@ flowchart TD
     F --> G["Progress: charts and Learning memory"]
     G -->|"Practice this topic"| H["Quiz Setup pre-filled with the weakest topic"]
     H --> E
+    AS["Assistant: ask in plain words"] --> B
+    AS --> C
+    AS --> D
+    AS --> G
 ```
 
 ### Tutor session
@@ -288,6 +327,28 @@ sequenceDiagram
     API-->>P: weak, strong, recommendation, mistakes
     S->>P: click Practice this topic
     P->>S: Quiz Setup opens with topic and difficulty pre-filled
+```
+
+### Asking the Assistant
+
+```mermaid
+sequenceDiagram
+    actor S as Student
+    participant A as Assistant page
+    participant API as FastAPI
+    participant O as orchestrator
+    participant T as ToolRegistry
+    S->>A: types a request or taps an example chip
+    A->>API: POST agent chat
+    API->>O: handle message
+    O->>O: classify intent, then route to an agent
+    O->>T: call tools by name
+    T-->>O: results, each call logged as a step
+    O-->>API: reply, data, steps
+    API-->>A: run id, agent, reply, steps
+    A->>S: message bubble, agent badge, reply, extras
+    S->>A: opens How this was handled
+    A->>S: classify, route and tool steps with timings
 ```
 
 ## 8. Charts
@@ -357,7 +418,10 @@ versions in [web_log.md](web_log.md).
 | 7 | Loading states are plain text | "Loading..." paragraphs | skeleton blocks |
 | 8 | No dark mode | no `dark:` classes | later, tokens make it feasible |
 | 9 | Charts have no hover detail | numbers only | tooltips |
-| 10 | Small-screen check incomplete | verified at one mobile width and 1280 px only | test at 375 px on every page |
+| 10 | Small-screen check incomplete | verified at one mobile width and 1280 px only (the Assistant was also checked at 375 px) | test at 375 px on every page |
+| 11 | Assistant conversation is lost on refresh | held in component state; the run log is stored by the backend but nothing reads it back | load recent runs from `GET /api/agent/runs` |
+| 12 | Assistant has never shown a real answer from a live backend | checked only against a mock serving real orchestrator output | re-check once Docker runs, and screenshot it |
+| 13 | No typing or progress indication beyond the button label | the Send button says "Working..." | a pending message bubble |
 
 ## 10. Keeping this file current
 

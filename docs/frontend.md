@@ -2,9 +2,9 @@
 
 React + TypeScript, built with Vite. This document describes what is actually implemented today
 (Phase 1 MVP + Phase 2 question database + Phase 3 document pipeline + Phase 4 RAG + Phase 5 Quiz
-Agent + Phase 6 Tutor Agent + Phase 7 Personalised Memory, plus a design pass and a Progress page —
-see [roadmap.md](roadmap.md) for the full long-term plan, and [progress.md](progress.md) for the
-phase-by-phase build log).
+Agent + Phase 6 Tutor Agent + Phase 7 Personalised Memory + Phase 9 Assistant, plus a design pass and a
+Progress page — see [roadmap.md](roadmap.md) for the full long-term plan, and [progress.md](progress.md)
+for the phase-by-phase build log). Stage 8 (evaluation) has no UI.
 
 ## Stack
 
@@ -42,6 +42,8 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
 ```text
 /               Home         Landing page with quick links to every other page
 /documents      Documents    Upload PDFs, see processing status, semantic-search across them
+/assistant      Assistant    Ask in plain words; the orchestrator routes to the Study, Quiz or Tutor
+                              agent or the learning memory, and shows the steps it took
 /study          Study        Ask a question about your material; see retrieved sources + the
                               exact prompt that would be sent to an LLM (generation is stubbed —
                               see backend.md Phase 4)
@@ -76,6 +78,7 @@ frontend/src/
 ├── pages/
 │   ├── Home/Home.tsx
 │   ├── Documents/Documents.tsx
+│   ├── Assistant/Assistant.tsx
 │   ├── Study/Study.tsx
 │   ├── Tutor/Tutor.tsx
 │   ├── Progress/Progress.tsx
@@ -87,6 +90,7 @@ frontend/src/
 │   ├── quizApi.ts            typed wrapper for quiz/question/result endpoints, incl. generateQuestions (Quiz Agent)
 │   ├── courseApi.ts          typed wrapper for course/week endpoints
 │   ├── documentApi.ts        typed wrapper for document upload/list/delete/search
+│   ├── agentApi.ts           typed wrapper for /api/agent/chat
 │   ├── studyApi.ts           typed wrapper for /api/study/chat
 │   ├── tutorApi.ts           typed wrapper for /api/tutor/sessions (create/get/answer/hint)
 │   ├── memoryApi.ts          typed wrapper for /api/memory/profile
@@ -97,6 +101,7 @@ frontend/src/
 │   ├── Result.ts             mirror the backend's Pydantic schemas field-for-field
 │   ├── Course.ts
 │   ├── Document.ts
+│   ├── Agent.ts
 │   ├── Study.ts
 │   ├── Tutor.ts
 │   ├── Memory.ts
@@ -178,6 +183,29 @@ There's no polling or progress bar for the upload — because processing is sync
 backend today, the `Upload` button's "Uploading & processing…" state covers the whole pipeline
 and the document simply appears in the list already `ready` (or `failed`, with an error message)
 once the request resolves.
+
+## How the Assistant page works
+
+```text
+Assistant
+  → getCourses()                      on mount, uses the first course (same pattern as Study)
+  → sendAgentMessage(message, courseId)   on Send or an example chip → POST /api/agent/chat
+  → exchanges: { message, response }[]    appended; kept until the page is refreshed
+  → <ExchangeView>   a right-aligned message bubble, then a card with:
+        an agent badge (Study Agent / Quiz Agent / Tutor Agent / Learning memory / No agent)
+        the reply text (red when response.status === 'failed')
+        <Extras> chosen by response.intent:
+            study    -> source lines (file, page, match %)
+            quiz     -> the generated question texts + a link to /quiz/setup
+            tutor    -> a link to /tutor
+            progress -> weak and strong topics with percentages + "Practice <weakest>" link
+        a collapsed "How this was handled (run #N)" list of the run's steps
+```
+
+The page never decides which agent to use; it only renders what `intent`, `agent`, `data` and `steps`
+say. Errors are inline (`role="alert"`), the earlier conversation stays on screen, and the typed text is
+kept so the student can retry. The study reply is shown as-is: when no LLM is connected the reply text
+itself says so, so there is no separate banner (an earlier draft had one and it repeated the sentence).
 
 ## How the Study page works
 

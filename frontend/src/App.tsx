@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/layout/Layout'
+import { Assistant } from './pages/Assistant/Assistant'
 import { Documents } from './pages/Documents/Documents'
 import { Home } from './pages/Home/Home'
 import { Progress } from './pages/Progress/Progress'
@@ -15,6 +16,7 @@ function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
+          <Route path="/assistant" element={<Assistant />} />
           <Route path="/documents" element={<Documents />} />
           <Route path="/study" element={<Study />} />
           <Route path="/tutor" element={<Tutor />} />

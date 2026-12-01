@@ -1,8 +1,14 @@
-import { BarChart3, ClipboardList, FileText, GraduationCap, Sparkles } from 'lucide-react'
+import { BarChart3, Bot, ClipboardList, FileText, GraduationCap, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { LeafDecoration } from '../../components/common/LeafDecoration'
 
 const QUICK_LINKS = [
+  {
+    to: '/assistant',
+    icon: Bot,
+    title: 'Assistant',
+    description: 'Ask in plain words and the right agent handles it, with every step shown.',
+  },
   {
     to: '/documents',
     icon: FileText,

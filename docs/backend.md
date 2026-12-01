@@ -2,9 +2,9 @@
 
 FastAPI + SQLAlchemy + PostgreSQL. This document describes what is actually implemented today
 (Phase 1 MVP + Phase 2 question database + Phase 3 document pipeline + Phase 4 RAG + Phase 5 Quiz
-Agent + Phase 6 Tutor Agent + Phase 7 Personalised Memory + Phase 8 Automatic Evaluation — see
-[roadmap.md](roadmap.md) for the full long-term plan, and [progress.md](progress.md) for the
-phase-by-phase build log).
+Agent + Phase 6 Tutor Agent + Phase 7 Personalised Memory + Phase 8 Automatic Evaluation + Phase 9
+Agent Infrastructure — see [roadmap.md](roadmap.md) for the full long-term plan, and
+[progress.md](progress.md) for the phase-by-phase build log).
 
 ## Stack
 
@@ -44,6 +44,7 @@ backend/
 │   ├── api/
 │   │   ├── dependencies.py      re-exports get_db for routes
 │   │   └── routes/
+│   │       ├── agent.py         POST /api/agent/chat, GET /api/agent/runs, GET /api/agent/tools
 │   │       ├── courses.py       GET /api/courses, GET /api/courses/{id}/weeks
 │   │       ├── documents.py     POST /api/documents/upload, GET/DELETE /api/documents(/{id}), POST /api/documents/search
 │   │       ├── evaluation.py    POST /api/evaluation/run, GET /api/evaluation/runs
@@ -54,13 +55,18 @@ backend/
 │   │       ├── results.py       GET /api/results/{id}, GET /api/results/{id}/review
 │   │       ├── study.py         POST /api/study/chat
 │   │       └── tutor.py         POST /api/tutor/sessions, GET /api/tutor/sessions/{id}, POST .../answer, POST .../hint
+│   ├── tools/
+│   │   ├── registry.py          ToolRegistry, Tool, ToolError, RunTrace/StepRecord (timed, logged calls)
+│   │   └── default_tools.py     the five tools, bound to one DB session
 │   ├── agents/
+│   │   ├── orchestrator.py      classify_intent, extract_quiz_params, handle (routes to an agent via tools)
 │   │   ├── quiz_agent.py        generate_questions: RAG chunks → cloze question candidates (stub, see
 │   │   │                          Phase 5 section below) → evaluation_agent → accepted Question rows
 │   │   ├── evaluation_agent.py  evaluate_generated_question: rule-based checks (no LLM needed)
 │   │   └── tutor_agent.py       generate_turn (reuses quiz_agent's chunk selection + cloze stub),
 │   │                              adapt_difficulty, build_hint — see Phase 6 section below
 │   ├── services/
+│   │   ├── agent_service.py     chat (orchestrate, then store the run and its steps), list_runs, list_tools
 │   │   ├── document_service.py  upload_document (save file + run pipeline), list/get/delete, search_chunks
 │   │   ├── evaluation_service.py run_evaluation (runs the suite, stores metrics), list_runs
 │   │   ├── memory_service.py    record_quiz_result (called from quiz_service.submit_quiz), get_memory_profile
@@ -85,6 +91,7 @@ backend/
 │   ├── prompts/
 │   │   └── study_prompts.py     build_study_prompt: ROLE/TASK/CONTEXT/CONSTRAINTS/OUTPUT FORMAT
 │   ├── repositories/
+│   │   ├── agent_repository.py      save, list_recent (runs with their steps)
 │   │   ├── course_repository.py     list_courses, get_by_id
 │   │   ├── week_repository.py       list_weeks_with_counts
 │   │   ├── document_repository.py   save, get_by_id, list_documents, delete
@@ -95,6 +102,7 @@ backend/
 │   │   ├── quiz_repository.py       save, get_by_id (with eager-loaded questions)
 │   │   └── tutor_repository.py      save, get_by_id (with eager-loaded turns), save_turn
 │   ├── models/
+│   │   ├── agent.py             AgentRun, AgentStep
 │   │   ├── course.py            Course, Week
 │   │   ├── document.py          Document, DocumentStatus, DocumentChunk (with a pgvector column)
 │   │   ├── evaluation.py        EvaluationRun, EvaluationMetric
@@ -103,6 +111,7 @@ backend/
 │   │   ├── quiz.py              Quiz, QuizQuestion, QuizStatus
 │   │   └── tutor.py             TutorSession, TutorSessionStatus, TutorTurn
 │   ├── schemas/
+│   │   ├── agent.py              AgentChatRequest, AgentChatResponse, AgentStepPublic, AgentRunPublic, ToolPublic
 │   │   ├── course.py            CoursePublic, WeekSummary
 │   │   ├── document.py          DocumentPublic, ChunkSearchRequest, ChunkSearchResult
 │   │   ├── evaluation.py         EvaluationRunRequest, EvaluationRunPublic, EvaluationMetricPublic
@@ -126,7 +135,8 @@ backend/
 │       └── seed.py              resets schema + storage, seeds 1 course, 5 weeks, 32 questions
 ├── tests/
 │   ├── conftest.py              fake document chunks shared by the unit tests
-│   └── unit/                    pytest suite, needs no database (see "Running tests")
+│   ├── unit/                    pytest suite, needs no database (see "Running tests")
+│   └── evaluation/              labelled-routing accuracy test for the orchestrator
 ├── storage/documents/           uploaded PDFs on local disk, gitignored (not committed)
 ├── pytest.ini
 ├── requirements.txt
@@ -463,6 +473,79 @@ and `tutor_service.submit_answer` needs a database to test and has none yet), LL
 endpoint and runner have been tested only against fakes; they have never run against Postgres and the
 embedding model (Docker blocked, see [docker-desktop-setup.md](docker-desktop-setup.md)).
 
+## Agent infrastructure (Phase 9)
+
+Roadmap sections 20, 22 and 26: a tool layer, an orchestrator that routes a plain-words request to
+the right agent, and a log of every run.
+
+```mermaid
+flowchart TB
+    U["Student message"] --> API["POST /api/agent/chat"]
+    API --> SVC["agent_service.chat"]
+    SVC --> ORCH["orchestrator.handle"]
+    ORCH -->|"classify_intent"| INT{"Intent"}
+    INT -->|"study"| ST["Study handler"]
+    INT -->|"quiz"| QZ["Quiz handler"]
+    INT -->|"tutor"| TU["Tutor handler"]
+    INT -->|"progress"| PR["Progress handler"]
+    INT -->|"unknown"| HELP["Help text, no tool"]
+    ST --> REG["ToolRegistry.call"]
+    QZ --> REG
+    TU --> REG
+    PR --> REG
+    REG --> TOOLS["Tools:<br/>search_knowledge, compose_answer,<br/>generate_questions,<br/>start_tutor_session, get_weak_topics"]
+    REG -->|"every call becomes a step"| TRACE["RunTrace"]
+    ORCH --> TRACE
+    TRACE --> SVC
+    SVC -->|"agent_repository.save"| DB[("agent_runs + agent_steps")]
+```
+
+```text
+POST /api/agent/chat ({message, course_id})
+        ↓ agent_service.chat
+        │    registry = build_default_registry(db)        tools bound to this request's session
+        │    result   = orchestrator.handle(message, course_id, registry, trace)
+        │         step 1  classify  classify_intent   -> study | quiz | tutor | progress | unknown
+        │         step 2  route     <agent name>      (or "none" for unknown)
+        │         step 3+ tool      <each registry call, with duration and a short argument summary>
+        │    store one AgentRun + one AgentStep per trace step (status "ok" or "failed")
+        ↓
+AgentChatResponse { run_id, intent, agent, status, reply, data, steps[] }
+
+GET /api/agent/runs?limit=10   recent runs with their steps, newest first
+GET /api/agent/tools           the registry's tool names and descriptions
+```
+
+| Intent | Trigger (checked in this order, first match wins) | Agent | Tools called |
+| --- | --- | --- | --- |
+| `tutor` | "teach me", "tutor", "walk me through", "guide me", "coach me" | `tutor_agent` | `start_tutor_session` |
+| `quiz` | "quiz me", "test me", "practice questions", "mock exam", "generate / create / make / write / give me ... questions or quiz" | `quiz_agent` | `generate_questions` |
+| `progress` | "progress", "weak", "strong", "how am I doing", "my score / accuracy / results / mistakes", "what should I practice", "performance" | `memory_profile` | `get_weak_topics` |
+| `study` | ends with "?" or starts with explain / what / why / how / define / describe / summarise / compare / tell me / show me | `study_agent` | `search_knowledge`, `compose_answer` |
+| `unknown` | anything else, including an empty message | `none` | none |
+
+A quiz request also parses a count and difficulty out of the text ("3 hard questions"; default 5 and
+medium, count clamped to 1 to 20).
+
+**Design choices worth knowing:**
+- **Rule-based routing, not an LLM.** Deterministic, free, and testable, at the price of only
+  understanding phrasings it has rules for. `tests/evaluation/test_intent_routing.py` holds it to 43
+  labelled phrasings (all must route correctly) and pins the known misroutes separately.
+- **Tools are injected, so the orchestrator never touches the database.** `default_tools.py` is the only
+  place a database session meets a tool; tests hand the orchestrator a fake registry.
+- **A failing tool never becomes a 500.** `ToolRegistry.call` turns any exception (using an
+  `HTTPException`'s `detail` when there is one) into a logged failed step and a `ToolError`; the
+  orchestrator replies "I couldn't complete that: ..." and the run is stored with status `failed`.
+- **The "Analytics Agent" does not exist.** Progress questions are answered by the learning-memory
+  service through the `get_weak_topics` tool, and the run records that honestly as `memory_profile`.
+- **Study answers are still the stub** (`compose_answer` wraps `generate_answer`); the reply says so.
+
+**Known limits (pinned by tests or documented):** "Explain how to make questions harder" routes to *quiz*
+(it contains "make ... questions"); "I need to understand heaps" routes to *unknown* (a statement, not a
+question); a week named in the request ("Quiz me on week 3") is ignored and all weeks are used; each message
+is independent (no memory of the conversation); `Skills` and the Exam and Analytics agents from the roadmap
+are not built.
+
 ## Progress aggregation
 
 `GET /api/progress` aggregates every *completed* `Quiz`: `score_trend` is one point per quiz
@@ -509,6 +592,9 @@ frontend never computes or trusts a score itself.
 | GET    | `/api/memory/profile`         | Weak/strong topics, a practice recommendation, and recent mistakes — updated on every quiz submit |
 | POST   | `/api/evaluation/run`         | `{course_id, sample_size?}` → runs retrieval / quiz-agent / tutor-agent evaluation on stored material and stores the metrics |
 | GET    | `/api/evaluation/runs`        | Recent evaluation runs with their metrics (`?limit=`, default 10) |
+| POST   | `/api/agent/chat`             | Orchestrator: `{message (1-1000 chars), course_id}` → routes to an agent, returns `{run_id, intent, agent, status, reply, data, steps[]}` and stores the run |
+| GET    | `/api/agent/runs`             | Recent orchestrator runs with their steps (`?limit=`, default 10) |
+| GET    | `/api/agent/tools`            | The tool registry: name and description of each tool |
 
 Interactive docs: `http://localhost:8000/docs` (FastAPI's auto-generated Swagger UI) while the
 server is running.
@@ -560,7 +646,7 @@ python -m pytest -q                      # config in backend/pytest.ini (testpat
 
 Tests live in `backend/tests/unit/` and need **no database** (they test logic, with database and
 embedding calls replaced by fakes). Stages 1 to 4 were verified manually via `curl` and a browser
-walkthrough; automated tests start at `v0.7.1` and the suite reached **116 tests at `v0.8`**:
+walkthrough; automated tests start at `v0.7.1` and the suite reached **116 tests at `v0.8` and 196 at `v0.9`**:
 
 | File | What it pins down |
 | --- | --- |
@@ -572,11 +658,18 @@ walkthrough; automated tests start at `v0.7.1` and the suite reached **116 tests
 | `test_chunking.py` | page numbers kept, overlap carried, blank pages skipped |
 | `test_evaluation_metrics.py`, `test_question_evaluator.py`, `test_grounding_evaluator.py`, `test_retrieval_evaluator.py` | the stage 8 scoring functions |
 | `test_evaluation_runner.py` | the runner's metric names/values, the no-material path, and the service's 404 and storage behaviour |
+| `test_tool_registry.py` | a call is logged as a numbered, timed step; failures become `ToolError` with the HTTP detail; unknown tool; log-safe argument summaries |
+| `test_orchestrator.py` | each intent's route, agent and tool steps (with a fake registry); quiz parameter parsing and clamping; the unknown and failed paths |
+| `test_agent_service.py` | one stored run with ordered steps; failed runs stored as `failed`; the five documented tools; message length limits |
+| `test_response_schemas.py` | the API response models accept the ORM objects and dataclasses the services build (quiz agent, tutor, evaluation, agent run), and a tutor turn never exposes `correct_answer` while unanswered |
+| `tests/evaluation/test_intent_routing.py` | 43 labelled phrasings must route 100% correctly; known misroutes are pinned |
 
-**Checking that the tests can fail.** All 116 passed on their first run, so three deliberate bugs were
-injected to prove the suite notices (always-letter-A in the tutor, a shifted letter in the quiz agent,
-a difficulty rule that never steps down). Each was caught by exactly the test written for it, then the
-code was restored. Worth repeating for any new test of important logic.
+**Checking that the tests can fail.** Both new batches passed on their first run, so deliberate bugs
+were injected to prove the suite notices. At `v0.8`: always-letter-A in the tutor, a shifted letter in
+the quiz agent, a difficulty rule that never steps down. At `v0.9`: routing priority swapped, a tutor
+schema that leaks `correct_answer`, and a registry that logs a failed call as ok. Each was caught by
+exactly the test written for it, then the code was restored (for uncommitted files, from a backup,
+verified byte-for-byte). Worth repeating for any new test of important logic.
 
 **Model registry rule.** `seed.py` creates tables with `Base.metadata.create_all`, which only sees
 models that have been imported. Every new `models/*.py` must be imported in

@@ -29,6 +29,31 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.5 - Assistant page: ask in plain words, see how it was handled (2026-12-02)
+
+Tag `web-v0.1.5` | Commit: the one this tag points at (also `v0.9`) | Ships with `v0.9` | Verified: `tsc` clean; all four agents, the unknown and failed cases, 375 px width and backend-offline checked in the browser pane against a mock backend serving real orchestrator output (never against a database)
+
+### Main change
+- New **`/assistant`** page and an "Assistant" entry in the sidebar, the mobile top bar and the Home cards.
+- A conversation: a green message bubble, then a card with an agent badge, the reply, per-agent extras (sources,
+  generated questions, a link to the Tutor, weak/strong topics with a practice link) and a collapsed
+  "How this was handled" list of the run's classify / route / tool steps with timings.
+- Four example chips that fill in and send a sample request.
+- New `services/agentApi.ts` and `types/Agent.ts`.
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| The page has to show what a real `/api/agent/chat` returns, but there is no database to run the real endpoint | A throwaway mock backend ran the **real** `orchestrator.handle` and the **real** `AgentChatResponse` schema with canned tools, so every payload shape was true; the page was driven through all four agents, the unknown case, and a failed tool |
+| The study reply already says "No LLM is connected yet", and my first version added an amber banner repeating it (only visible once the real page rendered) | Removed the banner; the reply is self-explanatory, and a real LLM's reply would never have triggered it |
+| A failed run must not look like a successful one | The reply turns `red-600` and the failed step is red in the run log, driven by `status === 'failed'` and each step's `ok` flag |
+| The page must survive the backend being down without losing the conversation (the lesson from 0.1.4) | Errors are an inline `role="alert"`; earlier exchanges stay on screen and the typed text is kept for a retry; confirmed with the mock server stopped |
+| Each agent returns different `data`, and `data` is untyped on the wire | The page switches on `intent` and casts each shape in one `Extras` component; unknown intents render the reply only |
+| Seven navigation items on a phone | The existing horizontal top bar scrolls; verified the Assistant is present and highlighted at 375 px with no sideways page scroll |
+| The conversation is lost on refresh and the stored run log has no page | Not fixed; listed in [web_design.md](web_design.md) section 9 |
+
+---
+
 ## 0.1.4 - Honest copy and recoverable Tutor errors (2026-12-01)
 
 Tag `web-v0.1.4` | Commit: the one this tag points at | Ships with: no stage (web-only fix) | Verified: `tsc` clean; both pages checked in the browser pane with the backend deliberately offline
