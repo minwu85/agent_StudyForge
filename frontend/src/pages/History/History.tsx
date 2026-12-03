@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Download } from 'lucide-react'
 import { ScoreBadge } from '../../components/common/ScoreBadge'
+import { downloadTextFile, historyToCsv } from '../../lib/csv'
 import { formatDate, formatDuration, quizSetupLink } from '../../lib/format'
 import { getHistory } from '../../services/dashboardApi'
 import { getTopics } from '../../services/quizApi'
@@ -9,6 +11,7 @@ import type { TopicSummary } from '../../types/Question'
 import type { QuizStatus } from '../../types/Quiz'
 
 const PAGE_SIZE = 10
+const EXPORT_PAGE_SIZE = 100 // the largest page the backend allows
 
 type StatusFilter = QuizStatus | 'all'
 
@@ -32,6 +35,8 @@ export function History() {
   const [failedKey, setFailedKey] = useState<string | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreError, setMoreError] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
   const moreToken = useRef(0)
 
   // One key per combination of filters. A page of results is only ever shown for the key it was fetched for, so a
@@ -41,7 +46,7 @@ export function History() {
   const showing = page?.key === key ? page : null
   const loading = !showing && failedKey !== key
   const error =
-    failedKey === key ? 'Could not load your quiz history. Is the backend running?' : moreError
+    failedKey === key ? 'Could not load your quiz history. Is the backend running?' : (moreError ?? exportError)
   const items = showing?.items ?? []
   const total = showing?.total ?? 0
 
@@ -71,6 +76,27 @@ export function History() {
     setMoreError(null)
     setFailedKey(null)
     apply()
+  }
+
+  // Exports every quiz that matches the filters, not only the ones loaded so far.
+  const exportCsv = async () => {
+    setExporting(true)
+    setExportError(null)
+    try {
+      const all: QuizHistoryItem[] = []
+      let expected = Infinity
+      while (all.length < expected) {
+        const result = await getHistory({ ...query, limit: EXPORT_PAGE_SIZE, offset: all.length })
+        expected = result.total
+        if (result.items.length === 0) break
+        all.push(...result.items)
+      }
+      downloadTextFile('studyforge-history.csv', historyToCsv(all))
+    } catch {
+      setExportError('Could not export your history. Please try again.')
+    } finally {
+      setExporting(false)
+    }
   }
 
   const loadMore = () => {
@@ -137,11 +163,23 @@ export function History() {
           </div>
         )}
 
-        {!loading && !error && (
-          <p className="ml-auto text-sm text-stone-500" aria-live="polite">
-            Showing {items.length} of {total}
-          </p>
-        )}
+        <div className="ml-auto flex items-center gap-3">
+          {!loading && failedKey !== key && !moreError && (
+            <p className="text-sm text-stone-500" aria-live="polite">
+              Showing {items.length} of {total}
+            </p>
+          )}
+          {total > 0 && (
+            <button
+              onClick={exportCsv}
+              disabled={exporting}
+              className="inline-flex items-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium hover:bg-stone-50 disabled:opacity-50"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              {exporting ? 'Exporting…' : 'Export CSV'}
+            </button>
+          )}
+        </div>
       </div>
 
       {error && (

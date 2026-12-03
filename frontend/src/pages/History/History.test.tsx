@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as csv from '../../lib/csv'
 import * as dashboardApi from '../../services/dashboardApi'
 import * as quizApi from '../../services/quizApi'
 import type { QuizHistoryItem, QuizHistoryResponse } from '../../types/Dashboard'
@@ -9,9 +10,14 @@ import { History } from './History'
 
 vi.mock('../../services/dashboardApi', () => ({ getHistory: vi.fn() }))
 vi.mock('../../services/quizApi', () => ({ getTopics: vi.fn() }))
+vi.mock('../../lib/csv', async (original) => ({
+  ...(await original<typeof import('../../lib/csv')>()),
+  downloadTextFile: vi.fn(),
+}))
 
 const getHistory = vi.mocked(dashboardApi.getHistory)
 const getTopics = vi.mocked(quizApi.getTopics)
+const downloadTextFile = vi.mocked(csv.downloadTextFile)
 
 const item = (id: number, overrides: Partial<QuizHistoryItem> = {}): QuizHistoryItem => ({
   id, topic: 'Databases', difficulty: 'easy', week_ids: null, question_count: 10, time_limit_minutes: null,
@@ -25,6 +31,7 @@ const renderPage = () => render(<MemoryRouter><History /></MemoryRouter>)
 beforeEach(() => {
   getHistory.mockReset()
   getTopics.mockReset()
+  downloadTextFile.mockReset()
   getHistory.mockResolvedValue(page([item(2), item(1, { topic: null, score_percentage: 30, correct_count: 3 })]))
   getTopics.mockResolvedValue([
     { topic: 'Databases', question_count: 6, difficulties: ['easy'] },
@@ -258,5 +265,74 @@ describe('History page', () => {
 
     expect(screen.queryByText('Late extra')).not.toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  })
+  describe('exporting', () => {
+    it('downloads every quiz that matches the filters, not just the ones on screen', async () => {
+      const user = userEvent.setup()
+      const all = Array.from({ length: 150 }, (_, i) => item(150 - i))
+      getHistory.mockImplementation(async ({ limit = 20, offset = 0 } = {}) => page(all.slice(offset, offset + limit), 150))
+      renderPage()
+      await screen.findByText('Showing 10 of 150')
+
+      await user.click(screen.getByRole('button', { name: 'Export CSV' }))
+
+      await waitFor(() => expect(downloadTextFile).toHaveBeenCalledTimes(1))
+      const [filename, text] = downloadTextFile.mock.calls[0]
+      expect(filename).toBe('studyforge-history.csv')
+      expect(text.trim().split('\r\n')).toHaveLength(151) // header + 150 quizzes
+      expect(getHistory).toHaveBeenCalledWith(expect.objectContaining({ limit: 100, offset: 0 }))
+      expect(getHistory).toHaveBeenCalledWith(expect.objectContaining({ limit: 100, offset: 100 }))
+    })
+
+    it('exports with the filters the student chose', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      await screen.findByText('Showing 2 of 2')
+      await user.selectOptions(screen.getByLabelText('Show'), 'completed')
+      await screen.findByText('Showing 2 of 2')
+      getHistory.mockClear()
+
+      await user.click(screen.getByRole('button', { name: 'Export CSV' }))
+
+      await waitFor(() => expect(downloadTextFile).toHaveBeenCalled())
+      expect(getHistory).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed', limit: 100, offset: 0 }))
+    })
+
+    it('stops instead of looping forever if the server runs out of rows early', async () => {
+      const user = userEvent.setup()
+      getHistory.mockImplementation(async ({ offset = 0 } = {}) => page(offset === 0 ? [item(1), item(2)] : [], 50))
+      renderPage()
+      await screen.findByText('Showing 2 of 50')
+
+      await user.click(screen.getByRole('button', { name: 'Export CSV' }))
+
+      await waitFor(() => expect(downloadTextFile).toHaveBeenCalledTimes(1))
+      expect(downloadTextFile.mock.calls[0][1].trim().split('\r\n')).toHaveLength(3)
+    })
+
+    it('says so, and keeps the list, when the export fails; the next try can work', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      await screen.findByText('Showing 2 of 2')
+      getHistory.mockRejectedValueOnce(new Error('down'))
+
+      await user.click(screen.getByRole('button', { name: 'Export CSV' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not export your history')
+      expect(downloadTextFile).not.toHaveBeenCalled()
+      expect(screen.getAllByRole('listitem')).toHaveLength(2)
+      expect(screen.getByText('Showing 2 of 2')).toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Export CSV' }))
+      await waitFor(() => expect(downloadTextFile).toHaveBeenCalledTimes(1))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('offers no export when there is nothing to export', async () => {
+      getHistory.mockResolvedValue(page([]))
+      renderPage()
+      await screen.findByText('You have not taken a quiz yet.')
+      expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument()
+    })
   })
 })

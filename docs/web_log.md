@@ -29,6 +29,28 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.12 - Export history to CSV (2026-12-04)
+
+Tag `web-v0.1.12` | Commit: the one this tag points at (also `v0.14.3`) | Ships with `v0.14.3` | Verified: 288 frontend tests, `tsc`, `oxlint`, 10 injected bugs caught; the download captured in the browser against the real API on SQLite (file name, byte-order mark, header and all eight rows)
+
+### Main change
+- **Export CSV** button on History. It downloads `studyforge-history.csv` with every quiz that matches the current
+  filters (not only the ten on screen): quiz id, topic, difficulty, questions, status, correct, score, started,
+  completed and seconds taken. Opens cleanly in Excel or Sheets (UTF-8 with a byte-order mark).
+- New file: `lib/csv.ts`.
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| The page only holds the first ten quizzes, but an export should be complete | The button fetches pages of 100 (the backend's limit) until it has the reported total, with the same filters as the list |
+| A server that returns fewer rows than it promised would loop forever | The loop stops on an empty page; a test serves "50 in total" but only two rows |
+| A topic comes from document or user input, and a spreadsheet will run a cell that starts with `=` as a formula | `csvCell` prefixes such text with an apostrophe (negative numbers are left alone), and quotes cells with commas, quotes or line breaks the standard way |
+| Excel misreads UTF-8 without a byte-order mark | The file starts with one; the test reads the raw bytes, because `Blob.text()` quietly strips it (my first assertion passed for the wrong reason, then failed, and the failure explained it) |
+| The mutation script's first run reported a pattern "not applied" for the BOM line | The source held a literal invisible BOM character instead of the `\uFEFF` escape, which also made the line easy to break by accident; replaced with the escape, and the mutation is now caught |
+| A "do not start twice" guard in the export looked right but was dead code, because the button is disabled while exporting | Removed it, and kept the disabled button, which the test covers |
+
+---
+
 ## 0.1.11 - Daily goal (2026-12-04)
 
 Tag `web-v0.1.11` | Commit: the one this tag points at (also `v0.14.2`) | Ships with `v0.14.2` | Verified: 275 frontend tests, `tsc`, `oxlint`, 8 injected bugs caught (4 more tests were added after the first run missed 3); the card checked in the browser against the real API on SQLite at desktop and 375 px
