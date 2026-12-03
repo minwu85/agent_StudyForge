@@ -11,6 +11,7 @@ const EXPECTED = [
   ['Study', '/study'],
   ['Tutor', '/tutor'],
   ['Quiz', '/quiz/setup'],
+  ['Mistakes', '/mistakes'],
   ['Coding', '/coding'],
   ['History', '/history'],
   ['Progress', '/progress'],

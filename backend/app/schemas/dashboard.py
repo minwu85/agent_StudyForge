@@ -32,7 +32,7 @@ class DayActivity(BaseModel):
 
 
 class NextStep(BaseModel):
-    kind: Literal["resume", "upload", "first_quiz", "practice_weak", "keep_going"]
+    kind: Literal["resume", "upload", "first_quiz", "practice_weak", "review_mistakes", "keep_going"]
     title: str
     description: str
     link: str
@@ -46,6 +46,7 @@ class DashboardResponse(BaseModel):
     quizzes_this_week: int
     questions_in_bank: int
     documents_ready: int
+    open_mistakes: int
     in_progress: QuizHistoryItem | None
     recent_quizzes: list[QuizHistoryItem]
     activity: list[DayActivity]

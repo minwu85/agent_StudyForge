@@ -11,6 +11,7 @@ import {
   Flame,
   GraduationCap,
   History,
+  NotebookPen,
   Percent,
   Sparkles,
 } from 'lucide-react'
@@ -31,6 +32,7 @@ const QUICK_LINKS = [
   { to: '/tutor', icon: GraduationCap, title: 'Tutor', description: 'Adaptive, passage-by-passage practice.' },
   { to: '/quiz/setup', icon: ClipboardList, title: 'Quiz', description: 'A timed exam by week, topic or difficulty.' },
   { to: '/coding', icon: Code, title: 'Coding', description: 'Write Python and get it tested.' },
+  { to: '/mistakes', icon: NotebookPen, title: 'Mistakes', description: 'Questions you got wrong, and a quiz to fix them.' },
   { to: '/history', icon: History, title: 'History', description: 'Every quiz you have taken, to review or retake.' },
   { to: '/progress', icon: BarChart3, title: 'Progress', description: 'Scores over time and weak topics.' },
 ]
@@ -162,6 +164,16 @@ export function Home() {
                       <FileText className="h-4 w-4" aria-hidden="true" /> Documents ready
                     </dt>
                     <dd className="font-semibold text-stone-800">{data.documents_ready}</dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="flex items-center gap-2 text-stone-500">
+                      <NotebookPen className="h-4 w-4" aria-hidden="true" /> Mistakes to review
+                    </dt>
+                    <dd className="font-semibold text-stone-800">
+                      <Link to="/mistakes" className="hover:underline">
+                        {data.open_mistakes}
+                      </Link>
+                    </dd>
                   </div>
                   <div className="flex items-center justify-between">
                     <dt className="flex items-center gap-2 text-stone-500">

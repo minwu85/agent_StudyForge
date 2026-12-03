@@ -63,10 +63,12 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
                               filters to Wrong / Flagged / Unanswered (stage 13)
 /history        History      Every quiz, newest first: filter by status and topic, Review / Retake / Resume,
                               Load more (stage 13)
+/mistakes       Mistakes     Questions you last got wrong, with your answer, the right one and the explanation;
+                              topic chips; "Practice N questions" builds a quiz from them (stage 14)
 ```
 
 `Review` from the full roadmap is covered inline on the Results page rather than as a separate route. `History`
-exists since stage 13. `Settings` isn't needed until there is something to configure.
+exists since stage 13 and `Mistakes` since stage 14. `Settings` isn't needed until there is something to configure.
 
 ## Folder structure (implemented so far)
 
@@ -89,6 +91,7 @@ frontend/src/
 ├── pages/
 │   ├── Home/Home.tsx
 │   ├── History/History.tsx
+│   ├── Mistakes/Mistakes.tsx
 │   ├── Documents/Documents.tsx
 │   ├── Assistant/Assistant.tsx
 │   ├── Coding/Coding.tsx
@@ -109,7 +112,8 @@ frontend/src/
 │   ├── tutorApi.ts           typed wrapper for /api/tutor/sessions (create/get/answer/hint)
 │   ├── memoryApi.ts          typed wrapper for /api/memory/profile
 │   ├── progressApi.ts        typed wrapper for /api/progress
-│   └── dashboardApi.ts       typed wrapper for /api/dashboard and /api/history (empty filters are not sent)
+│   ├── dashboardApi.ts       typed wrapper for /api/dashboard and /api/history (empty filters are not sent)
+│   └── mistakesApi.ts        typed wrapper for /api/mistakes and /api/mistakes/practice (an empty topic is not sent)
 ├── types/
 │   ├── Question.ts
 │   ├── Quiz.ts
@@ -122,7 +126,8 @@ frontend/src/
 │   ├── Tutor.ts
 │   ├── Memory.ts
 │   ├── Progress.ts
-│   └── Dashboard.ts          dashboard, next step, history item
+│   ├── Dashboard.ts          dashboard (with open_mistakes), next step, history item
+│   └── Mistakes.ts           open mistake, topic count, practice request
 ├── lib/
 │   └── format.ts             formatDate, formatDuration, scoreBand (70 / 40), greeting, quizSetupLink
 └── hooks/
@@ -370,7 +375,7 @@ local development beyond what's already in `backend/.env.example`.
 cd frontend
 npx tsc -b --noEmit     # type-check (strict, noUnusedLocals, noUnusedParameters)
 npm run lint            # oxlint, config in .oxlintrc.json; the project is warning-free
-npm test                # vitest run: 224 tests, no browser and no backend needed
+npm test                # vitest run: 247 tests, no browser and no backend needed
 npm run build           # tsc -b && vite build: the production bundle
 ```
 
@@ -394,11 +399,13 @@ backend actually sends that shape (the backend's own response-schema tests cover
 | `pages/QuizSetup/QuizSetup.test.tsx` | 12 | defaults, weeks, **pre-fill from a link, an unknown topic falls back to "Any topic", the count never exceeds what exists**, the Quiz Agent panel |
 | `pages/Assistant/Assistant.test.tsx` | 11 | bubble, badge and reply, example chips, extras per agent, failed run in red, the step log, offline keeps the conversation |
 | `pages/Progress/Progress.test.tsx` | 7 | stats, trend points, empty states, memory panel and its practice link, a failing memory call doesn't hide the page |
-| `components/layout/Layout.test.tsx` | 24 | every page linked in order in both bars (History included); correct highlight; group headings are not links; the top-bar title per route; Ctrl+K and Cmd+K open the palette, a plain `k` does not, the button opens it, and picking a page goes there |
+| `components/layout/Layout.test.tsx` | 25 | every page linked in order in both bars (History and Mistakes included); correct highlight; group headings are not links; the top-bar title per route; Ctrl+K and Cmd+K open the palette, a plain `k` does not, the button opens it, and picking a page goes there |
 | `components/layout/CommandPalette.test.tsx` | 23 | focus, filtering by label and by keyword, every word must match, no-match message, wrap-around arrows, `aria-activedescendant`, Enter, click, Escape, backdrop, reset to the first result, **focus returns**; and the helpers (`filterCommands`, `titleFor`, every command points at a real page) |
-| `pages/Home/Home.test.tsx` | 11 | the four tiles, dashes before any quiz, the next-step link, recent quizzes as links, the 14-day strip (labels, singular), material counts, a streak of zero, **links still shown and a calm alert when the backend is down** |
+| `pages/Home/Home.test.tsx` | 12 | the four tiles, dashes before any quiz, the next-step link, recent quizzes as links, the 14-day strip (labels, singular), material counts, a streak of zero, the open-mistakes count as a link to the notebook, **links still shown and a calm alert when the backend is down** |
 | `pages/History/History.test.tsx` | 20 | rows, Mixed topics, Review / Retake / Resume links, filters restart from the top, the topic filter hidden if topics fail, both empty states, Load more (appends, hides at the end, failure keeps the list and can retry), **a slow answer for an old filter is ignored, the old list is hidden while loading, and a late Load more is ignored even after going back to the same filter** |
+| `pages/Mistakes/Mistakes.test.tsx` | 17 | **stage 14:** chips with counts, each mistake with its last answer, the right answer and the explanation, blank answers say so, singular and plural, filtering asks the server and keeps the chips, **a slow answer for an old topic is ignored and the old list is hidden while loading**, practice capped at ten and limited to the chosen topic, the button disabled while starting, a failed start keeps the list and can retry, both empty states, a load failure is an alert not the all-clear |
 | `pages/Results/Results.test.tsx` | 20 | score, message per band, time, review shown at once, topic breakdown weakest first, the practice link, filter counts and each filter, the active chip, the all-correct message, correct and wrong marks, flagged label, and a failing review keeping the score |
+| `services/mistakesApi.test.ts` | 4 | an empty or missing topic is not sent, a topic is, the practice request is posted as given |
 | `lib/format.test.ts`, `services/dashboardApi.test.ts` | 25, 4 | score bands at their edges, durations, dates, greetings, the Quiz Setup link; empty filters are not sent but an offset of 0 is |
 | `test/accessibility.test.tsx` | 7 | **every form control on seven pages has an accessible name** (History added in stage 13) |
 

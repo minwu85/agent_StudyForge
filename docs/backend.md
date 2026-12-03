@@ -79,6 +79,7 @@ backend/
 │   │   ├── memory_service.py    record_quiz_result (called from quiz_service.submit_quiz), get_memory_profile
 │   │   ├── progress_service.py  get_progress: aggregates completed quizzes into trend + per-topic accuracy
 │   │   ├── dashboard_service.py get_dashboard (streak, week count, next step, activity), list_history; pure decision functions
+│   │   ├── mistake_service.py   open_mistake_states (pure), list_open_mistakes, count_open_mistakes, create_practice_quiz
 │   │   ├── quiz_service.py      create_quiz, get_quiz, submit_quiz, generate_questions (Quiz Agent entry point)
 │   │   ├── result_service.py    result_summary, review (read-only, post-submission)
 │   │   ├── study_service.py     ask: retrieve → build prompt → generate → assemble response
@@ -109,6 +110,7 @@ backend/
 │   │   ├── memory_repository.py     get_or_create_profile, list_profiles, add_mistake, list_recent_mistakes
 │   │   ├── progress_repository.py   completed_quizzes, topic_correctness_rows
 │   │   ├── dashboard_repository.py  list_quizzes (filter + page), latest_in_progress, completion_times, counts
+│   │   ├── mistake_repository.py    graded_attempts (every graded answer with its quiz's completion time)
 │   │   ├── question_repository.py   list_topics, random_questions (topic/difficulty/week_ids), save_all
 │   │   ├── quiz_repository.py       save, get_by_id (with eager-loaded questions)
 │   │   └── tutor_repository.py      save, get_by_id (with eager-loaded turns), save_turn
@@ -662,6 +664,25 @@ Days are UTC calendar days because timestamps are stored in UTC, so a student fa
 on the neighbouring day. `compute_streak`, `build_activity` and `choose_next_step` are pure functions (`today` is a
 parameter) with their own unit tests.
 
+## Mistakes notebook (stage 14)
+
+`GET /api/mistakes` lists the questions the student **currently** gets wrong, and `POST /api/mistakes/practice`
+builds a quiz from them. There is no new table: it is derived from the answers already stored on `QuizQuestion`.
+
+| Rule | Behaviour |
+| --- | --- |
+| Open mistake | the student's **most recent graded answer** to the question was wrong; answering it correctly later closes it, and getting it wrong again re-opens it |
+| Skipped | a question submitted with no answer counts as wrong (`is_correct` is false), and the page says "left blank" |
+| Never submitted | `is_correct` is `null`, so it never counts; an unfinished quiz contributes nothing because answers are graded only at submit |
+| `times_wrong` | how many graded attempts were wrong, in total; `last_selected_answer` and `last_wrong_at` come from the latest wrong attempt |
+| Order | most recently missed first |
+| `?topic=` | filters `items` only: `total` and the topic counts stay for all topics so the chips do not change under the student |
+| Practice | `{topic?, question_count 1..50 (default 10), time_limit_minutes?}`; picks a random sample (never more than exist) of open mistakes and creates an ordinary quiz, so it is taken, graded and counted like any other; **404** "No open mistakes to practise" when there are none |
+
+Ordering of attempts uses the quiz's completion time, then the quiz id, so two quizzes finished in the same instant
+still have a defined "latest". The dashboard gained `open_mistakes` and a `review_mistakes` next step (after
+`practice_weak`, before `keep_going`). `open_mistake_states` is a pure function with its own unit tests.
+
 ## Why answers are never sent to the client mid-quiz
 
 `QuestionPublic` (used while a quiz is `in_progress`) omits `correct_answer` and `explanation`.
@@ -696,6 +717,8 @@ frontend never computes or trusts a score itself.
 | GET    | `/api/progress`               | Completed-quiz count, average score, score-over-time trend, and accuracy by topic |
 | GET    | `/api/dashboard`              | Home page data: totals, streak, this week, material counts, the unfinished quiz, recent quizzes, a 14-day activity strip and one suggested next step |
 | GET    | `/api/history`                | Quizzes newest first, `?status=&topic=&limit=&offset=`, with `{total, items}` |
+| GET    | `/api/mistakes`               | Questions the student currently gets wrong, newest miss first, `?topic=`, with `{total, topics, items}` |
+| POST   | `/api/mistakes/practice`      | `{topic?, question_count?, time_limit_minutes?}` → a new quiz made from open mistakes (404 when there are none) |
 | GET    | `/api/memory/profile`         | Weak/strong topics, a practice recommendation, and recent mistakes — updated on every quiz submit |
 | POST   | `/api/evaluation/run`         | `{course_id, sample_size?}` → runs retrieval / quiz-agent / tutor-agent evaluation on stored material and stores the metrics |
 | GET    | `/api/evaluation/runs`        | Recent evaluation runs with their metrics (`?limit=`, default 10) |
@@ -765,7 +788,7 @@ There are two layers, and **neither needs Postgres or Docker**:
   SQLite. See "Integration tests" below.
 
 Stages 1 to 4 were verified manually via `curl` and a browser walkthrough; automated tests start at `v0.7.1` and the
-suite reached **116 tests at `v0.8`, 196 at `v0.9`, 253 at `v0.10`, 327 at `v0.11` and 359 at `v0.13`** (222 unit, 47 evaluation, 90 integration).
+suite reached **116 tests at `v0.8`, 196 at `v0.9`, 253 at `v0.10`, 327 at `v0.11`, 359 at `v0.13` and 395 at `v0.14`** (242 unit, 47 evaluation, 106 integration).
 The unit tests:
 
 | File | What it pins down |
@@ -789,6 +812,16 @@ The unit tests:
 | `test_coding_samples.py` (13) | each seed problem passes with a reference solution, fails with the starter code, and is well formed |
 | `test_coding_service.py` (14) | hidden-case masking, the disabled guard, a real judged submission stored, request limits, and response models reading ORM objects |
 | `test_dashboard_service.py` (16) | the streak rules (alive until a day is missed, stops at a gap, ignores the future), the 14-day strip, and each next-step rule in order, including a URL-encoded topic |
+
+| `test_mistake_service.py` (20) | the open-mistake rule: latest attempt decides, a later correct answer closes it, a later wrong answer re-opens it, a skip counts, `times_wrong`, the last wrong answer, ordering by quiz time with ties and missing times, the practice sample (capped, topic-filtered, the empty case) and the dashboard's next step |
+
+**Stage 14's check:** 15 bugs were injected into the mistakes code: the latest answer ignored (any wrong answer ever
+opens a mistake), `times_wrong` never accumulating, attempts not in time order, undated attempts treated as the oldest,
+the topic counts or the total following the filter, oldest miss first, the topic filter ignored in the list, practice
+ignoring the topic or the size cap, practice with nothing not returning 404, ungraded answers counted, the notebook
+outranking a weak topic as the next step, "1 questions", and a dashboard count stuck at 0. One more turned out to be an
+*equivalent* change (an unfinished-quiz status check that could never matter, because unfinished answers are never
+graded), so the dead condition was removed instead of tested. All 15 are caught.
 
 **Stage 13's check:** 12 bugs were injected into the dashboard code (the streak rule, a streak that never stops,
 an 8-day week, reversed activity, the resume rule skipped, an unencoded topic, history order, ignored offset, a
@@ -831,6 +864,7 @@ backslashes), then trust the result.
 | `test_agents_flow.py` (19) | Quiz Agent storage and week filtering, every orchestrator intent through the API (including a failing tool logged as failed), run listing order, evaluation runs, and the coding sandbox end to end (off by default, 403, a real judged submission, hidden cases masked) |
 | `test_documents_flow.py` (8) | a real generated PDF through extraction and chunking, list/fetch/delete, a corrupt PDF stored as failed, **deleting a document keeps the questions generated from it**, search and Study wiring |
 | `test_dashboard_flow.py` (16) | **stage 13:** a fresh database, ready versus failed documents, resume offered, the numbers after real submissions, the 7-day boundary (6 days in, 7 out), a streak across backdated quizzes, history order, filters, paging with the true total, bad paging rejected |
+| `test_mistakes_flow.py` (16) | **stage 14:** a fresh database, a wrong answer opens a mistake, a correct retake closes it, a skip counts, repeated misses, topic filtering with unchanged totals, practice quizzes that are real quizzes (taken, graded, and closing mistakes), the 404, request limits, and the dashboard count and next step |
 | `test_postgres_sql.py` (23) | every table's DDL and the vector query compiled for the **PostgreSQL** dialect: `VECTOR(384)`, `ON DELETE SET NULL`, the unique topic index, JSON columns, the `<=>` operator and the course filter |
 
 **This is not Postgres.** SQLite is looser about types, has no pgvector, and no native enums. A pass here is strong

@@ -29,6 +29,30 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.9 - Mistakes notebook (2026-12-04)
+
+Tag `web-v0.1.9` | Commit: the one this tag points at (also `v0.14`) | Ships with `v0.14` | Verified: 247 frontend tests, `tsc`, `oxlint`, build clean; the page used in the browser against the real API on SQLite (filter, practice quiz, back to the list); not Postgres
+
+### Main change
+- **New Mistakes page** (`/mistakes`, sidebar "Mistakes" under Practice, palette command "Practice my mistakes"): every
+  question the student last got wrong, with their answer, the correct answer and the explanation, topic chips with
+  counts, and one button, **Practice N questions**, that builds a quiz from them (up to 10).
+- **Home** shows "Mistakes to review" (a link to the page) and the "Your next step" card can now say "Review your
+  mistakes".
+- New files: `pages/Mistakes`, `services/mistakesApi`, `types/Mistakes`.
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| A mistake list that only grows becomes a guilt pile | A question leaves the list the moment its latest answer is right (the backend rule), and the page says so under the heading |
+| The topic chips must not vanish while a new topic loads, but the list must not show the wrong topic | Chips come from the latest response; the list is stored with its topic and shown only for the current one (same pattern as History) |
+| Starting a practice quiz can fail after the click | The button shows "Starting..." and is disabled; a failure shows an inline alert and leaves the list and the button usable |
+| A skipped question has no "your answer" | It says "You left this one blank last time." instead of printing a letter that was never chosen |
+| A guard against double clicks looked sensible but was dead code (the button is already disabled, and a stale closure would defeat the guard anyway); the mutation check showed no test could fail without it | Removed it rather than keep code nothing can verify |
+| An empty topic would send `?topic=` to the API | `getMistakes` leaves the parameter out unless a topic is chosen; a test pins it |
+
+---
+
 ## 0.1.8 - A real Home, History, richer Results, keyboard navigation (2026-12-04)
 
 Tag `web-v0.1.8` | Commit: the one this tag points at (also `v0.13`) | Ships with `v0.13` | Verified: 224 frontend tests (20 injected bugs, all caught), `tsc`, `oxlint`, build clean; every new page used in the browser pane against the real API on SQLite (including 375 px); not Postgres

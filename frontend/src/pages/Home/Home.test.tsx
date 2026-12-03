@@ -17,7 +17,7 @@ const quiz = (id: number, topic: string | null, score: number): QuizHistoryItem 
 function dashboard(overrides: Partial<DashboardResponse> = {}): DashboardResponse {
   return {
     total_quizzes: 3, average_score_percentage: 66.7, best_score_percentage: 90, streak_days: 4,
-    quizzes_this_week: 2, questions_in_bank: 50, documents_ready: 2, in_progress: null,
+    quizzes_this_week: 2, questions_in_bank: 50, documents_ready: 2, open_mistakes: 4, in_progress: null,
     recent_quizzes: [quiz(3, 'Databases', 90), quiz(2, null, 50)],
     activity: Array.from({ length: 14 }, (_, i) => ({ date: `2026-11-${String(20 + i).padStart(2, '0')}`, quizzes: i === 13 ? 2 : 0 })),
     next_step: { kind: 'practice_weak', title: 'Practice Data Structures', description: 'It is your weakest topic.', link: '/quiz/setup?topic=Data%20Structures&difficulty=easy' },
@@ -98,6 +98,14 @@ describe('Home dashboard', () => {
     expect(screen.getByText('Questions in the bank').nextElementSibling).toHaveTextContent('50')
   })
 
+  it('links the number of open mistakes to the notebook', async () => {
+    renderHome()
+    await screen.findByText('Mistakes to review')
+    const count = screen.getByText('Mistakes to review').closest('div')?.querySelector('a') as HTMLElement
+    expect(count).toHaveTextContent('4')
+    expect(count).toHaveAttribute('href', '/mistakes')
+  })
+
   it('a streak of zero says how to start one', async () => {
     getDashboard.mockResolvedValue(dashboard({ streak_days: 0 }))
     renderHome()
@@ -110,7 +118,7 @@ describe('Home dashboard', () => {
 
     const jump = screen.getByRole('region', { name: 'All sections' })
     const hrefs = within(jump).getAllByRole('link').map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/assistant', '/documents', '/study', '/tutor', '/quiz/setup', '/coding', '/history', '/progress'])
+    expect(hrefs).toEqual(['/assistant', '/documents', '/study', '/tutor', '/quiz/setup', '/coding', '/mistakes', '/history', '/progress'])
   })
 
   it('shows a calm warning, not a blank page, when the backend is down', async () => {

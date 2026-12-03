@@ -26,7 +26,7 @@ export interface DayActivity {
 }
 
 export interface NextStep {
-  kind: 'resume' | 'upload' | 'first_quiz' | 'practice_weak' | 'keep_going'
+  kind: 'resume' | 'upload' | 'first_quiz' | 'practice_weak' | 'review_mistakes' | 'keep_going'
   title: string
   description: string
   link: string
@@ -40,6 +40,7 @@ export interface DashboardResponse {
   quizzes_this_week: number
   questions_in_bank: number
   documents_ready: number
+  open_mistakes: number
   in_progress: QuizHistoryItem | null
   recent_quizzes: QuizHistoryItem[]
   activity: DayActivity[]

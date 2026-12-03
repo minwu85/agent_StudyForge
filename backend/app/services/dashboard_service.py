@@ -21,7 +21,7 @@ from app.schemas.dashboard import (
     QuizHistoryItem,
     QuizHistoryResponse,
 )
-from app.services import memory_service, progress_service
+from app.services import memory_service, mistake_service, progress_service
 
 ACTIVITY_DAYS = 14
 RECENT_COUNT = 5
@@ -53,6 +53,7 @@ def choose_next_step(
     total_quizzes: int,
     weak_topic: str | None,
     weak_difficulty: str | None,
+    open_mistakes: int = 0,
 ) -> NextStep:
     """One suggestion, by the first rule that applies."""
     if in_progress is not None:
@@ -86,6 +87,14 @@ def choose_next_step(
             title=f"Practice {weak_topic}",
             description=f"{weak_topic} is your weakest topic so far, so a focused quiz there helps most.",
             link=link,
+        )
+    if open_mistakes > 0:
+        plural = "question" if open_mistakes == 1 else "questions"
+        return NextStep(
+            kind="review_mistakes",
+            title="Clear your mistakes",
+            description=f"{open_mistakes} {plural} you last got wrong are waiting in your mistakes notebook.",
+            link="/mistakes",
         )
     return NextStep(
         kind="keep_going",
@@ -139,6 +148,7 @@ def get_dashboard(db: Session, today: date | None = None) -> DashboardResponse:
     _, recent = dashboard_repository.list_quizzes(db, QuizStatus.COMPLETED, None, RECENT_COUNT, 0)
     documents_ready = dashboard_repository.count_ready_documents(db)
     weakest = memory.weak_topics[0] if memory.weak_topics else None
+    open_mistakes = mistake_service.count_open_mistakes(db)
 
     return DashboardResponse(
         total_quizzes=progress.total_quizzes,
@@ -148,6 +158,7 @@ def get_dashboard(db: Session, today: date | None = None) -> DashboardResponse:
         quizzes_this_week=this_week,
         questions_in_bank=dashboard_repository.count_questions(db),
         documents_ready=documents_ready,
+        open_mistakes=open_mistakes,
         in_progress=in_progress,
         recent_quizzes=[_history_item(q) for q in recent],
         activity=build_activity(day_counts, today),
@@ -157,5 +168,6 @@ def get_dashboard(db: Session, today: date | None = None) -> DashboardResponse:
             progress.total_quizzes,
             weakest.topic if weakest else None,
             weakest.recommended_difficulty.value if weakest else None,
+            open_mistakes,
         ),
     )

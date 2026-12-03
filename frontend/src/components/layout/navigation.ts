@@ -7,6 +7,7 @@ import {
   GraduationCap,
   History,
   Home as HomeIcon,
+  NotebookPen,
   Sparkles,
   Upload,
   type LucideIcon,
@@ -40,6 +41,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Practice',
     items: [
       { to: '/quiz/setup', label: 'Quiz', icon: ClipboardList, end: false },
+      { to: '/mistakes', label: 'Mistakes', icon: NotebookPen, end: false },
       { to: '/coding', label: 'Coding', icon: Code, end: false },
     ],
   },
@@ -67,6 +69,7 @@ export const COMMANDS: Command[] = [
   { label: 'Start a new quiz', to: '/quiz/setup', icon: ClipboardList, keywords: 'exam test practice timed' },
   { label: 'Generate practice questions', to: '/quiz/setup', icon: Sparkles, keywords: 'quiz agent create make' },
   { label: 'Upload a document', to: '/documents', icon: Upload, keywords: 'pdf notes lecture file add' },
+  { label: 'Practice my mistakes', to: '/mistakes', icon: NotebookPen, keywords: 'wrong errors notebook review again retry' },
   { label: 'Review my past quizzes', to: '/history', icon: History, keywords: 'retake resume previous old' },
   { label: 'See my weak topics', to: '/progress', icon: BarChart3, keywords: 'memory mistakes recommendation' },
   { label: 'Run code against tests', to: '/coding', icon: Code, keywords: 'python programming sandbox' },

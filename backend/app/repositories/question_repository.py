@@ -39,6 +39,12 @@ def random_questions(
     return db.execute(query).scalars().all()
 
 
+def get_many(db: Session, ids: list[int]) -> list[Question]:
+    if not ids:
+        return []
+    return list(db.execute(select(Question).where(Question.id.in_(ids))).scalars().all())
+
+
 def save_all(db: Session, questions: list[Question]) -> list[Question]:
     db.add_all(questions)
     db.commit()

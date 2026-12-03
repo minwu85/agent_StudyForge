@@ -5,6 +5,7 @@ import { Coding } from './pages/Coding/Coding'
 import { Documents } from './pages/Documents/Documents'
 import { History } from './pages/History/History'
 import { Home } from './pages/Home/Home'
+import { Mistakes } from './pages/Mistakes/Mistakes'
 import { Progress } from './pages/Progress/Progress'
 import { Quiz } from './pages/Quiz/Quiz'
 import { QuizSetup } from './pages/QuizSetup/QuizSetup'
@@ -23,6 +24,7 @@ function App() {
           <Route path="/study" element={<Study />} />
           <Route path="/tutor" element={<Tutor />} />
           <Route path="/history" element={<History />} />
+          <Route path="/mistakes" element={<Mistakes />} />
           <Route path="/progress" element={<Progress />} />
           <Route path="/coding" element={<Coding />} />
           <Route path="/quiz/setup" element={<QuizSetup />} />
