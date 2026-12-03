@@ -81,7 +81,7 @@ frontend/src/
 │   │   ├── Layout.tsx             grouped sidebar, top bar with the page title, mobile bar, Ctrl/Cmd+K handler
 │   │   ├── CommandPalette.tsx     the keyboard-first "go to" box (only mounted while open)
 │   │   └── navigation.ts          the sidebar groups, the palette's commands and keywords, titleFor, filterCommands
-│   ├── dashboard/                 StatTile (role=group), ActivityStrip (14 labelled squares)
+│   ├── dashboard/                 StatTile (role=group), ActivityStrip (14 labelled squares), DailyGoal (ring + goal, stage 14)
 │   ├── quiz/ReviewPanel.tsx       the "Ready to hand in?" dialog: unanswered and flagged jump lists (stage 14)
 │   ├── results/ScoreRing.tsx      the SVG score gauge
 │   ├── common/LeafDecoration.tsx   the reusable botanical corner decoration
@@ -130,7 +130,8 @@ frontend/src/
 │   ├── Dashboard.ts          dashboard (with open_mistakes), next step, history item
 │   └── Mistakes.ts           open mistake, topic count, practice request
 ├── lib/
-│   └── format.ts             formatDate, formatDuration, scoreBand (70 / 40), greeting, quizSetupLink
+│   ├── format.ts             formatDate, formatDuration, scoreBand (70 / 40), greeting, quizSetupLink
+│   └── dailyGoal.ts          the saved daily quiz goal (1 to 10, localStorage, safe when storage is blocked)
 └── hooks/
     └── useTimer.ts            countdown hook used by the Quiz page's exam timer
 ```
@@ -376,7 +377,7 @@ local development beyond what's already in `backend/.env.example`.
 cd frontend
 npx tsc -b --noEmit     # type-check (strict, noUnusedLocals, noUnusedParameters)
 npm run lint            # oxlint, config in .oxlintrc.json; the project is warning-free
-npm test                # vitest run: 259 tests, no browser and no backend needed
+npm test                # vitest run: 275 tests, no browser and no backend needed
 npm run build           # tsc -b && vite build: the production bundle
 ```
 
@@ -403,10 +404,12 @@ backend actually sends that shape (the backend's own response-schema tests cover
 | `pages/Progress/Progress.test.tsx` | 7 | stats, trend points, empty states, memory panel and its practice link, a failing memory call doesn't hide the page |
 | `components/layout/Layout.test.tsx` | 25 | every page linked in order in both bars (History and Mistakes included); correct highlight; group headings are not links; the top-bar title per route; Ctrl+K and Cmd+K open the palette, a plain `k` does not, the button opens it, and picking a page goes there |
 | `components/layout/CommandPalette.test.tsx` | 23 | focus, filtering by label and by keyword, every word must match, no-match message, wrap-around arrows, `aria-activedescendant`, Enter, click, Escape, backdrop, reset to the first result, **focus returns**; and the helpers (`filterCommands`, `titleFor`, every command points at a real page) |
-| `pages/Home/Home.test.tsx` | 12 | the four tiles, dashes before any quiz, the next-step link, recent quizzes as links, the 14-day strip (labels, singular), material counts, a streak of zero, the open-mistakes count as a link to the notebook, **links still shown and a calm alert when the backend is down** |
+| `pages/Home/Home.test.tsx` | 13 | the four tiles, dashes before any quiz, the next-step link, recent quizzes as links, the 14-day strip (labels, singular), material counts, a streak of zero, the open-mistakes count as a link to the notebook, today's quizzes (the last day of the strip) counting towards the daily goal, **links still shown and a calm alert when the backend is down** |
 | `pages/History/History.test.tsx` | 20 | rows, Mixed topics, Review / Retake / Resume links, filters restart from the top, the topic filter hidden if topics fail, both empty states, Load more (appends, hides at the end, failure keeps the list and can retry), **a slow answer for an old filter is ignored, the old list is hidden while loading, and a late Load more is ignored even after going back to the same filter** |
 | `pages/Mistakes/Mistakes.test.tsx` | 17 | **stage 14:** chips with counts, each mistake with its last answer, the right answer and the explanation, blank answers say so, singular and plural, filtering asks the server and keeps the chips, **a slow answer for an old topic is ignored and the old list is hidden while loading**, practice capped at ten and limited to the chosen topic, the button disabled while starting, a failed start keeps the list and can retry, both empty states, a load failure is an alert not the all-clear |
 | `pages/Results/Results.test.tsx` | 20 | score, message per band, time, review shown at once, topic breakdown weakest first, the practice link, filter counts and each filter, the active chip, the all-correct message, correct and wrong marks, flagged label, and a failing review keeping the score |
+| `components/dashboard/DailyGoal.test.tsx` | 6 | **stage 14:** starts at one a day, the ring fills in proportion and never runs past full, "reached" the moment the last quiz is done (not one later), raising and lowering remembered across a remount, limits of 1 and 10 |
+| `lib/dailyGoal.test.ts` | 9 | clamping to whole numbers from 1 to 10 (the limits are pinned as literals), the default, junk and out-of-range saved values, blocked storage on read and on write |
 | `services/mistakesApi.test.ts` | 4 | an empty or missing topic is not sent, a topic is, the practice request is posted as given |
 | `lib/format.test.ts`, `services/dashboardApi.test.ts` | 25, 4 | score bands at their edges, durations, dates, greetings, the Quiz Setup link; empty filters are not sent but an offset of 0 is |
 | `test/accessibility.test.tsx` | 7 | **every form control on seven pages has an accessible name** (History added in stage 13) |

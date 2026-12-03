@@ -20,6 +20,7 @@ import { Link } from 'react-router-dom'
 import { LeafDecoration } from '../../components/common/LeafDecoration'
 import { ScoreBadge } from '../../components/common/ScoreBadge'
 import { ActivityStrip } from '../../components/dashboard/ActivityStrip'
+import { DailyGoal } from '../../components/dashboard/DailyGoal'
 import { StatTile } from '../../components/dashboard/StatTile'
 import { formatDate, greeting } from '../../lib/format'
 import { getDashboard } from '../../services/dashboardApi'
@@ -150,6 +151,8 @@ export function Home() {
             </section>
 
             <div className="space-y-6">
+              <DailyGoal done={data.activity.at(-1)?.quizzes ?? 0} />
+
               <section className="rounded-xl border border-stone-200 bg-white p-5">
                 <h2 className="text-sm font-semibold text-stone-700 mb-3">Last 14 days</h2>
                 <ActivityStrip days={data.activity} />

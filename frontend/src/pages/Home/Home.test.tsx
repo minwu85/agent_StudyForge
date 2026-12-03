@@ -28,6 +28,7 @@ function dashboard(overrides: Partial<DashboardResponse> = {}): DashboardRespons
 const renderHome = () => render(<MemoryRouter><Home /></MemoryRouter>)
 
 beforeEach(() => {
+  window.localStorage.clear()
   getDashboard.mockReset()
   getDashboard.mockResolvedValue(dashboard())
 })
@@ -104,6 +105,14 @@ describe('Home dashboard', () => {
     const count = screen.getByText('Mistakes to review').closest('div')?.querySelector('a') as HTMLElement
     expect(count).toHaveTextContent('4')
     expect(count).toHaveAttribute('href', '/mistakes')
+  })
+
+  it("counts today's quizzes, the last day of the activity list, towards the daily goal", async () => {
+    window.localStorage.setItem('studyforge.dailyGoal', '3')
+    renderHome()
+    const goal = await screen.findByRole('region', { name: 'Daily goal' })
+    expect(goal).toHaveTextContent('2/3')
+    expect(goal).toHaveTextContent("1 more quiz to go today.")
   })
 
   it('a streak of zero says how to start one', async () => {

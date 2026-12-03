@@ -29,6 +29,28 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.11 - Daily goal (2026-12-04)
+
+Tag `web-v0.1.11` | Commit: the one this tag points at (also `v0.14.2`) | Ships with `v0.14.2` | Verified: 275 frontend tests, `tsc`, `oxlint`, 8 injected bugs caught (4 more tests were added after the first run missed 3); the card checked in the browser against the real API on SQLite at desktop and 375 px
+
+### Main change
+- **Today's goal** card on Home: a ring showing quizzes finished today against a goal (default 1 a day, adjustable
+  from 1 to 10 with minus and plus buttons), a sentence ("2 more quizzes to go today." / "Goal reached. Well done."),
+  and the goal itself. The goal is kept in this browser (`localStorage`), because there are no accounts to attach it to.
+- "Today" is the last day of the dashboard's 14-day activity list, so the goal and the activity strip can never disagree.
+- New files: `components/dashboard/DailyGoal.tsx`, `lib/dailyGoal.ts`.
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| A goal needs somewhere to live, and there is no user model | `localStorage`, with the limits documented on the card's behaviour: per browser, not per person |
+| Storage can be blocked (private mode) or hold junk from an older version | Reads fall back to the default for blocked storage, non-numbers and out-of-range values; writes swallow the error and the goal lasts until the page closes. Each case has a test |
+| The ring is decoration; colour alone must not carry the meaning | The number "done/goal" is always inside the ring and the sentence says what is left; the ring only turns emerald when the goal is reached |
+| In the third of the page column the first layout squeezed the sentence into four narrow lines | Seen in the browser, then rebuilt: ring and a one-line sentence on top, the goal and its buttons on their own row below, and the message shortened |
+| The mutation check missed three things: "reached" at exactly the goal, the upper limit of 10, and an empty topic sent by the Mistakes API | Added a test for exactly-on-goal, pinned 1 and 10 as literals (the test compared the limit to itself), and a Mistakes API test file; all caught on a second run |
+
+---
+
 ## 0.1.10 - Review before you hand in (2026-12-04)
 
 Tag `web-v0.1.10` | Commit: the one this tag points at (also `v0.14.1`) | Ships with `v0.14.1` | Verified: 259 frontend tests, `tsc`, `oxlint`, 13 injected bugs caught; used in the browser against the real API on SQLite (opened from the header with answers and a flag set, submitted with six unanswered, then the results)
