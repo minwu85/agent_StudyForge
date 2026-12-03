@@ -29,6 +29,32 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.13 - Dark mode and a sticky sidebar (2026-12-04)
+
+Tag `web-v0.1.13` | Commit: the one this tag points at (also `v0.14.4`) | Ships with `v0.14.4` | Verified: 296 frontend tests, `tsc`, `oxlint`, build, 5 injected bugs caught; looked at in the browser against the real API on SQLite (Home, Mistakes, the exam with the review panel, Results, History, Documents, and Home at 375 px with no horizontal scroll)
+
+### Main change
+- **Dark mode**: a sun/moon button in the top bar (and the mobile bar). Until the student chooses, the page follows the
+  operating system; the choice is then kept in this browser. A small script in `index.html` sets the theme before the
+  first paint, so a dark page never flashes white.
+- **The sidebar stays in view** while the page scrolls (it used to scroll away with the content).
+- The page title is now "StudyForge" instead of "frontend".
+- New files: `lib/theme.ts`, `hooks/useTheme.ts`.
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| About 400 colour classes across every page are written for a light background, and rewriting them one by one invites mistakes | Dark mode redefines the **scales** instead: under `[data-theme='dark']` the `stone` scale runs from near-white to near-black (so `text-stone-900` is light and `bg-stone-50` is dark) and the tinted `leaf`, `red`, `amber` and `emerald` backgrounds become dark tints. No component changed |
+| A few colours are used both as text and as a button background (`leaf-700`, `emerald-700`, `stone-800`), so flipping the scale would break one use | Those are overridden by class: text versions become light, while solid buttons keep their colour and white text |
+| `bg-white` is the card colour everywhere, and `text-white` sits on green buttons | `bg-white` is overridden to a dark surface; `text-white` is left alone |
+| The modal overlay used `stone-900` at 40%, which the flipped scale would turn into a white wash | Overridden to black at 60% |
+| Whether it actually looks right cannot be proven by tests | Opened the real pages in the browser pane: cards, chips, the review dialog and the score ring all read well; the Documents "Search" button turns black on a dark page, which is readable and was accepted |
+| A flash of the wrong theme on load | Inline script before React; the React hook reads the same rule, and a test covers it |
+| Two toggle buttons (desktop top bar and mobile bar) | One shared state in `Layout`, so they can never disagree; a test flips from the second one |
+| Contrast was not measured | Not done in this version; text colours were chosen from the existing scale (`stone-500` becomes `#a8a29e` on a near-black card) and are on the backlog for an automated contrast check |
+
+---
+
 ## 0.1.12 - Export history to CSV (2026-12-04)
 
 Tag `web-v0.1.12` | Commit: the one this tag points at (also `v0.14.3`) | Ships with `v0.14.3` | Verified: 288 frontend tests, `tsc`, `oxlint`, 10 injected bugs caught; the download captured in the browser against the real API on SQLite (file name, byte-order mark, header and all eight rows)

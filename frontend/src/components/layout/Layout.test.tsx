@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Layout } from './Layout'
 
 const EXPECTED = [
@@ -135,5 +135,38 @@ describe('Layout command palette', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(container.querySelector('header p')).toHaveTextContent('History')
+  })
+})
+
+describe('Layout theme toggle', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.localStorage.setItem('studyforge.theme', 'light')
+  })
+  afterEach(() => {
+    delete document.documentElement.dataset.theme
+  })
+
+  it('starts from the saved theme and applies it to the page', () => {
+    window.localStorage.setItem('studyforge.theme', 'dark')
+    renderAt('/')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(screen.getAllByRole('button', { name: 'Switch to light mode' })).toHaveLength(2)
+  })
+
+  it('flips between light and dark, and remembers the choice', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+    expect(document.documentElement.dataset.theme).toBe('light')
+
+    await user.click(screen.getAllByRole('button', { name: 'Switch to dark mode' })[0])
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(window.localStorage.getItem('studyforge.theme')).toBe('dark')
+    // both the desktop and the mobile button follow, because they share one state
+    expect(screen.queryByRole('button', { name: 'Switch to dark mode' })).not.toBeInTheDocument()
+
+    await user.click(screen.getAllByRole('button', { name: 'Switch to light mode' })[1])
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(window.localStorage.getItem('studyforge.theme')).toBe('light')
   })
 })

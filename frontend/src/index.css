@@ -16,3 +16,78 @@
 body {
   @apply bg-stone-50 text-stone-900;
 }
+
+/*
+ * Dark mode. The components are written against the light scales, so dark mode redefines the scales themselves:
+ * stone runs from near-white to near-black, so the same classes read correctly with no per-component edits. The few
+ * classes where one colour is used both as a text colour and as a button background are overridden below.
+ */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-stone-50: #0c0a09;
+  --color-stone-100: #292524;
+  --color-stone-200: #3a3532;
+  --color-stone-300: #4d4743;
+  --color-stone-400: #78716c;
+  --color-stone-500: #a8a29e;
+  --color-stone-600: #d6d3d1;
+  --color-stone-700: #e7e5e4;
+  --color-stone-800: #f5f5f4;
+  --color-stone-900: #fafaf9;
+
+  --color-leaf-50: #1b2616;
+  --color-leaf-100: #243219;
+  --color-leaf-200: #34482a;
+  --color-leaf-300: #46623a;
+  --color-leaf-400: #5a7f43;
+
+  --color-red-50: #2a1212;
+  --color-red-100: #3b1818;
+  --color-red-200: #5c2323;
+  --color-red-600: #f87171;
+  --color-red-700: #fca5a5;
+
+  --color-amber-50: #2b2108;
+  --color-amber-100: #3d2e0a;
+  --color-amber-200: #5c4410;
+  --color-amber-600: #fbbf24;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+
+  --color-emerald-50: #0f2a1f;
+  --color-emerald-100: #123a2a;
+  --color-emerald-200: #1f5c43;
+}
+
+[data-theme='dark'] body {
+  background-color: #0c0a09;
+}
+
+/* Surfaces and solid backgrounds */
+[data-theme='dark'] .bg-white {
+  background-color: #1c1917;
+}
+[data-theme='dark'] .hover\:bg-stone-50:hover {
+  background-color: #292524;
+}
+[data-theme='dark'] .bg-stone-900,
+[data-theme='dark'] .bg-stone-800 {
+  background-color: #000;
+}
+[data-theme='dark'] .bg-stone-900\/40 {
+  background-color: rgb(0 0 0 / 0.6);
+}
+[data-theme='dark'] .text-stone-100 {
+  color: #e7e5e4;
+}
+
+/* Text that sits on a light tint in light mode needs to be light on the dark tint */
+[data-theme='dark'] .text-leaf-700,
+[data-theme='dark'] .text-leaf-800,
+[data-theme='dark'] .text-leaf-900 {
+  color: #b7d29b;
+}
+[data-theme='dark'] .text-emerald-700 {
+  color: #6ee7b7;
+}

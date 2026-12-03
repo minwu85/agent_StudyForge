@@ -1,6 +1,8 @@
-import { Leaf, Search } from 'lucide-react'
+import { Leaf, Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useTheme } from '../../hooks/useTheme'
+import type { Theme } from '../../lib/theme'
 import { LeafDecoration } from '../common/LeafDecoration'
 import { CommandPalette } from './CommandPalette'
 import { NAV_GROUPS, NAV_ITEMS, titleFor, type NavItem } from './navigation'
@@ -39,8 +41,22 @@ function SearchButton({ onClick, className = '' }: { onClick: () => void; classN
   )
 }
 
+function ThemeToggle({ theme, onToggle }: { theme: Theme; onToggle: () => void }) {
+  const Icon = theme === 'dark' ? Sun : Moon
+  return (
+    <button
+      onClick={onToggle}
+      aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+      className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-500 hover:border-leaf-300 hover:text-stone-800"
+    >
+      <Icon className="h-4 w-4" aria-hidden="true" />
+    </button>
+  )
+}
+
 export function Layout() {
   const { pathname } = useLocation()
+  const { theme, toggle: toggleTheme } = useTheme()
   const [paletteOpen, setPaletteOpen] = useState(false)
 
   useEffect(() => {
@@ -56,7 +72,7 @@ export function Layout() {
 
   return (
     <div className="min-h-screen flex bg-stone-50">
-      <aside className="hidden md:flex md:w-60 md:flex-col border-r border-leaf-100 bg-white">
+      <aside className="hidden md:flex md:w-60 md:shrink-0 md:flex-col md:sticky md:top-0 md:h-screen border-r border-leaf-100 bg-white">
         <NavLink to="/" className="flex items-center gap-2 px-6 py-5">
           <Leaf className="h-6 w-6 text-leaf-600" aria-hidden="true" />
           <span className="font-semibold text-lg text-stone-900">StudyForge</span>
@@ -86,7 +102,10 @@ export function Layout() {
             <Leaf className="h-5 w-5 text-leaf-600" aria-hidden="true" />
             <span className="font-semibold text-stone-900">StudyForge</span>
           </div>
-          <SearchButton onClick={() => setPaletteOpen(true)} />
+          <div className="flex items-center gap-2">
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            <SearchButton onClick={() => setPaletteOpen(true)} />
+          </div>
         </div>
         <nav aria-label="Main (mobile)" className="flex gap-1 px-3 pb-2 overflow-x-auto">
           {NAV_ITEMS.map((item) => (
@@ -98,7 +117,10 @@ export function Layout() {
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="hidden md:flex sticky top-0 z-10 items-center justify-between border-b border-stone-200 bg-stone-50/90 px-10 py-3 backdrop-blur">
           <p className="text-sm font-medium text-stone-500">{titleFor(pathname)}</p>
-          <SearchButton onClick={() => setPaletteOpen(true)} />
+          <div className="flex items-center gap-2">
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            <SearchButton onClick={() => setPaletteOpen(true)} />
+          </div>
         </header>
 
         <main className="flex-1 pt-28 md:pt-8 px-4 py-8 md:px-10">
