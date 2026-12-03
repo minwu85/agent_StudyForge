@@ -29,6 +29,31 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.10 - Review before you hand in (2026-12-04)
+
+Tag `web-v0.1.10` | Commit: the one this tag points at (also `v0.14.1`) | Ships with `v0.14.1` | Verified: 259 frontend tests, `tsc`, `oxlint`, 13 injected bugs caught; used in the browser against the real API on SQLite (opened from the header with answers and a flag set, submitted with six unanswered, then the results)
+
+### Main change
+- **Review panel** in the exam. "Submit Exam" (and a new **Review & submit** button in the header, usable on any
+  question) opens a dialog: "X of Y answered, K flagged", a list of unanswered questions and a list of flagged ones,
+  each number a button that jumps to that question, then **Back to exam** or **Submit now / Submit with N unanswered**.
+- If every question is answered and nothing is flagged, "Submit Exam" still hands in at once: the panel only appears
+  when there is something to double-check.
+- The browser `confirm()` box is gone.
+- New file: `components/quiz/ReviewPanel.tsx`.
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| `window.confirm` could only say "3 unanswered", not which ones, and it cannot be styled or tested like the rest of the page | A real dialog (`role="dialog"`, `aria-modal`) with jump buttons |
+| Exam shortcuts (A to D, arrows, F) would still fire behind an open dialog and change an answer unseen | The shortcut listener is not attached while the panel is open; a test presses `b`, `f` and an arrow with the panel open and checks nothing moved |
+| Keyboard users must not lose their place | Focus moves to "Back to exam" when the panel opens and returns to whatever had it when it closes; Escape closes it (and does not leak to anything else) |
+| A failed submit would leave the error hidden behind the dialog | The panel closes on failure, the alert shows, and the answers are still there (the existing guarantee) |
+| Five existing Quiz tests depended on `confirm()` | Rewritten around the panel; the confirm spies are gone. 4 new page tests and 8 panel tests were added |
+| Whether a flagged-but-fully-answered exam should skip the panel | It does not: flags mean "I wanted to look again", so the panel opens. A mutation that ignored flags was caught by a test written for exactly this |
+
+---
+
 ## 0.1.9 - Mistakes notebook (2026-12-04)
 
 Tag `web-v0.1.9` | Commit: the one this tag points at (also `v0.14`) | Ships with `v0.14` | Verified: 247 frontend tests, `tsc`, `oxlint`, build clean; the page used in the browser against the real API on SQLite (filter, practice quiz, back to the list); not Postgres

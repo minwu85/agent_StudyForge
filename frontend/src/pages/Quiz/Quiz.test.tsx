@@ -75,7 +75,6 @@ describe('Quiz page', () => {
 
   it('submits every question, with null for the ones left unanswered, then goes to the results', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderQuiz()
     await screen.findByText('First question?')
 
@@ -84,6 +83,7 @@ describe('Quiz page', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await user.click(screen.getByLabelText(/D3/))
     await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
+    await user.click(screen.getByRole('button', { name: /^Submit with \d+ unanswered$/ }))
 
     expect(await screen.findByText('Results page')).toBeInTheDocument()
     expect(submitQuiz).toHaveBeenCalledWith(7, {
@@ -97,7 +97,6 @@ describe('Quiz page', () => {
 
   it('includes flagged questions in the submission', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderQuiz()
     await screen.findByText('First question?')
 
@@ -105,23 +104,85 @@ describe('Quiz page', () => {
     expect(screen.getByRole('button', { name: 'Flagged' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '3' })) // jump to the last question
     await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
+    await user.click(screen.getByRole('button', { name: /^Submit with \d+ unanswered$/ }))
 
     await screen.findByText('Results page')
     expect(submitQuiz.mock.calls[0][1].answers[0]).toEqual({ question_id: 1, selected_answer: null, flagged: true })
   })
 
-  it('asks before submitting with unanswered questions, and does nothing if the student says no', async () => {
+  it('shows a review panel before submitting with unanswered questions, and Back keeps the exam as it was', async () => {
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderQuiz()
     await screen.findByText('First question?')
 
     await user.click(screen.getByRole('button', { name: '3' }))
     await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
 
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('3 unanswered'))
+    const dialog = screen.getByRole('dialog', { name: 'Review your answers' })
+    expect(dialog).toHaveTextContent('0 of 3 answered')
+    expect(submitQuiz).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Back to exam' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(submitQuiz).not.toHaveBeenCalled()
     expect(screen.getByText('Third question?')).toBeInTheDocument()
+  })
+
+  it('hands in straight away, with no panel, when everything is answered and nothing is flagged', async () => {
+    const user = userEvent.setup()
+    renderQuiz()
+    await screen.findByText('First question?')
+
+    await user.keyboard('a{ArrowRight}b{ArrowRight}c')
+    await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
+
+    expect(await screen.findByText('Results page')).toBeInTheDocument()
+    expect(submitQuiz).toHaveBeenCalledTimes(1)
+  })
+
+  it('still shows the panel when the only thing left is a flagged question', async () => {
+    const user = userEvent.setup()
+    renderQuiz()
+    await screen.findByText('First question?')
+
+    await user.keyboard('a{ArrowRight}bf{ArrowRight}c')
+    await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
+
+    expect(screen.getByRole('dialog', { name: 'Review your answers' })).toHaveTextContent('3 of 3 answered, 1 flagged.')
+    expect(submitQuiz).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Submit now' }))
+    expect(await screen.findByText('Results page')).toBeInTheDocument()
+  })
+
+  it('opens the panel from the header at any point, and a jump button goes to that question', async () => {
+    const user = userEvent.setup()
+    renderQuiz()
+    await screen.findByText('First question?')
+    await user.keyboard('a')
+
+    await user.click(screen.getByRole('button', { name: 'Review & submit' }))
+    const dialog = screen.getByRole('dialog', { name: 'Review your answers' })
+    expect(dialog).toHaveTextContent('1 of 3 answered')
+
+    await user.click(screen.getByRole('button', { name: 'Go to question 3' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('Third question?')).toBeInTheDocument()
+    expect(submitQuiz).not.toHaveBeenCalled()
+  })
+
+  it('closes the panel with Escape and ignores answer and navigation shortcuts while it is open', async () => {
+    const user = userEvent.setup()
+    renderQuiz()
+    await screen.findByText('First question?')
+    await user.click(screen.getByRole('button', { name: 'Review & submit' }))
+
+    await user.keyboard('bf{ArrowRight}')
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('First question?')).toBeInTheDocument() // did not move
+    expect(screen.getByLabelText(/B1/)).not.toBeChecked() // did not answer
+    expect(screen.getByRole('button', { name: 'Flag' })).toBeInTheDocument() // did not flag
   })
 
   it('redirects to the results if the quiz was already submitted', async () => {
@@ -138,7 +199,6 @@ describe('Quiz page', () => {
 
   it('keeps the exam and every answer on screen when submitting fails, and lets the student try again', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     submitQuiz.mockRejectedValueOnce(new Error('network down'))
     renderQuiz()
     await screen.findByText('First question?')
@@ -146,14 +206,17 @@ describe('Quiz page', () => {
     await user.click(screen.getByRole('button', { name: '3' }))
 
     await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
+    await user.click(screen.getByRole('button', { name: /^Submit with \d+ unanswered$/ }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not submit the quiz')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByText('Third question?')).toBeInTheDocument() // the exam is still there
     await user.click(screen.getByRole('button', { name: '1' }))
     expect(screen.getByLabelText(/B1/)).toBeChecked() // and so is the answer already given
 
     await user.click(screen.getByRole('button', { name: '3' }))
     await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
+    await user.click(screen.getByRole('button', { name: /^Submit with \d+ unanswered$/ }))
 
     expect(await screen.findByText('Results page')).toBeInTheDocument()
     expect(submitQuiz).toHaveBeenCalledTimes(2)
@@ -238,12 +301,12 @@ describe('Quiz keyboard shortcuts and progress', () => {
 
   it('submits what was answered by keyboard', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderQuiz()
     await screen.findByText('First question?')
 
     await user.keyboard('d{ArrowRight}f{ArrowRight}a')
     await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
+    await user.click(screen.getByRole('button', { name: /^Submit with \d+ unanswered$/ }))
 
     await screen.findByText('Results page')
     expect(submitQuiz).toHaveBeenCalledWith(7, {

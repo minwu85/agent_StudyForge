@@ -82,6 +82,7 @@ frontend/src/
 │   │   ├── CommandPalette.tsx     the keyboard-first "go to" box (only mounted while open)
 │   │   └── navigation.ts          the sidebar groups, the palette's commands and keywords, titleFor, filterCommands
 │   ├── dashboard/                 StatTile (role=group), ActivityStrip (14 labelled squares)
+│   ├── quiz/ReviewPanel.tsx       the "Ready to hand in?" dialog: unanswered and flagged jump lists (stage 14)
 │   ├── results/ScoreRing.tsx      the SVG score gauge
 │   ├── common/LeafDecoration.tsx   the reusable botanical corner decoration
 │   ├── common/ScoreBadge.tsx       a percentage in a pill coloured by band (number always shown)
@@ -375,7 +376,7 @@ local development beyond what's already in `backend/.env.example`.
 cd frontend
 npx tsc -b --noEmit     # type-check (strict, noUnusedLocals, noUnusedParameters)
 npm run lint            # oxlint, config in .oxlintrc.json; the project is warning-free
-npm test                # vitest run: 247 tests, no browser and no backend needed
+npm test                # vitest run: 259 tests, no browser and no backend needed
 npm run build           # tsc -b && vite build: the production bundle
 ```
 
@@ -393,7 +394,8 @@ backend actually sends that shape (the backend's own response-schema tests cover
 | File | Tests | What it pins down |
 | --- | --- | --- |
 | `hooks/useTimer.test.ts` | 15 | countdown, one `onExpire`, no limit, a limit arriving late, **wall-clock deadline (a throttled hidden tab can't slow the exam)**, catch-up on `visibilitychange`, unmount cleanup, latest callback; `formatSeconds` |
-| `pages/Quiz/Quiz.test.tsx` | 17 | answers and flags submitted, unanswered confirm, redirect when already submitted, **a failed submit keeps the exam and answers and allows retry**, auto-submit exactly once at expiry, red timer; **stage 13:** A to D, arrows (no running off either end), F, no shortcuts with Ctrl/Cmd/Alt or in a text box, the progress bar, listener removed on unmount |
+| `pages/Quiz/Quiz.test.tsx` | 21 | answers and flags submitted, redirect when already submitted, **a failed submit keeps the exam and answers and allows retry**, auto-submit exactly once at expiry, red timer; **stage 13:** A to D, arrows (no running off either end), F, no shortcuts with Ctrl/Cmd/Alt or in a text box, the progress bar, listener removed on unmount; **stage 14 (review panel):** no panel when everything is answered and nothing is flagged, a panel when anything is unanswered or only flagged, the header button opens it at any time, a jump button goes to that question and closes it, Back and Escape close it and answer/navigation shortcuts do nothing while it is open, a failed submit closes it so the alert shows |
+| `components/quiz/ReviewPanel.test.tsx` | 8 | the counts, separate Unanswered and Flagged jump lists, "Submit now" versus "Submit with N unanswered", the all-clear message, disabled while submitting, Back and Escape, **focus moves to "Back to exam" and returns to the opener** |
 | `pages/Tutor/Tutor.test.tsx` | 14 | start, week selection, correct and wrong feedback, difficulty up and down wording, **errors stay inline (web 0.1.4)**, hints, end of session |
 | `pages/Coding/Coding.test.tsx` | 14 | disabled note, results with visible and hidden tests, **"Not run" rows**, timeout and output, Tab and Shift+Tab, reset, and **late responses are ignored** |
 | `pages/QuizSetup/QuizSetup.test.tsx` | 12 | defaults, weeks, **pre-fill from a link, an unknown topic falls back to "Any topic", the count never exceeds what exists**, the Quiz Agent panel |

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ReviewPanel } from '../../components/quiz/ReviewPanel'
 import { formatSeconds, useTimer } from '../../hooks/useTimer'
 import { getQuiz, submitQuiz } from '../../services/quizApi'
 import type { AnswerOption } from '../../types/Question'
@@ -16,6 +17,7 @@ export function Quiz() {
   const [answers, setAnswers] = useState<Record<number, AnswerOption>>({})
   const [flagged, setFlagged] = useState<Set<number>>(new Set())
   const [submitting, setSubmitting] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
 
   useEffect(() => {
     if (!quizId) return
@@ -48,6 +50,7 @@ export function Quiz() {
     } catch {
       setSubmitError('Could not submit the quiz. Your answers are still here, so please try again.')
       setSubmitting(false)
+      setReviewing(false) // close the panel so the alert behind it can be seen
     }
   }
 
@@ -62,10 +65,11 @@ export function Quiz() {
   const currentId = current?.question.id
   const lastIndex = questions.length - 1
 
-  // Keyboard shortcuts: A-D answer, left/right move, F flags. They never fire while typing in a field or
-  // together with Ctrl/Cmd/Alt, so browser and screen-reader shortcuts keep working.
+  // Keyboard shortcuts: A-D answer, left/right move, F flags. They never fire while typing in a field,
+  // together with Ctrl/Cmd/Alt (so browser and screen-reader shortcuts keep working), or while the review
+  // panel is open (it is a dialog, and a stray letter must not change an answer behind it).
   useEffect(() => {
-    if (currentId === undefined) return
+    if (currentId === undefined || reviewing) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const target = e.target as HTMLElement | null
@@ -93,7 +97,7 @@ export function Quiz() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [currentId, lastIndex])
+  }, [currentId, lastIndex, reviewing])
 
   if (loadError) return <p className="text-red-600">{loadError}</p>
   if (!quiz || !current) return <p className="text-stone-500">Loading quiz…</p>
@@ -109,6 +113,18 @@ export function Quiz() {
       else next.add(current.question.id)
       return next
     })
+  }
+
+  const reviewItems = questions.map((qq, i) => ({
+    number: i + 1,
+    answered: answers[qq.question.id] !== undefined,
+    flagged: flagged.has(qq.question.id),
+  }))
+
+  // Hand in straight away only when there is nothing to double-check.
+  const requestSubmit = () => {
+    if (answeredCount < questions.length || flagged.size > 0) setReviewing(true)
+    else void handleSubmit()
   }
 
   const options: [AnswerOption, string][] = [
@@ -130,6 +146,7 @@ export function Quiz() {
           Question {currentIndex + 1} of {questions.length} &middot; {answeredCount} answered
           {flagged.size > 0 && <> &middot; {flagged.size} flagged</>}
         </div>
+        <div className="flex items-center gap-4">
         {secondsLeft !== null && (
           <div
             className={`font-mono text-lg font-semibold ${secondsLeft <= 60 ? 'text-red-600' : 'text-stone-800'}`}
@@ -137,6 +154,13 @@ export function Quiz() {
             {formatSeconds(secondsLeft)}
           </div>
         )}
+          <button
+            onClick={() => setReviewing(true)}
+            className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+          >
+            Review &amp; submit
+          </button>
+        </div>
       </div>
 
       <div
@@ -239,15 +263,7 @@ export function Quiz() {
           </button>
         ) : (
           <button
-            onClick={() => {
-              if (answeredCount < questions.length) {
-                const confirmed = window.confirm(
-                  `You have ${questions.length - answeredCount} unanswered question(s). Submit anyway?`,
-                )
-                if (!confirmed) return
-              }
-              void handleSubmit()
-            }}
+            onClick={requestSubmit}
             disabled={submitting}
             className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
           >
@@ -255,6 +271,19 @@ export function Quiz() {
           </button>
         )}
       </div>
+
+      {reviewing && (
+        <ReviewPanel
+          items={reviewItems}
+          submitting={submitting}
+          onBack={() => setReviewing(false)}
+          onJump={(number) => {
+            setCurrentIndex(number - 1)
+            setReviewing(false)
+          }}
+          onSubmit={() => void handleSubmit()}
+        />
+      )}
     </div>
   )
 }
