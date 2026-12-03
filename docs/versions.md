@@ -1,7 +1,7 @@
 # Versions & History Map
 
 How StudyForge's history is cut so a mistake can be found by comparing **before** and **after**.
-Every roadmap stage is one commit and one annotated git tag; the web UI has its own version track.
+Every roadmap stage is one commit and one annotated git tag (a big stage is cut into several, `v0.14` to `v0.14.4`, so each step can be compared on its own); the web UI has its own version track.
 
 ## The two tracks
 
@@ -32,12 +32,17 @@ so the two tags can point at the same commit. Think of `v0.N` as "what the syste
 | `v0.11` | 11 - Database-backed integration tests (beyond the roadmap) | the commit tagged `v0.11` | 2026-12-02 | **74 integration tests on SQLite (327 in all, mutation-checked); found and fixed 4 real bugs; not Postgres** |
 | `v0.12` | 12 - Frontend tests (beyond the roadmap) | the commit tagged `v0.12` | 2026-12-02 | **98 frontend tests (425 in all, mutation-checked); found and fixed 5 classes of real bug; API mocked, so no proof the backend and frontend agree** |
 | `v0.13` | 13 - Dashboard, history, richer results, keyboard navigation (beyond the roadmap) | the commit tagged `v0.13` | 2026-12-04 | **2 new endpoints, History page, rebuilt Home and Results, exam shortcuts, command palette; 583 tests (359 backend, 224 frontend), mutation-checked; checked in a browser against the real API on SQLite; not Postgres** |
+| `v0.14` | 14 - Mistakes notebook (beyond the roadmap) | the commit tagged `v0.14` | 2026-12-04 | **2 endpoints, the Mistakes page; 15 injected backend bugs caught; 395 backend + 247 frontend tests; SQLite, not Postgres** |
+| `v0.14.1` | 14 - exam review panel | the commit tagged `v0.14.1` | 2026-12-04 | **frontend only; 259 frontend tests; 13 injected bugs caught; checked in the browser** |
+| `v0.14.2` | 14 - daily goal | the commit tagged `v0.14.2` | 2026-12-04 | **frontend only; 275 frontend tests; checked in the browser** |
+| `v0.14.3` | 14 - CSV export of history | the commit tagged `v0.14.3` | 2026-12-04 | **frontend only; 288 frontend tests; the download read byte by byte in the browser** |
+| `v0.14.4` | 14 - dark mode, sticky sidebar | the commit tagged `v0.14.4` | 2026-12-04 | **frontend only; 296 frontend tests; checked by eye on six pages and at 375 px; total 691 tests (395 backend, 296 frontend)** |
 
 "Not live-tested" means the code has not run against **Postgres**, because Docker Desktop will not start on
 this machine (see [docker-desktop-setup.md](docker-desktop-setup.md)). Until `v0.11` that also meant it had never
 run against any database; since then the database code of every stage has run against in-memory SQLite, which
 found four bugs (see [progress.md](progress.md)). When that's fixed, the live
-test results are recorded as a patch version, `v0.13.1`, rather than by editing
+test results are recorded as a patch version, `v0.14.5`, rather than by editing
 the stage commits. (`v0.7.1` was already used for a bug found without a database; see
 [progress.md](progress.md).)
 
@@ -56,6 +61,11 @@ The design pass (`web-v0.1.0`, commit `9d6f2dd`) sits between `v0.4` and `v0.5`;
 | `web-v0.1.6` | the commit tagged `v0.10` | v0.10 | Coding page: editor, run tests, per-test results, feedback, switched-off note |
 | `web-v0.1.7` | the commit tagged `v0.12` | v0.12 | Tested pages: deadline timer, failed submit keeps the exam, late responses ignored, Quiz Setup fixes, labelled fields |
 | `web-v0.1.8` | the commit tagged `v0.13` | v0.13 | Dashboard Home, History page, Results ring/topics/filters, exam shortcuts, grouped sidebar with top bar, command palette |
+| `web-v0.1.9` | the commit tagged `v0.14` | v0.14 | Mistakes page, nav and palette entries, Home mistakes count |
+| `web-v0.1.10` | the commit tagged `v0.14.1` | v0.14.1 | Review panel before handing in an exam |
+| `web-v0.1.11` | the commit tagged `v0.14.2` | v0.14.2 | Daily goal card on Home |
+| `web-v0.1.12` | the commit tagged `v0.14.3` | v0.14.3 | Export CSV on History |
+| `web-v0.1.13` | the commit tagged `v0.14.4` | v0.14.4 | Dark mode and a sticky sidebar |
 
 Later web versions are appended to [web_log.md](web_log.md) as they ship.
 
@@ -94,8 +104,10 @@ something done automatically.
 1. **Only your identity.** Commits and tags are authored by `minwu85 <min.wu188@gmail.com>` (the
    repository's git config). Nothing is committed or pushed under Claude's identity, and no
    `Co-Authored-By: Claude` or "generated with" trailer is added.
-2. **One commit per stage, then push.** When a stage is done: update docs, commit, create the
-   `v0.N` tag, push the branch and the tag.
+2. **Commit first, then push; small steps.** When a stage or feature is done: update docs, commit, create the
+   tag, then push the branch and the tags. A stage with several features is cut into steps (`v0.14`, `v0.14.1`,
+   `v0.14.2`, ...), each its own commit and tag, and each checked on a clean checkout of that commit before it is
+   tagged. Local commits that have not been pushed may be corrected; pushed ones never are.
 3. **Docs can be their own commit** (like the one that added this file), so a docs-only change never
    hides inside a code change when you diff.
 4. **Web change = web version.** Bump `web-v0.1.x`, add an entry to [web_log.md](web_log.md) in the

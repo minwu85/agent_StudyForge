@@ -23,6 +23,11 @@ for the overall plan, and [web_log.md](web_log.md) for the web UI's own version 
 | `v0.11` | 11 (beyond the roadmap) | Database-backed integration tests | ✅ 74 tests on SQLite; found and fixed 4 real bugs in stages 3, 5, 6 and 7; not Postgres |
 | `v0.12` | 12 (beyond the roadmap) | Frontend tests | ✅ 98 frontend tests (425 in all); found and fixed 5 classes of real bug in the exam timer and four pages; web `0.1.7` |
 | `v0.13` | 13 (beyond the roadmap) | Dashboard, history, richer results, keyboard navigation | ✅ 2 new endpoints, 3 new/rebuilt pages, command palette; 583 tests (359 backend, 224 frontend), mutation-checked; checked in a browser against the real API on SQLite; web `0.1.8` |
+| `v0.14` | 14 (beyond the roadmap), step 1 | Mistakes notebook | ✅ 2 endpoints, the Mistakes page; 36 backend and 23 frontend tests; web `0.1.9` |
+| `v0.14.1` | 14, step 2 | Exam review panel | ✅ replaces `confirm()` with a dialog listing unanswered and flagged questions; 12 tests; web `0.1.10` |
+| `v0.14.2` | 14, step 3 | Daily goal | ✅ ring on Home, goal kept in the browser; 16 tests; web `0.1.11` |
+| `v0.14.3` | 14, step 4 | CSV export of history | ✅ every matching quiz, formula-safe, UTF-8 BOM; 13 tests; web `0.1.12` |
+| `v0.14.4` | 14, step 5 | Dark mode, sticky sidebar | ✅ scale-redefining CSS, system default, remembered; 8 tests; web `0.1.13`. Stage 14 total: 691 tests (395 backend, 296 frontend) |
 
 > **Reading the statuses above after stage 11:** where a row says a stage was "never run against a database", that
 > was true when it was written. Since `v0.11` every stage's database code has run against real SQL on **SQLite**
@@ -522,7 +527,7 @@ started at `attempts=0`), which is exactly the assumption that was wrong.
 **Still not verified (be clear about this):** anything only Postgres can show: pgvector similarity search actually
 executing, the real embedding model, native enum and JSON behaviour, concurrent requests, and the full upload with
 real embeddings. SQLite is looser about types than Postgres, so a pass here is strong evidence, not proof. The
-live test (planned tag `v0.13.1` now; it has been renamed each time a stage took the next number) is still the real
+live test (planned tag `v0.14.5` now; it has been renamed each time a stage took the next number) is still the real
 finish line, but it should now find far less.
 
 ---
@@ -611,6 +616,56 @@ Every feature below is built on data the platform already stores, with no new ta
 **Not covered, be clear:** the new endpoints have run on SQLite, not Postgres; the activity strip and streak use UTC
 days; the command palette is a go-to box, not a global content search; there is no dark mode and no browser-level
 end-to-end test; History shows quizzes only (tutor sessions and coding submissions have no history page yet).
+
+---
+
+## Stage 14 — Mistakes notebook, review panel, daily goal, CSV export, dark mode (beyond the roadmap) ✅
+
+**The request:** the same as stage 13, repeated: "the frontend layout is too basic, add more features and useful
+functions", plus a new rule for the history itself: **commit first, then push, and break a stage into small
+versions (`0.14.1`, `0.14.2`, ...) so a mistake can be found by comparing before and after.** So this stage is
+five commits, each with its own tag and its own docs, instead of one.
+
+| Tag | Web tag | Step | Tests added | Total tests |
+| --- | --- | --- | --- | --- |
+| `v0.14` | `web-v0.1.9` | Mistakes notebook (backend + page + Home link) | 36 backend, 23 frontend | 395 backend + 247 frontend |
+| `v0.14.1` | `web-v0.1.10` | Exam review panel | 12 | 259 frontend |
+| `v0.14.2` | `web-v0.1.11` | Daily goal | 16 | 275 frontend |
+| `v0.14.3` | `web-v0.1.12` | History CSV export | 13 | 288 frontend |
+| `v0.14.4` | `web-v0.1.13` | Dark mode and sticky sidebar | 8 | 296 frontend |
+
+Compare any two steps with `git diff v0.14.1 v0.14.2` (see [versions.md](versions.md)). Each commit was checked on a
+clean checkout of exactly that commit (type-check, lint, the whole test suite), not just in my working folder.
+
+**Built:**
+- **Mistakes notebook** (`GET /api/mistakes`, `POST /api/mistakes/practice`, the `/mistakes` page). A question is an *open
+  mistake* while the student's most recent graded answer to it was wrong; answering it correctly later closes it,
+  getting it wrong again re-opens it. It is derived from stored answers, so there is no new table. "Practice N
+  questions" builds an ordinary quiz from them. The dashboard counts them and can suggest reviewing them.
+- **Review panel**: "Submit Exam" opens a dialog listing what is unanswered and what is flagged, each a jump button,
+  instead of the browser's `confirm()`.
+- **Daily goal**: a ring on Home for today's quizzes against a goal of 1 to 10, kept in this browser.
+- **CSV export** of the whole filtered history, safe to open in a spreadsheet.
+- **Dark mode** that follows the system until chosen, plus a sidebar that stays in view.
+
+**Problems and solutions:**
+
+| Problem | Solution |
+| --- | --- |
+| "Wrong" needs a definition before a notebook can exist: wrong once, or wrong now? | Wrong *now*: the latest graded answer decides. A skipped question counts (it was submitted blank), a never-submitted one does not, and an unfinished quiz contributes nothing because answers are graded only at submit. Written in the code's docstring and in [backend.md](backend.md) before the tests |
+| The mutation checks found a bug that was not a bug: an "unfinished quiz" status filter that could never change a result | An equivalent mutant: no test can fail without it, so the dead condition was **removed** instead of tested. The same happened twice in the frontend (a double-click guard on a button that is already disabled) |
+| First frontend mutation run: 7 of 43 injected bugs not caught or not applied | Real gaps: "goal reached" at exactly the goal, the upper limit of 10 (the test compared the limit to itself), and an empty topic sent by the Mistakes API; tests added. Two patterns were "not applied" because the source held a literal invisible BOM character, which was replaced with the `\uFEFF` escape. Second run: all caught |
+| My first BOM test passed for the wrong reason | `Blob.text()` strips the byte-order mark, so the assertion now reads the raw bytes |
+| Adding the review panel broke five existing exam tests that relied on `confirm()` | Rewrote them around the panel instead of keeping a hidden code path for the old behaviour |
+| Dark mode touches ~400 colour classes | Redefined the colour *scales* under `[data-theme='dark']` so no component changed; the few colours used both as text and as a button background are overridden by class. Checked by eye in the browser on several pages, since tests cannot see colour |
+| The first daily-goal card squeezed its sentence into four lines in a one-third column | Only visible in the browser; rebuilt the layout (ring + one line, then the goal and buttons below) |
+| I measured the test count of the first two steps in a tree that already held the later steps, so the commit messages said 293 and 305 when the truth was 247 and 259 | Caught by checking each commit in a clean worktree; the two **unpushed** commits and their tags were corrected before anything was pushed. Since then every step is verified on a clean checkout before it is tagged |
+| Browser check of the real thing | Ran the real API on in-memory SQLite with seeded quizzes: the practice flow end to end (Mistakes → exam → review panel → results), the CSV download captured and read byte by byte, dark mode on six pages, and 375 px with no horizontal scroll |
+
+**Not covered, be clear:** nothing has run on Postgres; the daily goal and the theme live in `localStorage` (per
+browser, not per person); dark mode has no automated contrast check and its look is judged by eye; days are UTC
+calendar days; the palette is still a go-to box, not a content search; tutor sessions and coding submissions have no
+history page.
 
 ---
 

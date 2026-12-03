@@ -5,7 +5,7 @@ Every change to the interface updates this file and adds an entry to [web_log.md
 
 | | |
 | --- | --- |
-| **Current web version** | `0.1.8` (baseline `0.1.0`, the green "leaf" design pass) |
+| **Current web version** | `0.1.13` (baseline `0.1.0`, the green "leaf" design pass) |
 | **Stack** | React 19, TypeScript, Vite, Tailwind CSS v4 (`@theme` tokens in `frontend/src/index.css`), lucide-react |
 | **Version history** | [web_log.md](web_log.md) and [versions.md](versions.md) |
 | **Overall plan** | [plan.md](plan.md) |
@@ -55,6 +55,23 @@ placeholders and empty states `stone-400`.
 | Correct / strong | `emerald-50/500/600/700` | correct option, "Submit Exam", strong-topic percentages |
 | Wrong / error / weak | `red-50/400/600` | wrong option, error text, weak-topic percentages |
 | Caution / hint / stub | `amber-50/200/700` | flagged question, tutor hint, "no LLM connected" banner |
+
+### Dark mode (0.1.13)
+
+`[data-theme='dark']` on the page root (set before first paint by a script in `index.html`, then by `useTheme`)
+redefines the colour scales in `index.css`, so components keep using the same classes:
+
+| Scale | Dark values | Why |
+| --- | --- | --- |
+| `stone-50` to `stone-900` | `#0c0a09`, `#292524`, `#3a3532`, `#4d4743`, `#78716c`, `#a8a29e`, `#d6d3d1`, `#e7e5e4`, `#f5f5f4`, `#fafaf9` | the scale runs from near-black to near-white, so `text-stone-900` is light and `bg-stone-50` is the page |
+| `leaf-50` to `leaf-400` | dark green tints (`#1b2616` to `#5a7f43`) | soft panels and borders stay green but dark; `leaf-500` to `leaf-900` are unchanged |
+| `red`, `amber`, `emerald` 50 to 200 | dark tints | alert and pill backgrounds |
+| `red-600/700`, `amber-600/700/800` | light shades | their text uses are readable; neither is used as a button background |
+
+Overrides by class (because one colour is used both as text and as a solid button): `.bg-white` becomes the card
+surface `#1c1917`; `.hover:bg-stone-50` is `#292524`; `.bg-stone-900` and `.bg-stone-800` are black (code blocks, the
+Search button); the modal overlay is black at 60%; `.text-leaf-700/800/900` become `#b7d29b`; `.text-emerald-700`
+becomes `#6ee7b7`. `text-white` on green buttons is untouched. Contrast has been judged by eye, not measured (backlog).
 
 ### Typography
 
@@ -168,6 +185,9 @@ flowchart LR
     Home --> Coding["/coding"]
     Home --> Progress["/progress"]
     Home --> History["/history"]
+    Home --> Mistakes["/mistakes"]
+    Home -->|"Your next step: review"| Mistakes
+    Mistakes -->|"Practice N questions"| Quiz
     Home -->|"Your next step"| Quiz
     History -->|"Review"| Results
     History -->|"Retake (pre-filled)"| QuizSetup
@@ -180,22 +200,23 @@ flowchart LR
     Progress -->|"Practice this topic"| QuizSetup
 ```
 
-The sidebar links to Home, Assistant, Documents, Study, Tutor, Quiz Setup, Coding, History and Progress from every
+The sidebar links to Home, Assistant, Documents, Study, Tutor, Quiz Setup, Mistakes, Coding, History and Progress from every
 page (and the palette reaches all of them from the keyboard); the arrows above are the in-page journeys.
 
 ## 6. Pages
 
 | Route | Page | Since | Width | Data |
 | --- | --- | --- | --- | --- |
-| `/` | Home | 0.1.0 (dashboard 0.1.8) | `5xl` | `GET /api/dashboard` |
-| `/history` | History | 0.1.8 | `5xl` | `GET /api/history`, `/api/questions/topics` |
+| `/` | Home | 0.1.0 (dashboard 0.1.8, goal 0.1.11) | `5xl` | `GET /api/dashboard` |
+| `/history` | History | 0.1.8 (export 0.1.12) | `5xl` | `GET /api/history`, `/api/questions/topics` |
+| `/mistakes` | Mistakes | 0.1.9 | `5xl` | `GET /api/mistakes`, `POST /api/mistakes/practice` |
 | `/assistant` | Assistant | 0.1.5 | `2xl` | courses, `POST /api/agent/chat` |
 | `/coding` | Coding | 0.1.6 | `5xl`, two columns from `md` | `/api/coding/status`, `/questions`, `/questions/{id}`, `POST .../submit` |
 | `/documents` | Documents | 0.1.0 | `2xl` | courses, weeks, documents, upload, delete, search |
 | `/study` | Study | 0.1.0 | `2xl` | `POST /api/study/chat` |
 | `/tutor` | Tutor | 0.1.2 (inline errors 0.1.4) | `lg` start / `2xl` session | courses, weeks, `/api/tutor/sessions...` |
 | `/quiz/setup` | Quiz Setup | 0.1.0 (agent panel 0.1.1, URL pre-fill 0.1.3) | `lg` | topics, courses, weeks, generate-questions, create quiz |
-| `/quiz/:id` | Quiz | 0.1.0 | `5xl` | get quiz, submit |
+| `/quiz/:id` | Quiz | 0.1.0 (review panel 0.1.10) | `5xl` | get quiz, submit |
 | `/results/:id` | Results | 0.1.0 (ring, topics and filters 0.1.8) | `5xl` | result summary, review |
 | `/progress` | Progress | 0.1.0 (memory 0.1.3) | `5xl` | `/api/progress`, `/api/memory/profile` |
 
@@ -205,7 +226,7 @@ time-of-day greeting, the title and a **"Your next step"** card (a leaf-tinted p
 "Go" button; it comes from the backend's rules). Below: four stat tiles (day streak, quizzes this week, average
 score, best score; a dash instead of `0%` before any quiz), then two columns: **Recent quizzes** (score pills,
 each a link to its results) beside the **Last 14 days** strip (one square per day, four shades of leaf) and a
-**Your material** card. Last, a "Jump to" grid of all eight sections. If the dashboard call fails the page keeps
+**Your material** card (now including "Mistakes to review", a link). Since 0.1.11 a **Today's goal** card sits above the strip: a 72 px ring with `done/goal` inside, a sentence ("2 more quizzes to go today." or "Goal reached. Well done."), and a row with the goal and minus/plus buttons (1 to 10, kept in the browser). Last, a "Jump to" grid of all nine sections. If the dashboard call fails the page keeps
 the hero's "Start a New Quiz" button and the Jump-to grid and shows an amber alert.
 
 Score colours (`lib/format.ts`): 70 and above emerald, 40 to 69 amber, below 40 red; the number is always shown,
@@ -216,7 +237,10 @@ Heading, a "Show" select (All, Completed, In progress) and a "Topic" select (hid
 "Showing N of M". One white card per quiz: topic (or "Mixed topics"), date, size, difficulty, time taken, a score
 pill with "x of y correct" or an amber "In progress" pill; then **Review** and **Retake** (completed) or
 **Resume** (unfinished). "Load more" at the bottom. Empty states differ: "You have not taken a quiz yet" versus
-"No quizzes match these filters".
+"No quizzes match these filters". Since 0.1.12 an **Export CSV** button sits beside "Showing N of M" (hidden when there is nothing to export); it fetches every quiz matching the filters and downloads `studyforge-history.csv`.
+
+### Mistakes
+Heading and one line of explanation ("Answer one correctly in a later quiz and it leaves this list"), topic chips (`All (n)` and one per topic, `aria-pressed`, shown with `role="group"`), a leaf-tinted bar with "N questions to review" and the **Practice N questions** button (up to ten; "Starting..." while it works), then one white card per question: topic pill, difficulty, "Wrong once" or "Wrong N times, last on <date>", the question, "Your last answer" in red (or "You left this one blank last time"), "Correct answer" in emerald and the explanation. Empty state: "Nothing to review. Nicely done." (or "No open mistakes in <topic>") with a Take a quiz button. Errors are inline alerts and never replace the list.
 
 ### Assistant
 A conversation, newest at the bottom, then the input. Each exchange is a right-aligned green message
@@ -317,7 +341,7 @@ Top row: "Question N of M, K answered" and the countdown (turns red at 60 s or l
 (current = solid leaf, answered = leaf-50, flagged = amber ring). One question card with a Flag button and
 radio rows; Previous / Next, and "Submit Exam" (emerald) on the last question. Since 0.1.8: a thin progress bar
 (answered of total), "N flagged" beside the counts, and a one-line keyboard hint (A to D answer, arrow keys move,
-F flags).
+F flags). Since 0.1.10 a **Review & submit** button in the header opens the **review dialog** (`role="dialog"`, centred card on a dimmed backdrop): "Ready to hand in?", "X of Y answered, K flagged", an Unanswered list and a Flagged list of numbered jump buttons, then **Back to exam** and **Submit now** or **Submit with N unanswered**. "Submit Exam" opens it only when something is unanswered or flagged.
 
 ### Results
 Since 0.1.8: a centered card with a **score ring** (an SVG arc coloured by band, with the number in the middle),
@@ -361,6 +385,30 @@ flowchart TD
     A --> E{"Enter, click, or Escape?"}
     E -->|"Enter or click"| G["Go to the page, palette closes"]
     E -->|"Escape or backdrop"| C["Closes, focus returns to where it was"]
+```
+
+### Handing in an exam (0.1.10)
+
+```mermaid
+flowchart TD
+    S["Submit Exam, or Review & submit in the header"] --> Q{"Anything unanswered or flagged?"}
+    Q -->|"No, and it was Submit Exam"| H["Hand in at once"]
+    Q -->|"Yes, or the header button"| P["Review dialog: counts, unanswered list, flagged list"]
+    P -->|"Number button"| J["Jump to that question, dialog closes"]
+    P -->|"Back to exam or Escape"| B["Dialog closes, nothing changed"]
+    P -->|"Submit now or Submit with N unanswered"| H
+    H -->|"Fails"| E["Dialog closes, alert shown, every answer still there"]
+    H -->|"Works"| R["Results"]
+```
+
+### Fixing mistakes (0.1.9)
+
+```mermaid
+flowchart TD
+    Q["Quiz: answer a question wrongly"] --> M["Mistakes: it appears, with your answer and the right one"]
+    M -->|"Practice N questions"| X["A normal quiz made from those questions"]
+    X -->|"Answer correctly"| C["It leaves the list"]
+    X -->|"Answer wrongly again"| M
 ```
 
 ### Tutor session
@@ -520,7 +568,7 @@ versions in [web_log.md](web_log.md).
 | 5 | Duplicate SVG id | each `LeafDecoration` defines `id="leafWash"`, and a page can show three | use `useId()` |
 | 6 | Accessibility only partly done | **done in 0.1.7:** every form control on six pages has an accessible name (a test enforces it). **Also 0.1.8:** palette and stat tiles have proper roles, new informational text is `stone-500`. **Still open:** no `focus:`/`focus-visible` classes (browser defaults only); Tutor answers are buttons, not a radio group; older pages still use faint `stone-400` text, and there is no automated contrast check | add visible focus rings, group options, check contrast |
 | 7 | Loading states are plain text | "Loading..." paragraphs | skeleton blocks |
-| 8 | No dark mode | no `dark:` classes, and many surfaces are hard-coded (`bg-white`) | introduce tokens for surfaces first, then a toggle |
+| 8 | Dark mode is judged by eye | **done in 0.1.13:** a toggle and scale-redefining CSS (see section 2); looked at on six pages and at 375 px. **Still open:** no automated contrast check, and a few class overrides exist because one colour serves as text and as a button | measure contrast in both themes; give surfaces and text their own tokens |
 | 9 | Charts have no hover detail | numbers only | tooltips |
 | 10 | Small-screen check incomplete | verified at one mobile width and 1280 px only (the Assistant was also checked at 375 px) | test at 375 px on every page |
 | 11 | Assistant conversation is lost on refresh | held in component state; the run log is stored by the backend but nothing reads it back | load recent runs from `GET /api/agent/runs` |
@@ -531,6 +579,9 @@ versions in [web_log.md](web_log.md).
 | 16 | The Coding page has never run against a real backend | checked against a mock running the real grader | re-check once Docker runs, and screenshot it |
 | 17 | History covers quizzes only | tutor sessions and coding submissions are stored but have no history page | add tabs once there is a reason to look back at them |
 | 18 | The palette is a go-to box, not a content search | it can't find a question or a passage | could query `/api/study/chat` or the question bank later |
+| 19 | The daily goal and the theme are per browser | both live in `localStorage`; there is no user model | move them to the server when accounts exist |
+| 20 | CSV export is for the history only | Mistakes and Progress have no export | reuse `lib/csv.ts` |
+| 21 | The review dialog does not trap Tab | focus starts on "Back to exam" and returns on close, but Tab can still leave the dialog | a focus trap, or the native `<dialog>` element |
 
 ### Behaviour conventions (added in 0.1.7, enforced by tests)
 
@@ -542,6 +593,9 @@ versions in [web_log.md](web_log.md).
 - **Shortcuts never take over typing**: they ignore text fields and Ctrl, Cmd or Alt combinations (0.1.8).
 - **A pending result belongs to the filter that asked for it**, and is shown only for that filter (0.1.8, History).
 - **Pages that depend on one call still show their links** if it fails (Home, 0.1.8).
+- **Dialogs manage focus**: it moves in on open, returns to the opener on close, Escape closes, and page shortcuts are off while one is open (0.1.10).
+- **Settings kept in `localStorage` survive blocked storage and junk values**, falling back to a default (daily goal and theme, 0.1.11 and 0.1.13).
+- **Meaning never rides on colour alone**: scores, goals and mistakes always carry a number or a word as well (0.1.8 onwards).
 
 ## 10. Keeping this file current
 
