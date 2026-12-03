@@ -31,12 +31,13 @@ so the two tags can point at the same commit. Think of `v0.N` as "what the syste
 | `v0.10` | 10 - Optional Coding Sandbox | the commit tagged `v0.10` | 2026-12-02 | **runner safety properties proven with real processes (253 unit tests, mutation-checked); page checked against a mock running the real grader; off by default; never run against a database** |
 | `v0.11` | 11 - Database-backed integration tests (beyond the roadmap) | the commit tagged `v0.11` | 2026-12-02 | **74 integration tests on SQLite (327 in all, mutation-checked); found and fixed 4 real bugs; not Postgres** |
 | `v0.12` | 12 - Frontend tests (beyond the roadmap) | the commit tagged `v0.12` | 2026-12-02 | **98 frontend tests (425 in all, mutation-checked); found and fixed 5 classes of real bug; API mocked, so no proof the backend and frontend agree** |
+| `v0.13` | 13 - Dashboard, history, richer results, keyboard navigation (beyond the roadmap) | the commit tagged `v0.13` | 2026-12-04 | **2 new endpoints, History page, rebuilt Home and Results, exam shortcuts, command palette; 583 tests (359 backend, 224 frontend), mutation-checked; checked in a browser against the real API on SQLite; not Postgres** |
 
 "Not live-tested" means the code has not run against **Postgres**, because Docker Desktop will not start on
 this machine (see [docker-desktop-setup.md](docker-desktop-setup.md)). Until `v0.11` that also meant it had never
 run against any database; since then the database code of every stage has run against in-memory SQLite, which
 found four bugs (see [progress.md](progress.md)). When that's fixed, the live
-test results are recorded as a patch version, `v0.12.1`, rather than by editing
+test results are recorded as a patch version, `v0.13.1`, rather than by editing
 the stage commits. (`v0.7.1` was already used for a bug found without a database; see
 [progress.md](progress.md).)
 
@@ -54,6 +55,7 @@ The design pass (`web-v0.1.0`, commit `9d6f2dd`) sits between `v0.4` and `v0.5`;
 | `web-v0.1.5` | the commit tagged `v0.9` | v0.9 | Assistant page: plain-words requests, agent badge, replies with extras, step log |
 | `web-v0.1.6` | the commit tagged `v0.10` | v0.10 | Coding page: editor, run tests, per-test results, feedback, switched-off note |
 | `web-v0.1.7` | the commit tagged `v0.12` | v0.12 | Tested pages: deadline timer, failed submit keeps the exam, late responses ignored, Quiz Setup fixes, labelled fields |
+| `web-v0.1.8` | the commit tagged `v0.13` | v0.13 | Dashboard Home, History page, Results ring/topics/filters, exam shortcuts, grouped sidebar with top bar, command palette |
 
 Later web versions are appended to [web_log.md](web_log.md) as they ship.
 

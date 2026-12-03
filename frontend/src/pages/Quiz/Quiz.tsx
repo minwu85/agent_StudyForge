@@ -59,6 +59,42 @@ export function Quiz() {
   const current = questions[currentIndex]
   const answeredCount = Object.keys(answers).length
 
+  const currentId = current?.question.id
+  const lastIndex = questions.length - 1
+
+  // Keyboard shortcuts: A-D answer, left/right move, F flags. They never fire while typing in a field or
+  // together with Ctrl/Cmd/Alt, so browser and screen-reader shortcuts keep working.
+  useEffect(() => {
+    if (currentId === undefined) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      if (target && (target.isContentEditable || ['TEXTAREA', 'SELECT'].includes(target.tagName))) return
+      if (target?.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'radio') return
+
+      const key = e.key.toLowerCase()
+      if (['a', 'b', 'c', 'd'].includes(key)) {
+        setAnswers((prev) => ({ ...prev, [currentId]: key.toUpperCase() as AnswerOption }))
+      } else if (key === 'f') {
+        setFlagged((prev) => {
+          const next = new Set(prev)
+          if (next.has(currentId)) next.delete(currentId)
+          else next.add(currentId)
+          return next
+        })
+      } else if (e.key === 'ArrowRight') {
+        setCurrentIndex((i) => Math.min(lastIndex, i + 1))
+      } else if (e.key === 'ArrowLeft') {
+        setCurrentIndex((i) => Math.max(0, i - 1))
+      } else {
+        return
+      }
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [currentId, lastIndex])
+
   if (loadError) return <p className="text-red-600">{loadError}</p>
   if (!quiz || !current) return <p className="text-stone-500">Loading quiz…</p>
 
@@ -92,6 +128,7 @@ export function Quiz() {
       <div className="flex items-center justify-between mb-6">
         <div className="text-sm text-stone-500">
           Question {currentIndex + 1} of {questions.length} &middot; {answeredCount} answered
+          {flagged.size > 0 && <> &middot; {flagged.size} flagged</>}
         </div>
         {secondsLeft !== null && (
           <div
@@ -100,6 +137,20 @@ export function Quiz() {
             {formatSeconds(secondsLeft)}
           </div>
         )}
+      </div>
+
+      <div
+        role="progressbar"
+        aria-label="Questions answered"
+        aria-valuemin={0}
+        aria-valuemax={questions.length}
+        aria-valuenow={answeredCount}
+        className="mb-4 h-1.5 overflow-hidden rounded-full bg-stone-200"
+      >
+        <div
+          className="h-full rounded-full bg-leaf-500 transition-all"
+          style={{ width: `${(100 * answeredCount) / questions.length}%` }}
+        />
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -163,6 +214,12 @@ export function Quiz() {
           ))}
         </div>
       </div>
+
+      <p className="mt-4 text-xs text-stone-500">
+        Keyboard: <kbd className="font-mono">A</kbd>–<kbd className="font-mono">D</kbd> answer ·{' '}
+        <kbd className="font-mono">←</kbd> <kbd className="font-mono">→</kbd> move ·{' '}
+        <kbd className="font-mono">F</kbd> flag
+      </p>
 
       <div className="mt-6 flex items-center justify-between">
         <button

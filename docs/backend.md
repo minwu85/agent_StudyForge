@@ -78,6 +78,7 @@ backend/
 │   │   ├── evaluation_service.py run_evaluation (runs the suite, stores metrics), list_runs
 │   │   ├── memory_service.py    record_quiz_result (called from quiz_service.submit_quiz), get_memory_profile
 │   │   ├── progress_service.py  get_progress: aggregates completed quizzes into trend + per-topic accuracy
+│   │   ├── dashboard_service.py get_dashboard (streak, week count, next step, activity), list_history; pure decision functions
 │   │   ├── quiz_service.py      create_quiz, get_quiz, submit_quiz, generate_questions (Quiz Agent entry point)
 │   │   ├── result_service.py    result_summary, review (read-only, post-submission)
 │   │   ├── study_service.py     ask: retrieve → build prompt → generate → assemble response
@@ -107,6 +108,7 @@ backend/
 │   │   ├── evaluation_repository.py save, list_recent (runs with their metrics)
 │   │   ├── memory_repository.py     get_or_create_profile, list_profiles, add_mistake, list_recent_mistakes
 │   │   ├── progress_repository.py   completed_quizzes, topic_correctness_rows
+│   │   ├── dashboard_repository.py  list_quizzes (filter + page), latest_in_progress, completion_times, counts
 │   │   ├── question_repository.py   list_topics, random_questions (topic/difficulty/week_ids), save_all
 │   │   ├── quiz_repository.py       save, get_by_id (with eager-loaded questions)
 │   │   └── tutor_repository.py      save, get_by_id (with eager-loaded turns), save_turn
@@ -635,6 +637,31 @@ exists in the seed data anyway, adding that filter now would be speculative. If 
 support becomes real, this is the first place that will need a join through
 `QuizQuestion → Question → course_id` to scope correctly.
 
+## Dashboard and history (stage 13)
+
+`GET /api/dashboard` feeds the Home page and `GET /api/history` feeds the History page. Both only count data that
+is already stored (quizzes, questions, documents and the learning memory); there are no new tables.
+
+| Field | Rule |
+| --- | --- |
+| `total_quizzes`, `average_score_percentage`, `best_score_percentage` | completed quizzes only, reusing `progress_service`; best is `null` before the first quiz |
+| `streak_days` | consecutive UTC days with at least one completed quiz, counted back from today. **If today has none yet but yesterday did, the streak is still alive** (counted from yesterday); after a whole missed day it is 0 |
+| `quizzes_this_week` | completed in the last 7 days **including today** (today and the six days before) |
+| `activity` | exactly 14 entries, oldest first, ending today, empty days included |
+| `in_progress` | the newest unfinished quiz, or `null` |
+| `recent_quizzes` | the five newest completed quizzes |
+| `documents_ready`, `questions_in_bank` | counts; only documents with status `ready` count |
+| `next_step` | the first rule that applies: **resume** an unfinished quiz, else **upload** (no ready documents), else **first_quiz** (none completed), else **practice_weak** (the weakest topic from the memory, link pre-filled and URL-encoded), else **keep_going** |
+
+`GET /api/history` takes `status` (`completed` or `in_progress`), `topic`, `limit` (1 to 100, default 20) and
+`offset`. It returns `{total, items}` newest first, where `total` is the count for the *filters*, not for the page,
+so the client can show "Showing 10 of 23". Unfinished items have `null` score fields. Bad paging and unknown
+statuses are 422.
+
+Days are UTC calendar days because timestamps are stored in UTC, so a student far from UTC may see a quiz counted
+on the neighbouring day. `compute_streak`, `build_activity` and `choose_next_step` are pure functions (`today` is a
+parameter) with their own unit tests.
+
 ## Why answers are never sent to the client mid-quiz
 
 `QuestionPublic` (used while a quiz is `in_progress`) omits `correct_answer` and `explanation`.
@@ -667,6 +694,8 @@ frontend never computes or trusts a score itself.
 | POST   | `/api/tutor/sessions/{id}/answer` | `{selected_answer}` → correctness, updated difficulty, and the next turn (or session end) |
 | POST   | `/api/tutor/sessions/{id}/hint`   | Reveals a masked hint for the current unanswered turn                          |
 | GET    | `/api/progress`               | Completed-quiz count, average score, score-over-time trend, and accuracy by topic |
+| GET    | `/api/dashboard`              | Home page data: totals, streak, this week, material counts, the unfinished quiz, recent quizzes, a 14-day activity strip and one suggested next step |
+| GET    | `/api/history`                | Quizzes newest first, `?status=&topic=&limit=&offset=`, with `{total, items}` |
 | GET    | `/api/memory/profile`         | Weak/strong topics, a practice recommendation, and recent mistakes — updated on every quiz submit |
 | POST   | `/api/evaluation/run`         | `{course_id, sample_size?}` → runs retrieval / quiz-agent / tutor-agent evaluation on stored material and stores the metrics |
 | GET    | `/api/evaluation/runs`        | Recent evaluation runs with their metrics (`?limit=`, default 10) |
@@ -736,7 +765,7 @@ There are two layers, and **neither needs Postgres or Docker**:
   SQLite. See "Integration tests" below.
 
 Stages 1 to 4 were verified manually via `curl` and a browser walkthrough; automated tests start at `v0.7.1` and the
-suite reached **116 tests at `v0.8`, 196 at `v0.9`, 253 at `v0.10` and 327 at `v0.11`** (253 unit, 74 integration).
+suite reached **116 tests at `v0.8`, 196 at `v0.9`, 253 at `v0.10`, 327 at `v0.11` and 359 at `v0.13`** (222 unit, 47 evaluation, 90 integration).
 The unit tests:
 
 | File | What it pins down |
@@ -759,6 +788,13 @@ The unit tests:
 | `test_sandbox_feedback.py` (7) | the feedback wording per outcome, and that hidden values never appear |
 | `test_coding_samples.py` (13) | each seed problem passes with a reference solution, fails with the starter code, and is well formed |
 | `test_coding_service.py` (14) | hidden-case masking, the disabled guard, a real judged submission stored, request limits, and response models reading ORM objects |
+| `test_dashboard_service.py` (16) | the streak rules (alive until a day is missed, stops at a gap, ignores the future), the 14-day strip, and each next-step rule in order, including a URL-encoded topic |
+
+**Stage 13's check:** 12 bugs were injected into the dashboard code (the streak rule, a streak that never stops,
+an 8-day week, reversed activity, the resume rule skipped, an unencoded topic, history order, ignored offset, a
+total that counted only the page, an ignored topic filter, unfinished quizzes shown as recent, unready documents
+counted). **Eleven were caught at once; the 7-day boundary slipped through**, so a test for exactly 6 and 7 days ago
+was added, and then all 12 were caught.
 
 **Checking that the tests can fail.** Both new batches passed on their first run, so deliberate bugs
 were injected to prove the suite notices. At `v0.8`: always-letter-A in the tutor, a shifted letter in
@@ -794,6 +830,7 @@ backslashes), then trust the result.
 | `test_tutor_flow.py` (9) | start, hidden answer, hints, a full session that adapts difficulty up and ends when material runs out, chunk reuse, ended-session refusals |
 | `test_agents_flow.py` (19) | Quiz Agent storage and week filtering, every orchestrator intent through the API (including a failing tool logged as failed), run listing order, evaluation runs, and the coding sandbox end to end (off by default, 403, a real judged submission, hidden cases masked) |
 | `test_documents_flow.py` (8) | a real generated PDF through extraction and chunking, list/fetch/delete, a corrupt PDF stored as failed, **deleting a document keeps the questions generated from it**, search and Study wiring |
+| `test_dashboard_flow.py` (16) | **stage 13:** a fresh database, ready versus failed documents, resume offered, the numbers after real submissions, the 7-day boundary (6 days in, 7 out), a streak across backdated quizzes, history order, filters, paging with the true total, bad paging rejected |
 | `test_postgres_sql.py` (23) | every table's DDL and the vector query compiled for the **PostgreSQL** dialect: `VECTOR(384)`, `ON DELETE SET NULL`, the unique topic index, JSON columns, the `<=>` operator and the course filter |
 
 **This is not Postgres.** SQLite is looser about types, has no pgvector, and no native enums. A pass here is strong

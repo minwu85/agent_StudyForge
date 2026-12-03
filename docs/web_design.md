@@ -5,7 +5,7 @@ Every change to the interface updates this file and adds an entry to [web_log.md
 
 | | |
 | --- | --- |
-| **Current web version** | `0.1.7` (baseline `0.1.0`, the green "leaf" design pass) |
+| **Current web version** | `0.1.8` (baseline `0.1.0`, the green "leaf" design pass) |
 | **Stack** | React 19, TypeScript, Vite, Tailwind CSS v4 (`@theme` tokens in `frontend/src/index.css`), lucide-react |
 | **Version history** | [web_log.md](web_log.md) and [versions.md](versions.md) |
 | **Overall plan** | [plan.md](plan.md) |
@@ -121,26 +121,37 @@ Desktop (`md` and up, 768 px):
 +---------------+--------------------------------------------------+
 | [leaf] StudyForge                                                |
 |               |                                                  |
-|  > Home       |     page content                                 |
-|    Assistant  |     max-w-5xl, centered, bg stone-50             |
-|    Documents  |                                                  |
+|  > Home       | Home                         [ Search  Ctrl K ]  |  top bar (0.1.8)
+|  LEARN        |--------------------------------------------------|
+|    Assistant  |     page content                                 |
+|    Documents  |     max-w-5xl, centered, bg stone-50             |
 |    Study      |                                                  |
 |    Tutor      |                                                  |
+|  PRACTICE     |                                                  |
 |    Quiz       |                                                  |
 |    Coding     |                                                  |
+|  TRACK        |                                                  |
+|    History    |                                                  |
 |    Progress   |                                                  |
-|               |                                                  |
 |  (leaf art)   |                                                  |
 +---------------+--------------------------------------------------+
-  w-60, white, right border leaf-100
+  w-60, white, right border leaf-100; group headings are small
+  uppercase labels, not links; the top bar is sticky and shows the
+  page title (Exam and Results get their own titles)
 ```
+
+**Command palette (0.1.8).** Ctrl or Cmd + K (or the Search button) opens a centered box over a dimmed backdrop:
+a search field, then a list of pages and actions. Arrow keys move (wrapping), Enter goes, Escape or a click
+outside closes, and focus returns to where it was. Every word typed must match the label or its keywords, so
+"pdf" finds "Upload a document". Commands live in `components/layout/navigation.ts` next to the sidebar groups.
 
 Mobile (below 768 px): the sidebar is replaced by a fixed top bar.
 
 ```text
 +----------------------------------+
 | [leaf] StudyForge                |   fixed, white, bottom border
-| Home  Assistant  Documents  ...  |   horizontal scroll
+| [leaf] StudyForge      [Search]  |   Search opens the palette
+| Home  Assistant  Documents  ...  |   horizontal scroll, flat links
 +----------------------------------+
 |  page content  (pt-28)           |
 ```
@@ -156,22 +167,28 @@ flowchart LR
     Home --> QuizSetup["/quiz/setup"]
     Home --> Coding["/coding"]
     Home --> Progress["/progress"]
+    Home --> History["/history"]
+    Home -->|"Your next step"| Quiz
+    History -->|"Review"| Results
+    History -->|"Retake (pre-filled)"| QuizSetup
+    History -->|"Resume"| Quiz
     Assistant -->|"Open the Tutor page"| Tutor
     Assistant -->|"Build a quiz, Practice a topic"| QuizSetup
     QuizSetup -->|"Start Exam"| Quiz["/quiz/:quizId"]
     Quiz -->|"Submit"| Results["/results/:quizId"]
-    Results -->|"Take Another Quiz"| QuizSetup
+    Results -->|"Take Another Quiz, Practice the weakest topic"| QuizSetup
     Progress -->|"Practice this topic"| QuizSetup
 ```
 
-The sidebar links to Home, Assistant, Documents, Study, Tutor, Quiz Setup, Coding and Progress from every
-page; the arrows above are the in-page journeys.
+The sidebar links to Home, Assistant, Documents, Study, Tutor, Quiz Setup, Coding, History and Progress from every
+page (and the palette reaches all of them from the keyboard); the arrows above are the in-page journeys.
 
 ## 6. Pages
 
 | Route | Page | Since | Width | Data |
 | --- | --- | --- | --- | --- |
-| `/` | Home | 0.1.0 (Tutor card 0.1.2, Assistant card 0.1.5) | `5xl` | none |
+| `/` | Home | 0.1.0 (dashboard 0.1.8) | `5xl` | `GET /api/dashboard` |
+| `/history` | History | 0.1.8 | `5xl` | `GET /api/history`, `/api/questions/topics` |
 | `/assistant` | Assistant | 0.1.5 | `2xl` | courses, `POST /api/agent/chat` |
 | `/coding` | Coding | 0.1.6 | `5xl`, two columns from `md` | `/api/coding/status`, `/questions`, `/questions/{id}`, `POST .../submit` |
 | `/documents` | Documents | 0.1.0 | `2xl` | courses, weeks, documents, upload, delete, search |
@@ -179,13 +196,27 @@ page; the arrows above are the in-page journeys.
 | `/tutor` | Tutor | 0.1.2 (inline errors 0.1.4) | `lg` start / `2xl` session | courses, weeks, `/api/tutor/sessions...` |
 | `/quiz/setup` | Quiz Setup | 0.1.0 (agent panel 0.1.1, URL pre-fill 0.1.3) | `lg` | topics, courses, weeks, generate-questions, create quiz |
 | `/quiz/:id` | Quiz | 0.1.0 | `5xl` | get quiz, submit |
-| `/results/:id` | Results | 0.1.0 | `5xl` | result summary, review |
+| `/results/:id` | Results | 0.1.0 (ring, topics and filters 0.1.8) | `5xl` | result summary, review |
 | `/progress` | Progress | 0.1.0 (memory 0.1.3) | `5xl` | `/api/progress`, `/api/memory/profile` |
 
 ### Home
-Hero card (white, `rounded-2xl`, a `LeafDecoration` in two opposite corners) with title, one sentence
-and a "Start a New Quiz" button; below it a two-column grid of six quick-link cards (icon badge, title,
-one line).
+Since 0.1.8 a dashboard. Hero card (white, `rounded-2xl`, a `LeafDecoration` in two opposite corners) with a
+time-of-day greeting, the title and a **"Your next step"** card (a leaf-tinted panel with one suggestion and a
+"Go" button; it comes from the backend's rules). Below: four stat tiles (day streak, quizzes this week, average
+score, best score; a dash instead of `0%` before any quiz), then two columns: **Recent quizzes** (score pills,
+each a link to its results) beside the **Last 14 days** strip (one square per day, four shades of leaf) and a
+**Your material** card. Last, a "Jump to" grid of all eight sections. If the dashboard call fails the page keeps
+the hero's "Start a New Quiz" button and the Jump-to grid and shows an amber alert.
+
+Score colours (`lib/format.ts`): 70 and above emerald, 40 to 69 amber, below 40 red; the number is always shown,
+so colour is never the only signal.
+
+### History
+Heading, a "Show" select (All, Completed, In progress) and a "Topic" select (hidden if topics can't load), and
+"Showing N of M". One white card per quiz: topic (or "Mixed topics"), date, size, difficulty, time taken, a score
+pill with "x of y correct" or an amber "In progress" pill; then **Review** and **Retake** (completed) or
+**Resume** (unfinished). "Load more" at the bottom. Empty states differ: "You have not taken a quiz yet" versus
+"No quizzes match these filters".
 
 ### Assistant
 A conversation, newest at the bottom, then the input. Each exchange is a right-aligned green message
@@ -284,12 +315,17 @@ available", time limit, "Start Exam"). `?topic=` and `?difficulty=` pre-fill the
 ### Quiz
 Top row: "Question N of M, K answered" and the countdown (turns red at 60 s or less). A numbered grid
 (current = solid leaf, answered = leaf-50, flagged = amber ring). One question card with a Flag button and
-radio rows; Previous / Next, and "Submit Exam" (emerald) on the last question.
+radio rows; Previous / Next, and "Submit Exam" (emerald) on the last question. Since 0.1.8: a thin progress bar
+(answered of total), "N flagged" beside the counts, and a one-line keyboard hint (A to D answer, arrow keys move,
+F flags).
 
 ### Results
-Centered score card (large percentage, correct count, time taken), "Take Another Quiz" and "Review
-Answers"; the review loads on demand and shows each question with your answer, the correct one and the
-explanation.
+Since 0.1.8: a centered card with a **score ring** (an SVG arc coloured by band, with the number in the middle),
+the correct count, a one-line message for the band and the time taken, and the buttons "Take Another Quiz",
+"Practice <weakest topic>" (only if some topic was not perfect) and "All quizzes". Under it a **By topic** card
+(bars, weakest first), then the **Review** with filter chips: All, Wrong, Flagged and Unanswered, each with its
+count and `aria-pressed`. A wrong answer is one that was answered and not correct; a skipped question is only
+"Unanswered". The review loads with the page; if only the review fails the score stays and an alert appears.
 
 ### Progress
 Two stat cards, the score-over-time chart, accuracy by topic, then (once there is data) the **Learning
@@ -313,6 +349,18 @@ flowchart TD
     AS --> C
     AS --> D
     AS --> G
+```
+
+### Finding things from the keyboard (0.1.8)
+
+```mermaid
+flowchart TD
+    K["Ctrl or Cmd + K, or the Search button"] --> P["Palette opens, search box focused"]
+    P --> T["Type: every word must match a label or keyword"]
+    T --> A["Arrow keys move, wrapping at both ends"]
+    A --> E{"Enter, click, or Escape?"}
+    E -->|"Enter or click"| G["Go to the page, palette closes"]
+    E -->|"Escape or backdrop"| C["Closes, focus returns to where it was"]
 ```
 
 ### Tutor session
@@ -470,9 +518,9 @@ versions in [web_log.md](web_log.md).
 | 3 | No shared `Button`, `Card`, `Input` components | same class strings repeated on every page | extract after the scale is fixed |
 | 4 | Trend chart stretches | `preserveAspectRatio="none"` can turn point circles into ovals | size the viewBox from the container |
 | 5 | Duplicate SVG id | each `LeafDecoration` defines `id="leafWash"`, and a page can show three | use `useId()` |
-| 6 | Accessibility only partly done | **done in 0.1.7:** every form control on six pages has an accessible name (a test enforces it). **Still open:** no `focus:`/`focus-visible` classes (browser defaults only); Tutor answers are buttons, not a radio group; no contrast check | add visible focus rings, group options, check contrast |
+| 6 | Accessibility only partly done | **done in 0.1.7:** every form control on six pages has an accessible name (a test enforces it). **Also 0.1.8:** palette and stat tiles have proper roles, new informational text is `stone-500`. **Still open:** no `focus:`/`focus-visible` classes (browser defaults only); Tutor answers are buttons, not a radio group; older pages still use faint `stone-400` text, and there is no automated contrast check | add visible focus rings, group options, check contrast |
 | 7 | Loading states are plain text | "Loading..." paragraphs | skeleton blocks |
-| 8 | No dark mode | no `dark:` classes | later, tokens make it feasible |
+| 8 | No dark mode | no `dark:` classes, and many surfaces are hard-coded (`bg-white`) | introduce tokens for surfaces first, then a toggle |
 | 9 | Charts have no hover detail | numbers only | tooltips |
 | 10 | Small-screen check incomplete | verified at one mobile width and 1280 px only (the Assistant was also checked at 375 px) | test at 375 px on every page |
 | 11 | Assistant conversation is lost on refresh | held in component state; the run log is stored by the backend but nothing reads it back | load recent runs from `GET /api/agent/runs` |
@@ -481,6 +529,8 @@ versions in [web_log.md](web_log.md).
 | 14 | The code editor is a bare textarea | no line numbers, syntax highlighting or error line marker; Tab is captured (Shift+Tab leaves) | consider a lightweight editor component once it is worth a dependency |
 | 15 | Coding submission history has no page | stored and served by `GET .../submissions` | a list under the result panel |
 | 16 | The Coding page has never run against a real backend | checked against a mock running the real grader | re-check once Docker runs, and screenshot it |
+| 17 | History covers quizzes only | tutor sessions and coding submissions are stored but have no history page | add tabs once there is a reason to look back at them |
+| 18 | The palette is a go-to box, not a content search | it can't find a question or a passage | could query `/api/study/chat` or the question bank later |
 
 ### Behaviour conventions (added in 0.1.7, enforced by tests)
 
@@ -489,6 +539,9 @@ versions in [web_log.md](web_log.md).
 - **Late responses are ignored.** A response is applied only if it belongs to the latest request for that action.
 - **Timers use a deadline**, not tick counts, so background tabs cannot stretch an exam.
 - **Every control has a name** (`<label htmlFor>` or `aria-label`); a placeholder is not a name.
+- **Shortcuts never take over typing**: they ignore text fields and Ctrl, Cmd or Alt combinations (0.1.8).
+- **A pending result belongs to the filter that asked for it**, and is shown only for that filter (0.1.8, History).
+- **Pages that depend on one call still show their links** if it fails (Home, 0.1.8).
 
 ## 10. Keeping this file current
 

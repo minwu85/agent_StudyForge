@@ -1,0 +1,124 @@
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as dashboardApi from '../../services/dashboardApi'
+import type { DashboardResponse, QuizHistoryItem } from '../../types/Dashboard'
+import { Home } from './Home'
+
+vi.mock('../../services/dashboardApi', () => ({ getDashboard: vi.fn() }))
+const getDashboard = vi.mocked(dashboardApi.getDashboard)
+
+const quiz = (id: number, topic: string | null, score: number): QuizHistoryItem => ({
+  id, topic, difficulty: 'easy', week_ids: null, question_count: 10, time_limit_minutes: null, status: 'completed',
+  correct_count: score / 10, score_percentage: score, started_at: '2026-12-01T10:00:00Z',
+  completed_at: '2026-12-01T10:10:00Z', time_taken_seconds: 600,
+})
+
+function dashboard(overrides: Partial<DashboardResponse> = {}): DashboardResponse {
+  return {
+    total_quizzes: 3, average_score_percentage: 66.7, best_score_percentage: 90, streak_days: 4,
+    quizzes_this_week: 2, questions_in_bank: 50, documents_ready: 2, in_progress: null,
+    recent_quizzes: [quiz(3, 'Databases', 90), quiz(2, null, 50)],
+    activity: Array.from({ length: 14 }, (_, i) => ({ date: `2026-11-${String(20 + i).padStart(2, '0')}`, quizzes: i === 13 ? 2 : 0 })),
+    next_step: { kind: 'practice_weak', title: 'Practice Data Structures', description: 'It is your weakest topic.', link: '/quiz/setup?topic=Data%20Structures&difficulty=easy' },
+    ...overrides,
+  }
+}
+
+const renderHome = () => render(<MemoryRouter><Home /></MemoryRouter>)
+
+beforeEach(() => {
+  getDashboard.mockReset()
+  getDashboard.mockResolvedValue(dashboard())
+})
+
+describe('Home dashboard', () => {
+  it('shows the stat tiles with real numbers', async () => {
+    renderHome()
+    const numbers = await screen.findByRole('region', { name: 'Your numbers' })
+
+    expect(within(numbers).getByRole('group', { name: 'Day streak' })).toHaveTextContent('4')
+    expect(within(numbers).getByRole('group', { name: 'Quizzes this week' })).toHaveTextContent('2')
+    expect(within(numbers).getByRole('group', { name: 'Average score' })).toHaveTextContent('66.7%')
+    expect(within(numbers).getByRole('group', { name: 'Best score' })).toHaveTextContent('90%')
+  })
+
+  it('shows a dash instead of 0% before any quiz has been taken', async () => {
+    getDashboard.mockResolvedValue(dashboard({ total_quizzes: 0, average_score_percentage: 0, best_score_percentage: null, recent_quizzes: [] }))
+    renderHome()
+    const numbers = await screen.findByRole('region', { name: 'Your numbers' })
+
+    expect(within(numbers).getByRole('group', { name: 'Average score' })).toHaveTextContent('—')
+    expect(within(numbers).getByRole('group', { name: 'Best score' })).toHaveTextContent('—')
+    expect(within(numbers).queryByText('0%')).not.toBeInTheDocument()
+  })
+
+  it('offers the suggested next step as a link', async () => {
+    renderHome()
+    expect(await screen.findByText('Practice Data Structures')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Go/ })).toHaveAttribute('href', '/quiz/setup?topic=Data%20Structures&difficulty=easy')
+  })
+
+  it('lists recent quizzes as links to their results, with scores', async () => {
+    renderHome()
+    const first = await screen.findByRole('link', { name: /Databases/ })
+    expect(first).toHaveAttribute('href', '/results/3')
+    expect(first).toHaveTextContent('90%')
+    expect(screen.getByRole('link', { name: /Mixed topics/ })).toHaveAttribute('href', '/results/2')
+  })
+
+  it('says so when there are no quizzes yet', async () => {
+    getDashboard.mockResolvedValue(dashboard({ recent_quizzes: [] }))
+    renderHome()
+    expect(await screen.findByText(/Nothing yet/)).toBeInTheDocument()
+  })
+
+  it('draws fourteen days, each readable on its own', async () => {
+    renderHome()
+    const strip = await screen.findByRole('list', { name: /last two weeks/ })
+    const days = within(strip).getAllByRole('listitem')
+    expect(days).toHaveLength(14)
+    expect(days[13]).toHaveAccessibleName(/2 quizzes/)
+    expect(days[0]).toHaveAccessibleName(/no quizzes/)
+  })
+
+  it('uses the singular for one quiz in a day', async () => {
+    const data = dashboard()
+    data.activity[13] = { date: data.activity[13].date, quizzes: 1 }
+    getDashboard.mockResolvedValue(data)
+    renderHome()
+    const strip = await screen.findByRole('list', { name: /last two weeks/ })
+    expect(within(strip).getAllByRole('listitem')[13]).toHaveAccessibleName(/1 quiz$/)
+  })
+
+  it('shows the documents and question counts', async () => {
+    renderHome()
+    await screen.findByText('Your material')
+    expect(screen.getByText('Documents ready').nextElementSibling).toHaveTextContent('2')
+    expect(screen.getByText('Questions in the bank').nextElementSibling).toHaveTextContent('50')
+  })
+
+  it('a streak of zero says how to start one', async () => {
+    getDashboard.mockResolvedValue(dashboard({ streak_days: 0 }))
+    renderHome()
+    expect(await screen.findByText(/Finish a quiz today to start one/)).toBeInTheDocument()
+  })
+
+  it('still links to every section, so the page is useful before data arrives and when it fails', async () => {
+    getDashboard.mockRejectedValue(new Error('offline'))
+    renderHome()
+
+    const jump = screen.getByRole('region', { name: 'All sections' })
+    const hrefs = within(jump).getAllByRole('link').map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual(['/assistant', '/documents', '/study', '/tutor', '/quiz/setup', '/coding', '/history', '/progress'])
+  })
+
+  it('shows a calm warning, not a blank page, when the backend is down', async () => {
+    getDashboard.mockRejectedValue(new Error('offline'))
+    renderHome()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not load your dashboard/)
+    expect(screen.queryByRole('region', { name: 'Your numbers' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start a New Quiz' })).toHaveAttribute('href', '/quiz/setup')
+  })
+})

@@ -29,6 +29,40 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.8 - A real Home, History, richer Results, keyboard navigation (2026-12-04)
+
+Tag `web-v0.1.8` | Commit: the one this tag points at (also `v0.13`) | Ships with `v0.13` | Verified: 224 frontend tests (20 injected bugs, all caught), `tsc`, `oxlint`, build clean; every new page used in the browser pane against the real API on SQLite (including 375 px); not Postgres
+
+### Main change
+- **Home became a dashboard**: greeting, a "Your next step" card, stat tiles (day streak, quizzes this week, average
+  and best score), recent quizzes, a 14-day activity strip, material counts, and the old "Jump to" links.
+- **New History page** (`/history`, sidebar "History"): filter by status and topic; Review, Retake (pre-filled) or
+  Resume per quiz; Load more.
+- **Results**: score ring and message, by-topic breakdown, "Practice <weakest topic>", and a review you can filter to
+  Wrong, Flagged or Unanswered. The review loads with the page instead of behind a button.
+- **Exam**: shortcuts (A to D, arrow keys, F), a progress bar and a flagged count.
+- **Shell**: sidebar grouped Learn / Practice / Track, a top bar showing the page title, and a **command palette**
+  (Ctrl or Cmd + K) that finds pages and actions by name or keyword.
+- New files: `pages/History`, `components/layout/{CommandPalette,navigation}`, `components/dashboard/*`,
+  `components/results/ScoreRing`, `components/common/ScoreBadge`, `lib/format`, `services/dashboardApi`,
+  `types/Dashboard`.
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| Home could not be useful while it knew nothing about the student | A single `GET /api/dashboard` call; the page still shows the quick links if it fails, with a warning, instead of going blank |
+| The first History page set state inside an effect, which the linter rightly flagged | Stored each result with the filter it belongs to and derived "loading" from that; a result is only shown for its own filter, so a slow answer for an old filter can't overwrite the list |
+| "Load more" could finish after the student had changed the filter | Its own request token, and a test of the awkward case (change the filter, then change it back, then the old request lands) |
+| The by-topic breakdown and the review filters needed an exact definition of "wrong" | Wrong means answered and not correct; a skipped question is "Unanswered", and the two never overlap; both are tested |
+| Keyboard shortcuts must not break typing or browser shortcuts | They ignore Ctrl, Cmd and Alt combinations and any text field; one test types into a real text box and another presses Ctrl+A |
+| A palette needs the full keyboard contract, not just a list | `role="combobox"` with `aria-activedescendant`, wrap-around arrows, Enter, Escape, a click on the backdrop closes it, and focus returns to whatever had it before |
+| One search box would be useless if it only matched labels | Each command has keywords ("pdf" finds "Upload a document"); every word typed must match |
+| Stat tiles were announced as loose text | `role="group"` named by the tile's label |
+| Faint grey informational text in the screenshots | Raised to `stone-500` in the new components (older pages are still in the backlog) |
+| Two search buttons (top bar and mobile bar) share a name | Only one is visible at a time; tests use the first. They share one component |
+
+---
+
 ## 0.1.7 - Tested pages: honest timer, no lost answers, no stale results, labelled fields (2026-12-02)
 
 Tag `web-v0.1.7` | Commit: the one this tag points at (also `v0.12`) | Ships with `v0.12` | Verified: 98 frontend tests (mutation-checked), `tsc` and `oxlint` clean, production build, `npm audit` 0 advisories; Quiz Setup fixes also driven in the browser pane against a mock backend

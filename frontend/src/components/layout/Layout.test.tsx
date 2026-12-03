@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { Layout } from './Layout'
@@ -11,6 +12,7 @@ const EXPECTED = [
   ['Tutor', '/tutor'],
   ['Quiz', '/quiz/setup'],
   ['Coding', '/coding'],
+  ['History', '/history'],
   ['Progress', '/progress'],
 ]
 
@@ -58,5 +60,79 @@ describe('Layout navigation', () => {
     const home = within(sidebar).getByRole('link', { name: 'Home' })
 
     expect(home.className).not.toContain('bg-leaf-100')
+  })
+
+  it('groups the sidebar under Learn, Practice and Track headings that are not links', () => {
+    const { container } = renderAt('/')
+    const sidebar = container.querySelector('aside nav') as HTMLElement
+
+    for (const heading of ['Learn', 'Practice', 'Track']) {
+      expect(within(sidebar).getByText(heading)).toBeInTheDocument()
+      expect(within(sidebar).queryByRole('link', { name: heading })).not.toBeInTheDocument()
+    }
+  })
+
+  it.each([
+    ['/', 'Home'],
+    ['/history', 'History'],
+    ['/quiz/setup', 'Quiz'],
+    ['/quiz/12', 'Exam'],
+    ['/results/12', 'Results'],
+    ['/nowhere', 'StudyForge'],
+  ])('shows the title for %s in the top bar', (path, title) => {
+    const { container } = renderAt(path)
+    expect(container.querySelector('header p')).toHaveTextContent(title)
+  })
+})
+
+describe('Layout command palette', () => {
+  it('is closed at first', () => {
+    renderAt('/')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens with Ctrl+K and closes with Ctrl+K again', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+
+    await user.keyboard('{Control>}k{/Control}')
+    expect(screen.getByRole('dialog', { name: 'Command palette' })).toBeInTheDocument()
+
+    await user.keyboard('{Control>}k{/Control}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens with Cmd+K', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+    await user.keyboard('{Meta>}k{/Meta}')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('does not open for a plain k', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+    await user.keyboard('k')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens from the search button', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+
+    await user.click(screen.getAllByRole('button', { name: 'Search pages and actions' })[0])
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('takes you to the page you pick, and closes', async () => {
+    const user = userEvent.setup()
+    const { container } = renderAt('/')
+
+    await user.keyboard('{Control>}k{/Control}')
+    await user.keyboard('histo{Enter}')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(container.querySelector('header p')).toHaveTextContent('History')
   })
 })

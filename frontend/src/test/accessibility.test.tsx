@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Assistant } from '../pages/Assistant/Assistant'
 import { Coding } from '../pages/Coding/Coding'
 import { Documents } from '../pages/Documents/Documents'
+import { History } from '../pages/History/History'
 import { QuizSetup } from '../pages/QuizSetup/QuizSetup'
 import { Study } from '../pages/Study/Study'
 import { Tutor } from '../pages/Tutor/Tutor'
@@ -22,7 +23,15 @@ const problem = {
 }
 
 vi.mock('../services/courseApi', () => ({ getCourses: vi.fn(async () => [course]), getWeeks: vi.fn(async () => [week]) }))
-vi.mock('../services/quizApi', () => ({ getTopics: vi.fn(async () => []), createQuiz: vi.fn(), generateQuestions: vi.fn() }))
+vi.mock('../services/dashboardApi', () => ({
+  getHistory: vi.fn(async () => ({ total: 1, items: [] })),
+  getDashboard: vi.fn(),
+}))
+vi.mock('../services/quizApi', () => ({
+  getTopics: vi.fn(async () => [{ topic: 'Databases', question_count: 3, difficulties: ['easy'] }]),
+  createQuiz: vi.fn(),
+  generateQuestions: vi.fn(),
+}))
 vi.mock('../services/documentApi', () => ({
   getDocuments: vi.fn(async () => []), uploadDocument: vi.fn(), deleteDocument: vi.fn(), searchDocuments: vi.fn(),
 }))
@@ -43,6 +52,7 @@ const PAGES: [string, () => ReactElement, string][] = [
   ['Assistant', () => <Assistant />, 'Assistant'],
   ['Tutor', () => <Tutor />, 'Tutor'],
   ['Coding', () => <Coding />, 'Coding'],
+  ['History', () => <History />, 'History'],
 ]
 
 describe('form controls have accessible names', () => {

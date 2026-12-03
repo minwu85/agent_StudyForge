@@ -22,6 +22,7 @@ for the overall plan, and [web_log.md](web_log.md) for the web UI's own version 
 | `v0.10` | 10 | Optional Coding Sandbox | 🔶 Built, off by default; 253 tests pass; runner proven on this machine; never run against a database |
 | `v0.11` | 11 (beyond the roadmap) | Database-backed integration tests | ✅ 74 tests on SQLite; found and fixed 4 real bugs in stages 3, 5, 6 and 7; not Postgres |
 | `v0.12` | 12 (beyond the roadmap) | Frontend tests | ✅ 98 frontend tests (425 in all); found and fixed 5 classes of real bug in the exam timer and four pages; web `0.1.7` |
+| `v0.13` | 13 (beyond the roadmap) | Dashboard, history, richer results, keyboard navigation | ✅ 2 new endpoints, 3 new/rebuilt pages, command palette; 583 tests (359 backend, 224 frontend), mutation-checked; checked in a browser against the real API on SQLite; web `0.1.8` |
 
 > **Reading the statuses above after stage 11:** where a row says a stage was "never run against a database", that
 > was true when it was written. Since `v0.11` every stage's database code has run against real SQL on **SQLite**
@@ -521,7 +522,7 @@ started at `attempts=0`), which is exactly the assumption that was wrong.
 **Still not verified (be clear about this):** anything only Postgres can show: pgvector similarity search actually
 executing, the real embedding model, native enum and JSON behaviour, concurrent requests, and the full upload with
 real embeddings. SQLite is looser about types than Postgres, so a pass here is strong evidence, not proof. The
-live test (planned tag `v0.12.1`, renamed from `v0.11.1` once stage 12 took the next number) is still the real
+live test (planned tag `v0.13.1` now; it has been renamed each time a stage took the next number) is still the real
 finish line, but it should now find far less.
 
 ---
@@ -561,6 +562,55 @@ Backend tests are unchanged at 327; the project now has **425 tests**.
 **Not covered, be clear:** the tests mock the API, so they don't prove the backend and the frontend agree on a
 response's shape; there are no end-to-end browser tests; no automated visual or contrast checks; the code editor is
 still a plain textarea; and the Postgres gap from stage 11 is unchanged.
+
+---
+
+## Stage 13 — A real dashboard, quiz history, richer results and keyboard navigation (beyond the roadmap) ✅
+
+**The request:** "the frontend layout is too basic, add more features and useful functions". Honest diagnosis of
+what "basic" meant: Home was a static welcome card with eight link boxes (it knew nothing about the student); a
+finished quiz could only be found again by remembering its URL (there was no history); the Results page was a
+number and a long list; the sidebar was a flat list of eight links; and nothing could be done from the keyboard.
+Every feature below is built on data the platform already stores, with no new tables and no LLM.
+
+**Built (backend, +32 tests):**
+- `GET /api/dashboard`: totals, average and best score, a **day streak**, quizzes in the last 7 days, questions in
+  the bank, ready documents, the unfinished quiz (if any), the five most recent quizzes, a 14-day activity strip,
+  and one rule-based **next step** (resume an unfinished quiz, else upload notes, else a first quiz, else practise
+  the weakest topic, else keep going).
+- `GET /api/history?status=&topic=&limit=&offset=`: every quiz, newest first, with score, time taken, and the total
+  so the page can say "Showing 10 of 23".
+- The decisions (`compute_streak`, `build_activity`, `choose_next_step`) are pure functions with their own unit tests.
+
+**Built (frontend, +126 tests, web `0.1.8`):**
+- **Home is a dashboard**: greeting, the next-step card, four stat tiles, recent quizzes, the activity strip, and a
+  "Jump to" grid that still works when the backend is down.
+- **History page** (`/history`): filter by status and topic, Review / Retake (pre-fills Quiz Setup with the same
+  topic and difficulty) / Resume, and "Load more".
+- **Results page**: score ring and message, a by-topic breakdown (weakest first), a "Practice <weakest topic>" button,
+  and a review you can filter to **Wrong / Flagged / Unanswered**. The review now loads with the page.
+- **Exam**: keyboard shortcuts (A to D answer, arrow keys move, F flags), a progress bar, a flagged count.
+- **Shell**: sidebar grouped as Learn / Practice / Track, a top bar with the page title, and a **command palette**
+  (Ctrl or Cmd + K): type "pdf" and it finds "Upload a document".
+
+**Problems and solutions:**
+
+| Problem | Solution |
+| --- | --- |
+| "Add more features" is open-ended, and features with no data behind them would just be decoration | Chose only features the existing data can support honestly, and wrote the rule for each (the next-step order, what counts as a streak) down before coding it |
+| A streak that resets at midnight punishes a student who simply has not studied *yet today* | The streak stays alive if yesterday had a quiz; it is 0 only after a whole day is missed. Days are UTC calendar days (documented), and `today` is a parameter so tests can fix it |
+| Every new backend test passed first time, which proves nothing | Injected 12 bugs one at a time (wrong streak rule, offset ignored, total counting the page, filter ignored, and so on): **11 were caught and one slipped through**, the 7-day boundary. Added a test for exactly 6 and 7 days ago; now 12 of 12 are caught |
+| Same check on the frontend: 20 bugs injected, **3 slipped through** | (1) The "late Load more" guard was never exercised: another guard already covered the easy case, and the real hole is *A, then B, then back to A* while the old request is still in flight, so I wrote that scenario. (2) Nothing showed that the old list is hidden while a new filter loads. (3) Nothing proved that exam shortcuts leave a text box alone. All three now have tests; 20 of 20 caught |
+| `oxlint` flagged `setState` inside an effect in the first History page (the project is warning-free) | Redesigned instead of silencing it: results are stored with the filter they belong to, and "loading" is *derived* (no result yet for the current filter) rather than set |
+| A response for a filter the student has already left could overwrite the list, or a failed "Load more" could blame the new filter | Results carry their filter key and are shown only for that key; "Load more" has its own request token; each has a test that resolves a slow promise after the student moved on |
+| Several of my own tests were wrong, not the product: a label lookup that returned the wrong ancestor, a focus test that remounted the button it was checking | Fixed the tests; the stat tiles also gained `role="group"` with their label, which helps screen-reader users as well |
+| Whether it works with real data, not just fixtures | Ran the **real** API on in-memory SQLite, seeded through the real endpoints (six quizzes over a week, one with a skipped and a flagged question, one unfinished) and used the pages in the browser: streak 4, the filters, Results counts matching the data, shortcuts, the palette, and no horizontal scroll at 375 px |
+| Looking at the screenshots showed grey hint text that is too faint | Raised the informational text in the new components from `stone-400` to `stone-500`. The rest of the app still has faint text (see the backlog) |
+| My mutation script crashed reading Windows output as cp1252 | Read it as UTF-8 with replacement; recorded as another reminder that the tooling needs the same care as the code |
+
+**Not covered, be clear:** the new endpoints have run on SQLite, not Postgres; the activity strip and streak use UTC
+days; the command palette is a go-to box, not a global content search; there is no dark mode and no browser-level
+end-to-end test; History shows quizzes only (tutor sessions and coding submissions have no history page yet).
 
 ---
 

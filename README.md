@@ -5,10 +5,10 @@ AI-generated quizzes, exam simulations, and a personalised tutor. See
 [docs/roadmap.md](docs/roadmap.md) for the full long-term vision (agents, RAG, OCR, memory,
 adaptive learning); this README covers what's actually built right now.
 
-## Status: all ten roadmap stages built (v0.10) + database-backed tests (v0.11) + frontend tests (v0.12); not yet run on Postgres
+## Status: all ten roadmap stages built (v0.10) + database-backed tests (v0.11) + frontend tests (v0.12) + a dashboard, history and keyboard navigation (v0.13); not yet run on Postgres
 
 A working quiz app, a full RAG pipeline, three agents behind an orchestrator and tool registry, and an
-evaluation framework, an optional coding sandbox and 425 tests (327 backend, 98 frontend): React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
+evaluation framework, an optional coding sandbox and 583 tests (359 backend, 224 frontend): React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
 which get extracted, chunked, embedded locally, and made semantically searchable; a `/study` page
 retrieves relevant material for a question and builds the exact grounded-answer prompt the
 roadmap describes; the Quiz Agent turns those same uploaded documents into new practice questions;
@@ -58,7 +58,7 @@ verification status.
 - **Automatic Evaluation**: `POST /api/evaluation/run` scores your stored material (retrieval
   hit@1/hit@5/MRR via self-retrieval, question validity/uniqueness/answer-position balance, source
   grounding, tutor chunk coverage) and stores the numbers; pure scoring functions are separate from the
-  database-backed runner, and `python -m pytest` runs **327 tests** (253 unit, 74 integration on in-memory SQLite) with no Postgres or Docker needed; `npm test` in `frontend/` runs **98 frontend tests** (Vitest + Testing Library, API mocked, no backend needed)
+  database-backed runner, and `python -m pytest` runs **359 tests** (222 unit, 47 evaluation, 90 integration on in-memory SQLite) with no Postgres or Docker needed; `npm test` in `frontend/` runs **224 frontend tests** (Vitest + Testing Library, API mocked, no backend needed)
 - **Agent infrastructure and the Assistant**: `POST /api/agent/chat` takes a request in plain words,
   an orchestrator picks the Study, Quiz or Tutor agent (or the learning memory) with rule-based intent
   rules, calls tools through a registry, and stores a run log of every step. The `/assistant` page shows the
@@ -75,6 +75,11 @@ verification status.
   average score, score over time, and accuracy by topic
 - A green/botanical design system (sidebar navigation, a custom `leaf` color palette, an original
   hand-drawn leaf decoration) applied across every page
+- **A real dashboard and history (stage 13)**: Home shows a day streak, this week's quizzes, average and best
+  score, a 14-day activity strip, recent quizzes and one suggested next step (resume, upload, first quiz, or practise
+  your weakest topic); a `/history` page lists every quiz with Review, Retake and Resume; Results has a score ring,
+  a by-topic breakdown and a review you can filter to wrong, flagged or unanswered answers; the exam takes A to D,
+  arrow keys and F; and **Ctrl or Cmd + K** opens a command palette that finds any page or action
 
 **Not yet built** (see [docs/roadmap.md](docs/roadmap.md) for the phased plan): real LLM calls for
 generation, a container-isolated code runner, the roadmap's Exam and Analytics agents, an LLM fallback for ambiguous requests, LLM-judged

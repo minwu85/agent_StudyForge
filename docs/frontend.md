@@ -40,7 +40,8 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
 ## Pages
 
 ```text
-/               Home         Landing page with quick links to every other page
+/               Home         Dashboard: greeting, a suggested next step, streak and score tiles, recent quizzes,
+                              a 14-day activity strip, material counts, and links to every page (stage 13)
 /documents      Documents    Upload PDFs, see processing status, semantic-search across them
 /assistant      Assistant    Ask in plain words; the orchestrator routes to the Study, Quiz or Tutor
                               agent or the learning memory, and shows the steps it took
@@ -58,12 +59,14 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
                               also hosts the Quiz Agent panel (generate questions from documents);
                               reads ?topic=&difficulty= query params to pre-fill from a memory recommendation
 /quiz/:quizId   Quiz         Exam-taking UI: timer, question nav grid, flagging, submit
-/results/:id    Results      Score summary + optional per-question review
+/results/:id    Results      Score ring, by-topic breakdown, a "Practice <weakest topic>" link, and a review that
+                              filters to Wrong / Flagged / Unanswered (stage 13)
+/history        History      Every quiz, newest first: filter by status and topic, Review / Retake / Resume,
+                              Load more (stage 13)
 ```
 
-`Review`, `History`, `Settings` from the full roadmap don't exist yet — `Review` is covered
-inline on the Results page instead of a separate route, and `History`/`Settings` aren't needed
-until there's more than one thing to look back on or configure.
+`Review` from the full roadmap is covered inline on the Results page rather than as a separate route. `History`
+exists since stage 13. `Settings` isn't needed until there is something to configure.
 
 ## Folder structure (implemented so far)
 
@@ -72,13 +75,20 @@ frontend/src/
 ├── App.tsx                  Route definitions
 ├── main.tsx                 React root
 ├── components/
-│   ├── layout/Layout.tsx      sidebar + mobile top bar shell used by every route (see Design system)
+│   ├── layout/
+│   │   ├── Layout.tsx             grouped sidebar, top bar with the page title, mobile bar, Ctrl/Cmd+K handler
+│   │   ├── CommandPalette.tsx     the keyboard-first "go to" box (only mounted while open)
+│   │   └── navigation.ts          the sidebar groups, the palette's commands and keywords, titleFor, filterCommands
+│   ├── dashboard/                 StatTile (role=group), ActivityStrip (14 labelled squares)
+│   ├── results/ScoreRing.tsx      the SVG score gauge
 │   ├── common/LeafDecoration.tsx   the reusable botanical corner decoration
+│   ├── common/ScoreBadge.tsx       a percentage in a pill coloured by band (number always shown)
 │   └── progress/
 │       ├── ScoreTrendChart.tsx     hand-rolled SVG line/area chart (no charting library)
 │       └── TopicAccuracyBars.tsx   accuracy-by-topic bars (plain CSS width %, not SVG)
 ├── pages/
 │   ├── Home/Home.tsx
+│   ├── History/History.tsx
 │   ├── Documents/Documents.tsx
 │   ├── Assistant/Assistant.tsx
 │   ├── Coding/Coding.tsx
@@ -98,7 +108,8 @@ frontend/src/
 │   ├── studyApi.ts           typed wrapper for /api/study/chat
 │   ├── tutorApi.ts           typed wrapper for /api/tutor/sessions (create/get/answer/hint)
 │   ├── memoryApi.ts          typed wrapper for /api/memory/profile
-│   └── progressApi.ts        typed wrapper for /api/progress
+│   ├── progressApi.ts        typed wrapper for /api/progress
+│   └── dashboardApi.ts       typed wrapper for /api/dashboard and /api/history (empty filters are not sent)
 ├── types/
 │   ├── Question.ts
 │   ├── Quiz.ts
@@ -110,7 +121,10 @@ frontend/src/
 │   ├── Study.ts
 │   ├── Tutor.ts
 │   ├── Memory.ts
-│   └── Progress.ts
+│   ├── Progress.ts
+│   └── Dashboard.ts          dashboard, next step, history item
+├── lib/
+│   └── format.ts             formatDate, formatDuration, scoreBand (70 / 40), greeting, quizSetupLink
 └── hooks/
     └── useTimer.ts            countdown hook used by the Quiz page's exam timer
 ```
@@ -134,10 +148,38 @@ Quiz
   → submitQuiz(quizId, {...}) on manual submit (confirms first if questions are unanswered)
                               → navigate(`/results/${quiz.id}`)
 
+  → keyboard (stage 13)       A to D answer, left/right arrows move, F flags; ignored in text fields and with
+                              Ctrl/Cmd/Alt; a progress bar shows answered of total
+
 Results
-  → getResultSummary(quizId)  score, correct count, time taken
-  → getReview(quizId)         lazy-loaded on "Review Answers" click; shows correct answers,
-                               the student's answer, and explanations per question
+  → getResultSummary(quizId)  score, correct count, time taken (a failure here shows only an error)
+  → getReview(quizId)         loaded together with the summary since stage 13; a failure here keeps the score and
+                               shows an alert. Drives the by-topic breakdown and the Wrong / Flagged / Unanswered
+                               filters (wrong = answered and not correct; skipped = unanswered, never both)
+```
+
+## Home, History and the shell (stage 13)
+
+```text
+Home
+  → getDashboard()            GET /api/dashboard → the next-step card, four stat tiles, recent quizzes,
+                               the 14-day strip, material counts. If it fails the hero keeps "Start a New
+                               Quiz" and the "Jump to" grid, and an amber alert appears (the page is never blank).
+
+History
+  → getTopics()               fills the Topic filter (hidden if it fails; the list still works)
+  → getHistory({status, topic, limit: 10, offset})   GET /api/history
+  → state:                    page = { key: "status|topic", items, total }
+                               A page is shown only for the key it was fetched for, and "loading" is derived
+                               (no page for the current key yet), not set from an effect. "Load more" has its own
+                               request token, so a late answer for a filter the student has left is ignored.
+  → links:                    Review → /results/:id, Retake → /quiz/setup?topic=&difficulty= (only what the quiz
+                               had; no invented topic), Resume → /quiz/:id
+
+Layout
+  → NAV_GROUPS                Home / Learn / Practice / Track; the mobile bar shows the same links flat
+  → Ctrl or Cmd + K           toggles CommandPalette, which is mounted only while open so its search and
+                               selection start fresh and focus returns to the previous element on close
 ```
 
 Scoring is never computed client-side — the Quiz page only collects answers and flags; the
@@ -328,7 +370,7 @@ local development beyond what's already in `backend/.env.example`.
 cd frontend
 npx tsc -b --noEmit     # type-check (strict, noUnusedLocals, noUnusedParameters)
 npm run lint            # oxlint, config in .oxlintrc.json; the project is warning-free
-npm test                # vitest run: 98 tests, no browser and no backend needed
+npm test                # vitest run: 224 tests, no browser and no backend needed
 npm run build           # tsc -b && vite build: the production bundle
 ```
 
@@ -346,14 +388,19 @@ backend actually sends that shape (the backend's own response-schema tests cover
 | File | Tests | What it pins down |
 | --- | --- | --- |
 | `hooks/useTimer.test.ts` | 15 | countdown, one `onExpire`, no limit, a limit arriving late, **wall-clock deadline (a throttled hidden tab can't slow the exam)**, catch-up on `visibilitychange`, unmount cleanup, latest callback; `formatSeconds` |
-| `pages/Quiz/Quiz.test.tsx` | 9 | answers and flags submitted, unanswered confirm, redirect when already submitted, **a failed submit keeps the exam and answers and allows retry**, auto-submit exactly once at expiry, red timer |
+| `pages/Quiz/Quiz.test.tsx` | 17 | answers and flags submitted, unanswered confirm, redirect when already submitted, **a failed submit keeps the exam and answers and allows retry**, auto-submit exactly once at expiry, red timer; **stage 13:** A to D, arrows (no running off either end), F, no shortcuts with Ctrl/Cmd/Alt or in a text box, the progress bar, listener removed on unmount |
 | `pages/Tutor/Tutor.test.tsx` | 14 | start, week selection, correct and wrong feedback, difficulty up and down wording, **errors stay inline (web 0.1.4)**, hints, end of session |
 | `pages/Coding/Coding.test.tsx` | 14 | disabled note, results with visible and hidden tests, **"Not run" rows**, timeout and output, Tab and Shift+Tab, reset, and **late responses are ignored** |
 | `pages/QuizSetup/QuizSetup.test.tsx` | 12 | defaults, weeks, **pre-fill from a link, an unknown topic falls back to "Any topic", the count never exceeds what exists**, the Quiz Agent panel |
 | `pages/Assistant/Assistant.test.tsx` | 11 | bubble, badge and reply, example chips, extras per agent, failed run in red, the step log, offline keeps the conversation |
 | `pages/Progress/Progress.test.tsx` | 7 | stats, trend points, empty states, memory panel and its practice link, a failing memory call doesn't hide the page |
-| `components/layout/Layout.test.tsx` | 10 | every page linked in order in both the sidebar and the top bar; correct highlight |
-| `test/accessibility.test.tsx` | 6 | **every form control on six pages has an accessible name** |
+| `components/layout/Layout.test.tsx` | 24 | every page linked in order in both bars (History included); correct highlight; group headings are not links; the top-bar title per route; Ctrl+K and Cmd+K open the palette, a plain `k` does not, the button opens it, and picking a page goes there |
+| `components/layout/CommandPalette.test.tsx` | 23 | focus, filtering by label and by keyword, every word must match, no-match message, wrap-around arrows, `aria-activedescendant`, Enter, click, Escape, backdrop, reset to the first result, **focus returns**; and the helpers (`filterCommands`, `titleFor`, every command points at a real page) |
+| `pages/Home/Home.test.tsx` | 11 | the four tiles, dashes before any quiz, the next-step link, recent quizzes as links, the 14-day strip (labels, singular), material counts, a streak of zero, **links still shown and a calm alert when the backend is down** |
+| `pages/History/History.test.tsx` | 20 | rows, Mixed topics, Review / Retake / Resume links, filters restart from the top, the topic filter hidden if topics fail, both empty states, Load more (appends, hides at the end, failure keeps the list and can retry), **a slow answer for an old filter is ignored, the old list is hidden while loading, and a late Load more is ignored even after going back to the same filter** |
+| `pages/Results/Results.test.tsx` | 20 | score, message per band, time, review shown at once, topic breakdown weakest first, the practice link, filter counts and each filter, the active chip, the all-correct message, correct and wrong marks, flagged label, and a failing review keeping the score |
+| `lib/format.test.ts`, `services/dashboardApi.test.ts` | 25, 4 | score bands at their edges, durations, dates, greetings, the Quiz Setup link; empty filters are not sent but an offset of 0 is |
+| `test/accessibility.test.tsx` | 7 | **every form control on seven pages has an accessible name** (History added in stage 13) |
 
 **Testing time.** A self-re-arming timer needs time to pass in small steps, each in its own `act()`, as real time
 does. One big jump in a single `act()` batches the updates and lets the timer tick only once, which looks like a
@@ -363,6 +410,16 @@ bug in the code but is an artefact of the test. The timer tests therefore advanc
 **Late responses.** When a page starts a request and the user does something else before it returns, the response
 must be ignored. `Coding.tsx` uses a counter per action (`selectionRef`, `runRef`) for this; the tests resolve a
 slow promise *after* the student has moved on and check nothing stale appears.
+
+**Checking the stage 13 tests can fail.** Twenty bugs were injected one at a time (a score band edge, a late Load
+more applied, the old list shown for a new filter, the wrong offset, a stale first page applied, "Wrong" including
+skipped answers, the breakdown reversed, a practice link for a perfect topic, an inverted filter, shortcuts with
+Ctrl, an arrow running past the last question, shortcuts in a text box, a non-wrapping palette, "any word" matching,
+Cmd+K ignored, focus not returned, empty filters sent, `0%` before any quiz, "1 quizzes", and a retake link that
+invents a topic). **Three slipped through** and each exposed a missing test: the late-Load-more guard (the real hole is
+changing the filter and then changing it back while the old request is in flight), the old list being hidden while a
+new filter loads, and shortcuts leaving a text box alone. After adding them all twenty were caught, and every
+file was restored and compared.
 
 **Checking that the tests can fail.** The four code fixes below were each reverted to their original committed
 version and the matching tests failed (and the original timer also failed the Quiz page's auto-submit test); two

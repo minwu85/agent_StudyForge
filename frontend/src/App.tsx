@@ -3,6 +3,7 @@ import { Layout } from './components/layout/Layout'
 import { Assistant } from './pages/Assistant/Assistant'
 import { Coding } from './pages/Coding/Coding'
 import { Documents } from './pages/Documents/Documents'
+import { History } from './pages/History/History'
 import { Home } from './pages/Home/Home'
 import { Progress } from './pages/Progress/Progress'
 import { Quiz } from './pages/Quiz/Quiz'
@@ -21,6 +22,7 @@ function App() {
           <Route path="/documents" element={<Documents />} />
           <Route path="/study" element={<Study />} />
           <Route path="/tutor" element={<Tutor />} />
+          <Route path="/history" element={<History />} />
           <Route path="/progress" element={<Progress />} />
           <Route path="/coding" element={<Coding />} />
           <Route path="/quiz/setup" element={<QuizSetup />} />

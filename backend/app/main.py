@@ -5,6 +5,7 @@ from app.api.routes import (
     agent,
     coding,
     courses,
+    dashboard,
     documents,
     evaluation,
     memory,
@@ -30,6 +31,7 @@ app.add_middleware(
 app.include_router(agent.router)
 app.include_router(coding.router)
 app.include_router(courses.router)
+app.include_router(dashboard.router)
 app.include_router(documents.router)
 app.include_router(evaluation.router)
 app.include_router(memory.router)

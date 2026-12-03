@@ -190,3 +190,127 @@ describe('Quiz page', () => {
     expect(await screen.findByText('1:00')).toHaveClass('text-red-600')
   })
 })
+
+describe('Quiz keyboard shortcuts and progress', () => {
+  it('answers with A to D and moves with the arrow keys', async () => {
+    const user = userEvent.setup()
+    renderQuiz()
+    await screen.findByText('First question?')
+
+    await user.keyboard('c')
+    expect(screen.getByLabelText(/C1/)).toBeChecked()
+
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByText('Second question?')).toBeInTheDocument()
+    await user.keyboard('B')
+    expect(screen.getByLabelText(/B2/)).toBeChecked()
+
+    await user.keyboard('{ArrowLeft}')
+    expect(screen.getByText('First question?')).toBeInTheDocument()
+    expect(screen.getByLabelText(/C1/)).toBeChecked() // the earlier answer is still there
+  })
+
+  it('does not run off either end of the quiz', async () => {
+    const user = userEvent.setup()
+    renderQuiz()
+    await screen.findByText('First question?')
+
+    await user.keyboard('{ArrowLeft}')
+    expect(screen.getByText(/Question 1 of 3/)).toBeInTheDocument()
+
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
+    expect(screen.getByText(/Question 3 of 3/)).toBeInTheDocument()
+  })
+
+  it('flags and unflags with F, and counts the flagged questions', async () => {
+    const user = userEvent.setup()
+    renderQuiz()
+    await screen.findByText('First question?')
+
+    await user.keyboard('f')
+    expect(screen.getByRole('button', { name: 'Flagged' })).toBeInTheDocument()
+    expect(screen.getByText(/1 flagged/)).toBeInTheDocument()
+
+    await user.keyboard('f')
+    expect(screen.getByRole('button', { name: 'Flag' })).toBeInTheDocument()
+    expect(screen.queryByText(/flagged/)).not.toBeInTheDocument()
+  })
+
+  it('submits what was answered by keyboard', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderQuiz()
+    await screen.findByText('First question?')
+
+    await user.keyboard('d{ArrowRight}f{ArrowRight}a')
+    await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
+
+    await screen.findByText('Results page')
+    expect(submitQuiz).toHaveBeenCalledWith(7, {
+      answers: [
+        { question_id: 1, selected_answer: 'D', flagged: false },
+        { question_id: 2, selected_answer: null, flagged: true },
+        { question_id: 3, selected_answer: 'A', flagged: false },
+      ],
+    })
+  })
+
+  it('ignores shortcuts used together with Ctrl, Cmd or Alt, so browser shortcuts still work', async () => {
+    const user = userEvent.setup()
+    renderQuiz()
+    await screen.findByText('First question?')
+
+    await user.keyboard('{Control>}a{/Control}')
+    await user.keyboard('{Meta>}f{/Meta}')
+    await user.keyboard('{Alt>}{ArrowRight}{/Alt}')
+
+    expect(screen.getByLabelText(/A1/)).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Flag' })).toBeInTheDocument()
+    expect(screen.getByText(/Question 1 of 3/)).toBeInTheDocument()
+  })
+
+  it('shows progress as the number answered', async () => {
+    const user = userEvent.setup()
+    renderQuiz()
+    await screen.findByText('First question?')
+
+    const bar = screen.getByRole('progressbar', { name: 'Questions answered' })
+    expect(bar).toHaveAttribute('aria-valuenow', '0')
+    expect(bar).toHaveAttribute('aria-valuemax', '3')
+
+    await user.keyboard('a{ArrowRight}b')
+    expect(bar).toHaveAttribute('aria-valuenow', '2')
+  })
+
+  it('stops listening when the page is left', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderQuiz()
+    await screen.findByText('First question?')
+    const removed = vi.spyOn(window, 'removeEventListener')
+
+    unmount()
+
+    expect(removed).toHaveBeenCalledWith('keydown', expect.any(Function))
+    await user.keyboard('a') // would throw if a stale handler still touched unmounted state
+  })
+
+  it('does not steal letters typed into a text box', async () => {
+    const user = userEvent.setup()
+    renderQuiz()
+    await screen.findByText('First question?')
+    const box = document.createElement('input')
+    box.type = 'text'
+    document.body.appendChild(box)
+
+    try {
+      await user.click(box)
+      await user.keyboard('abcdf')
+
+      expect(box).toHaveValue('abcdf')
+      expect(screen.getByLabelText(/A1/)).not.toBeChecked()
+      expect(screen.getByRole('button', { name: 'Flag' })).toBeInTheDocument()
+    } finally {
+      box.remove()
+    }
+  })
+})
