@@ -29,6 +29,33 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.15 - A Settings page (2026-12-07)
+
+Tag `web-v0.1.15` | Commit: the one this tag points at (also `v0.15.1`) | Ships with `v0.15.1` | Verified: 368 frontend tests, `tsc`, `oxlint`, 31 injected bugs, all caught in the end (29 of the first 30 caught; the one miss led to a new route test); checked in the browser against the real API on SQLite (light, dark, system, live OS change, goal limits, reset, 375 px width)
+
+### Main change
+- **A Settings page** at `/settings` (sidebar group "Preferences", and a command in the palette):
+  - **Appearance**: Light, Dark, or **Match my system**. "System" is a real choice now, not just the default, and it
+    follows the operating system **live**: switch your OS to dark while the page is open and the page switches too.
+  - **Daily goal**: the same 1 to 10 goal as the ring on Home, with a minus and a plus button.
+  - **Keyboard shortcuts**: the list of keys the app listens for, so they can be found without reading the code.
+  - **Reset my preferences**: puts the theme back to "system" and the goal back to 1, behind a confirmation. It only
+    touches those two settings; quizzes and mistakes are not touched.
+- The theme now lives in one shared place (`ThemeProvider`, rendered by `Layout`), so the top-bar toggle and the
+  Settings radios can never disagree.
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| The theme hook kept its own state in each component that called it, so a second place to change the theme (Settings) would have shown a stale choice until a reload | Moved the state into a context provider (`useThemeState` in the provider, `useTheme` reads it). `Layout` is split into a provider and a `Shell`. A test renders both the Settings radios and the top-bar toggle and checks one changes the other |
+| "Follow the system" only read the system once, at load | The provider listens to the `prefers-color-scheme` change event and removes the listener on unmount. Tests drive a fake `matchMedia` that switches theme and count the listeners; in the browser I flipped the emulated colour scheme and the page followed with no reload |
+| "System" must mean "nothing saved", or a later OS change would be ignored | Choosing system **removes** the saved value instead of saving the word "system"; `storedChoice` reads a missing or junk value as system |
+| Reset must not be a trap | It asks first ("Reset your preferences?", Yes or Cancel), and a mutation that made Cancel reset anyway, one that wiped *all* storage, and one that skipped the confirmation were all caught |
+| Does every link in the sidebar and the palette actually open a page? Nothing tested the route table | New `App.test.tsx` renders every sidebar link and palette command with the backend silenced and checks the page body is not empty. **It found the missing-route mutation had slipped through**: removing the `/settings` route failed no test until this existed. `App` now exports `AppRoutes` (the routes without a router) so a test can choose its own router |
+| **Bug found while writing that test:** a path that matches no page (say `/typo`) rendered a completely blank screen, with no sidebar and no way back | Not fixed in this step (it is a separate fix with its own history): see 0.1.16 |
+
+---
+
 ## 0.1.14 - Readable text, visible focus, trapped dialogs (2026-12-07)
 
 Tag `web-v0.1.14` | Commit: the one this tag points at (also `v0.15`) | Ships with `v0.15` | Verified: 319 frontend tests, `tsc`, `oxlint`, 20 injected bugs, all caught in the end (18 in the first run, of which 4 slipped through and led to new tests; 2 more were added after the scanner was extracted); focus ring checked in the browser

@@ -5,6 +5,7 @@ import { useTheme } from '../../hooks/useTheme'
 import type { Theme } from '../../lib/theme'
 import { LeafDecoration } from '../common/LeafDecoration'
 import { CommandPalette } from './CommandPalette'
+import { ThemeProvider } from './ThemeProvider'
 import { NAV_GROUPS, NAV_ITEMS, titleFor, type NavItem } from './navigation'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -54,7 +55,7 @@ function ThemeToggle({ theme, onToggle }: { theme: Theme; onToggle: () => void }
   )
 }
 
-export function Layout() {
+function Shell() {
   const { pathname } = useLocation()
   const { theme, toggle: toggleTheme } = useTheme()
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -132,5 +133,13 @@ export function Layout() {
 
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </div>
+  )
+}
+
+export function Layout() {
+  return (
+    <ThemeProvider>
+      <Shell />
+    </ThemeProvider>
   )
 }

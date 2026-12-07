@@ -65,10 +65,12 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
                               Load more (stage 13)
 /mistakes       Mistakes     Questions you last got wrong, with your answer, the right one and the explanation;
                               topic chips; "Practice N questions" builds a quiz from them (stage 14)
+/settings       Settings     Theme (light, dark, or follow the system live), daily goal, keyboard shortcuts, and a
+                              confirmed reset of those two preferences (stage 15)
 ```
 
 `Review` from the full roadmap is covered inline on the Results page rather than as a separate route. `History`
-exists since stage 13 and `Mistakes` since stage 14. `Settings` isn't needed until there is something to configure.
+exists since stage 13, `Mistakes` since stage 14 and `Settings` since stage 15.
 
 ## Folder structure (implemented so far)
 
@@ -78,7 +80,8 @@ frontend/src/
 ├── main.tsx                 React root
 ├── components/
 │   ├── layout/
-│   │   ├── Layout.tsx             grouped sidebar, top bar with the page title, mobile bar, Ctrl/Cmd+K handler
+│   │   ├── Layout.tsx             ThemeProvider around a Shell: grouped sidebar, top bar with the page title, mobile bar, Ctrl/Cmd+K handler
+│   │   ├── ThemeProvider.tsx      the one shared theme state (top-bar toggle and Settings read the same choice, stage 15)
 │   │   ├── CommandPalette.tsx     the keyboard-first "go to" box (only mounted while open)
 │   │   └── navigation.ts          the sidebar groups, the palette's commands and keywords, titleFor, filterCommands
 │   ├── dashboard/                 StatTile (role=group), ActivityStrip (14 labelled squares), DailyGoal (ring + goal, stage 14)
@@ -93,6 +96,7 @@ frontend/src/
 │   ├── Home/Home.tsx
 │   ├── History/History.tsx
 │   ├── Mistakes/Mistakes.tsx
+│   ├── Settings/Settings.tsx
 │   ├── Documents/Documents.tsx
 │   ├── Assistant/Assistant.tsx
 │   ├── Coding/Coding.tsx
@@ -131,13 +135,13 @@ frontend/src/
 │   └── Mistakes.ts           open mistake, topic count, practice request
 ├── lib/
 │   ├── format.ts             formatDate, formatDuration, scoreBand (70 / 40), greeting, quizSetupLink
-│   ├── dailyGoal.ts          the saved daily quiz goal (1 to 10, localStorage, safe when storage is blocked)
+│   ├── dailyGoal.ts          the saved daily quiz goal (1 to 10, localStorage, safe when storage is blocked; clearGoal for Reset)
 │   ├── focusTrap.ts          trapTab: keeps Tab inside a dialog (review dialog and command palette, stage 15)
-│   ├── theme.ts              light or dark: the saved choice, else the system's; applied as data-theme on the page root
+│   ├── theme.ts              light, dark or system: the saved choice (nothing saved = system), the live system watcher; applied as data-theme on the page root
 │   └── csv.ts                csvCell (quotes, and formulas defused), historyToCsv, downloadTextFile (UTF-8 with a byte-order mark)
 └── hooks/
     ├── useTimer.ts            countdown hook used by the Quiz page's exam timer
-    └── useTheme.ts            the current theme and a toggle that applies and remembers it (stage 14)
+    └── useTheme.ts            useThemeState (used once, by ThemeProvider) and useTheme (reads the shared theme, choice and toggle)
 ```
 
 ## How a quiz attempt flows through the frontend
@@ -381,7 +385,7 @@ local development beyond what's already in `backend/.env.example`.
 cd frontend
 npx tsc -b --noEmit     # type-check (strict, noUnusedLocals, noUnusedParameters)
 npm run lint            # oxlint, config in .oxlintrc.json; the project is warning-free
-npm test                # vitest run: 319 tests, no browser and no backend needed
+npm test                # vitest run: 368 tests, no browser and no backend needed
 npm run build           # tsc -b && vite build: the production bundle
 ```
 
@@ -408,8 +412,10 @@ backend actually sends that shape (the backend's own response-schema tests cover
 | `pages/QuizSetup/QuizSetup.test.tsx` | 12 | defaults, weeks, **pre-fill from a link, an unknown topic falls back to "Any topic", the count never exceeds what exists**, the Quiz Agent panel |
 | `pages/Assistant/Assistant.test.tsx` | 11 | bubble, badge and reply, example chips, extras per agent, failed run in red, the step log, offline keeps the conversation |
 | `pages/Progress/Progress.test.tsx` | 7 | stats, trend points, empty states, memory panel and its practice link, a failing memory call doesn't hide the page |
-| `components/layout/Layout.test.tsx` | 27 | every page linked in order in both bars (History and Mistakes included); correct highlight; group headings are not links; the top-bar title per route; Ctrl+K and Cmd+K open the palette, a plain `k` does not, the button opens it, and picking a page goes there; **stage 14:** the theme toggle starts from the saved theme, flips, remembers the choice, and both the desktop and mobile buttons stay in step |
-| `lib/theme.test.ts` | 6 | follows the system until a choice is saved, a saved choice beats the system either way round, a junk saved value is ignored, blocked storage, applying to the page root |
+| `components/layout/Layout.test.tsx` | 29 | every page linked in order in both bars (History and Mistakes included); correct highlight; group headings are not links; the top-bar title per route; Ctrl+K and Cmd+K open the palette, a plain `k` does not, the button opens it, and picking a page goes there; **stage 14:** the theme toggle starts from the saved theme, flips, remembers the choice, and both the desktop and mobile buttons stay in step |
+| `lib/theme.test.ts` | 10 | follows the system until a choice is saved, a saved choice beats the system either way round, a junk saved value is ignored, blocked storage, applying to the page root; **stage 15:** "system" is the choice when nothing is saved and choosing it forgets the saved theme, resolving a choice, the watcher reports system changes (and stops when asked), a browser without `matchMedia` |
+| `pages/Settings/Settings.test.tsx` | 11 | **stage 15:** the three theme choices and the one in force, choosing each applies and remembers it, "system" follows a live OS change and stops listening on unmount, the goal buttons and their limits, the shortcut list, Reset asks first (Cancel changes nothing, Yes puts theme and goal back and touches nothing else), and the Settings radios and the top-bar toggle share one state |
+| `App.test.tsx` | 31 | **stage 15:** every sidebar link and every palette command opens a page (a missing route leaves the body empty), and `/settings` shows the Settings page |
 | `components/layout/CommandPalette.test.tsx` | 24 | focus, filtering by label and by keyword, every word must match, no-match message, wrap-around arrows, `aria-activedescendant`, Enter, click, Escape, backdrop, reset to the first result, **focus returns**; and the helpers (`filterCommands`, `titleFor`, every command points at a real page); **stage 15:** Tab stays in the palette |
 | `pages/Home/Home.test.tsx` | 13 | the four tiles, dashes before any quiz, the next-step link, recent quizzes as links, the 14-day strip (labels, singular), material counts, a streak of zero, the open-mistakes count as a link to the notebook, today's quizzes (the last day of the strip) counting towards the daily goal, **links still shown and a calm alert when the backend is down** |
 | `pages/History/History.test.tsx` | 25 | rows, Mixed topics, Review / Retake / Resume links, filters restart from the top, the topic filter hidden if topics fail, both empty states, Load more (appends, hides at the end, failure keeps the list and can retry), **a slow answer for an old filter is ignored, the old list is hidden while loading, and a late Load more is ignored even after going back to the same filter**; **stage 14 (Export CSV):** every matching quiz is fetched in pages of 100 (not just the ten on screen), the chosen filters apply, a server that runs out early cannot loop forever, a failed export keeps the list and the next try works, no button when there is nothing to export |
@@ -420,7 +426,7 @@ backend actually sends that shape (the backend's own response-schema tests cover
 | `lib/dailyGoal.test.ts` | 9 | clamping to whole numbers from 1 to 10 (the limits are pinned as literals), the default, junk and out-of-range saved values, blocked storage on read and on write |
 | `services/mistakesApi.test.ts` | 4 | an empty or missing topic is not sent, a topic is, the practice request is posted as given |
 | `lib/format.test.ts`, `services/dashboardApi.test.ts` | 25, 4 | score bands at their edges, durations, dates, greetings, the Quiz Setup link; empty filters are not sent but an offset of 0 is |
-| `test/accessibility.test.tsx` | 7 | **every form control on seven pages has an accessible name** (History added in stage 13) |
+| `test/accessibility.test.tsx` | 8 | **every form control on eight pages has an accessible name** (History added in stage 13, Settings in stage 15) |
 
 **Testing time.** A self-re-arming timer needs time to pass in small steps, each in its own `act()`, as real time
 does. One big jump in a single `act()` batches the updates and lets the timer tick only once, which looks like a

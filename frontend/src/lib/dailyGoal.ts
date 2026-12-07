@@ -28,3 +28,12 @@ export function writeGoal(goal: number): void {
     // Storage can be full or blocked (private mode). The goal then lasts until the page is closed.
   }
 }
+
+/** Forgets the saved goal, so the default applies again. */
+export function clearGoal(): void {
+  try {
+    window.localStorage.removeItem(GOAL_KEY)
+  } catch {
+    // Nothing to forget if storage is blocked.
+  }
+}

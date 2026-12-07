@@ -7,11 +7,13 @@ import { render, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
+import { ThemeProvider } from '../components/layout/ThemeProvider'
 import { Assistant } from '../pages/Assistant/Assistant'
 import { Coding } from '../pages/Coding/Coding'
 import { Documents } from '../pages/Documents/Documents'
 import { History } from '../pages/History/History'
 import { QuizSetup } from '../pages/QuizSetup/QuizSetup'
+import { Settings } from '../pages/Settings/Settings'
 import { Study } from '../pages/Study/Study'
 import { Tutor } from '../pages/Tutor/Tutor'
 
@@ -53,6 +55,7 @@ const PAGES: [string, () => ReactElement, string][] = [
   ['Tutor', () => <Tutor />, 'Tutor'],
   ['Coding', () => <Coding />, 'Coding'],
   ['History', () => <History />, 'History'],
+  ['Settings', () => <ThemeProvider><Settings /></ThemeProvider>, 'Settings'],
 ]
 
 describe('form controls have accessible names', () => {

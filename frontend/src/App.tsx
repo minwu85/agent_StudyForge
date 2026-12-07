@@ -10,28 +10,37 @@ import { Progress } from './pages/Progress/Progress'
 import { Quiz } from './pages/Quiz/Quiz'
 import { QuizSetup } from './pages/QuizSetup/QuizSetup'
 import { Results } from './pages/Results/Results'
+import { Settings } from './pages/Settings/Settings'
 import { Study } from './pages/Study/Study'
 import { Tutor } from './pages/Tutor/Tutor'
+
+/** Every page, without a router around it, so the route table can be tested with a router of the test's choosing. */
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<Home />} />
+        <Route path="/assistant" element={<Assistant />} />
+        <Route path="/documents" element={<Documents />} />
+        <Route path="/study" element={<Study />} />
+        <Route path="/tutor" element={<Tutor />} />
+        <Route path="/history" element={<History />} />
+        <Route path="/mistakes" element={<Mistakes />} />
+        <Route path="/progress" element={<Progress />} />
+        <Route path="/coding" element={<Coding />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/quiz/setup" element={<QuizSetup />} />
+        <Route path="/quiz/:quizId" element={<Quiz />} />
+        <Route path="/results/:quizId" element={<Results />} />
+      </Route>
+    </Routes>
+  )
+}
 
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/assistant" element={<Assistant />} />
-          <Route path="/documents" element={<Documents />} />
-          <Route path="/study" element={<Study />} />
-          <Route path="/tutor" element={<Tutor />} />
-          <Route path="/history" element={<History />} />
-          <Route path="/mistakes" element={<Mistakes />} />
-          <Route path="/progress" element={<Progress />} />
-          <Route path="/coding" element={<Coding />} />
-          <Route path="/quiz/setup" element={<QuizSetup />} />
-          <Route path="/quiz/:quizId" element={<Quiz />} />
-          <Route path="/results/:quizId" element={<Results />} />
-        </Route>
-      </Routes>
+      <AppRoutes />
     </BrowserRouter>
   )
 }

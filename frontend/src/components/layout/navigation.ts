@@ -8,6 +8,7 @@ import {
   History,
   Home as HomeIcon,
   NotebookPen,
+  Settings as SettingsIcon,
   Sparkles,
   Upload,
   type LucideIcon,
@@ -52,6 +53,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/progress', label: 'Progress', icon: BarChart3, end: false },
     ],
   },
+  { title: 'Preferences', items: [{ to: '/settings', label: 'Settings', icon: SettingsIcon, end: false }] },
 ]
 
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items)
@@ -72,6 +74,7 @@ export const COMMANDS: Command[] = [
   { label: 'Practice my mistakes', to: '/mistakes', icon: NotebookPen, keywords: 'wrong errors notebook review again retry' },
   { label: 'Review my past quizzes', to: '/history', icon: History, keywords: 'retake resume previous old' },
   { label: 'See my weak topics', to: '/progress', icon: BarChart3, keywords: 'memory mistakes recommendation' },
+  { label: 'Change the theme or daily goal', to: '/settings', icon: SettingsIcon, keywords: 'dark light appearance goal preferences reset shortcuts' },
   { label: 'Run code against tests', to: '/coding', icon: Code, keywords: 'python programming sandbox' },
 ]
 

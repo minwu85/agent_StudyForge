@@ -35,10 +35,32 @@ export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme
 }
 
-export function storeTheme(theme: Theme): void {
+/** What the student picked: a theme, or "system" to follow the operating system (nothing stored). */
+export type ThemeChoice = Theme | 'system'
+
+export function storedChoice(): ThemeChoice {
+  return storedTheme() ?? 'system'
+}
+
+/** Remembers a choice. "system" removes the saved value, so the page follows the system again. */
+export function storeThemeChoice(choice: ThemeChoice): void {
   try {
-    window.localStorage.setItem(THEME_KEY, theme)
+    if (choice === 'system') window.localStorage.removeItem(THEME_KEY)
+    else window.localStorage.setItem(THEME_KEY, choice)
   } catch {
     // Blocked storage only means the choice is forgotten on the next visit.
   }
+}
+
+export function resolveChoice(choice: ThemeChoice, system: Theme): Theme {
+  return choice === 'system' ? system : choice
+}
+
+/** Calls back whenever the operating system switches between light and dark; returns a way to stop listening. */
+export function watchSystemTheme(onChange: (theme: Theme) => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => undefined
+  const query = window.matchMedia('(prefers-color-scheme: dark)')
+  const listener = (event: { matches: boolean }) => onChange(event.matches ? 'dark' : 'light')
+  query.addEventListener('change', listener)
+  return () => query.removeEventListener('change', listener)
 }

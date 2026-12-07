@@ -15,6 +15,7 @@ const EXPECTED = [
   ['Coding', '/coding'],
   ['History', '/history'],
   ['Progress', '/progress'],
+  ['Settings', '/settings'],
 ]
 
 function renderAt(path: string) {
@@ -63,11 +64,11 @@ describe('Layout navigation', () => {
     expect(home.className).not.toContain('bg-leaf-100')
   })
 
-  it('groups the sidebar under Learn, Practice and Track headings that are not links', () => {
+  it('groups the sidebar under Learn, Practice, Track and Preferences headings that are not links', () => {
     const { container } = renderAt('/')
     const sidebar = container.querySelector('aside nav') as HTMLElement
 
-    for (const heading of ['Learn', 'Practice', 'Track']) {
+    for (const heading of ['Learn', 'Practice', 'Track', 'Preferences']) {
       expect(within(sidebar).getByText(heading)).toBeInTheDocument()
       expect(within(sidebar).queryByRole('link', { name: heading })).not.toBeInTheDocument()
     }
@@ -79,6 +80,7 @@ describe('Layout navigation', () => {
     ['/quiz/setup', 'Quiz'],
     ['/quiz/12', 'Exam'],
     ['/results/12', 'Results'],
+    ['/settings', 'Settings'],
     ['/nowhere', 'StudyForge'],
   ])('shows the title for %s in the top bar', (path, title) => {
     const { container } = renderAt(path)
