@@ -61,6 +61,12 @@ beforeEach(() => {
 })
 
 describe('Results page', () => {
+  it('has a level-1 heading for screen readers, since the score ring is only a picture', async () => {
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Quiz results' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+
   it('shows the score, the count and the time taken', async () => {
     renderPage()
     expect(await screen.findByText('40%')).toBeInTheDocument()

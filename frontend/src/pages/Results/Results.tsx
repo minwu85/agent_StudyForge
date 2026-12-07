@@ -80,6 +80,8 @@ export function Results() {
 
   return (
     <div>
+      {/* The score ring is the visual title; this gives screen-reader users a level-1 heading to land on. */}
+      <h1 className="sr-only">Quiz results</h1>
       <div className="rounded-xl border border-stone-200 bg-white p-8 text-center">
         <ScoreRing percentage={summary.score_percentage} />
         <p className="mt-4 text-stone-700">

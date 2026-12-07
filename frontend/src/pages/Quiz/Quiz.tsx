@@ -136,6 +136,8 @@ export function Quiz() {
 
   return (
     <div>
+      {/* The exam has no visible title, but screen-reader users move between pages by headings. */}
+      <h1 className="sr-only">{quiz.topic ? `Quiz: ${quiz.topic}` : 'Quiz'}</h1>
       {submitError && (
         <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {submitError}

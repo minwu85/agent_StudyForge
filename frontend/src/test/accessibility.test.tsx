@@ -1,7 +1,8 @@
 /**
  * Every form control on every page needs a name a screen reader can announce. A `placeholder` is not a name,
  * and a `<label>` that isn't linked to its field doesn't count. Written after Quiz Setup turned out to have
- * seven unlinked labels; this keeps the whole class of mistake from coming back.
+ * seven unlinked labels; this keeps the whole class of mistake from coming back. The same pages are also checked
+ * for exactly one level-1 heading, which is what a screen reader jumps to first.
  */
 import { render, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
@@ -44,6 +45,7 @@ vi.mock('../services/codingApi', () => ({
   getCodingStatus: vi.fn(async () => ({ enabled: true })),
   getCodingQuestions: vi.fn(async () => [problem]),
   getCodingQuestion: vi.fn(async () => problem),
+  getCodingSubmissions: vi.fn(async () => []),
   submitCode: vi.fn(),
 }))
 
@@ -57,6 +59,14 @@ const PAGES: [string, () => ReactElement, string][] = [
   ['History', () => <History />, 'History'],
   ['Settings', () => <ThemeProvider><Settings /></ThemeProvider>, 'Settings'],
 ]
+
+describe('every page has exactly one level-1 heading', () => {
+  it.each(PAGES)('%s', async (_name, page, readyText) => {
+    const { findAllByText, findAllByRole } = render(<MemoryRouter>{page()}</MemoryRouter>)
+    await findAllByText(readyText)
+    expect(await findAllByRole('heading', { level: 1 }), `level-1 headings in ${_name}`).toHaveLength(1)
+  })
+})
 
 describe('form controls have accessible names', () => {
   it.each(PAGES)('%s', async (_name, page, readyText) => {

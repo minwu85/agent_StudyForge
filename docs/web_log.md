@@ -29,6 +29,34 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.18 - Every page has a heading for screen readers (2026-12-07)
+
+Tag `web-v0.1.18` | Commit: the one this tag points at (also `v0.15.4`) | Ships with `v0.15.4` | Verified: 406 frontend tests, `tsc`, `oxlint`, 8 injected bugs, all caught; a debug pass over every page in the browser (see below)
+
+### Main change
+- The exam page and the results page now have a **level-1 heading**, visually hidden so the layout does not change:
+  "Quiz: <topic>" (or "Quiz") and "Quiz results". Every other page already had a visible one.
+- A new sweep test checks that each page it renders has **exactly one** level-1 heading.
+
+### The debug pass
+An exploratory pass over all 14 routes against the real API (SQLite), at 375 px and at desktop width:
+
+| Check | Result |
+| --- | --- |
+| Horizontal overflow at 375 px (every route, including a quiz, a result and a path that is not a page) | None |
+| Failed requests while walking every page | None; every call returned 200 (each is made twice in development because React StrictMode runs effects twice, which does not happen in the production build) |
+| React warnings in the console | None |
+| Headings on every page | **Two pages had no level-1 heading** (below) |
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| **Bug:** `/quiz/:id` had no heading of any kind and `/results/:id` started at level 2, so a screen-reader user moving by headings found nothing to land on | A hidden `h1` (`sr-only`) on each. Tests: the topic in the exam heading, the plain "Quiz" fallback when a quiz has no single topic, one level-1 heading on Results |
+| A one-off check would not stop the next page from forgetting | The accessibility sweep (it already renders eight pages for the form-control check) now also asserts one level-1 heading per page. Mutations: a level-2 heading, a second level-1 heading, a removed heading were all caught |
+| **Latent test gap:** the sweep's mock of the coding API did not have the new past-attempts call (0.1.17), and the sweep still passed, because the page quietly shows "could not load" when a call throws | Added the call to the mock. The lesson is the same as before: a passing test can be passing for a reason that is not the one you meant |
+
+---
+
 ## 0.1.17 - Past attempts on the Coding page (2026-12-07)
 
 Tag `web-v0.1.17` | Commit: the one this tag points at (also `v0.15.3`) | Ships with `v0.15.3` | Verified: 395 frontend tests, `tsc`, `oxlint`, 15 injected bugs, all caught in the end (12 in the first run; the 3 that slipped through led to new tests); checked in the browser against the real API with code execution on (a wrong run, a right run, switching problems)

@@ -65,6 +65,17 @@ afterEach(() => {
 })
 
 describe('Quiz page', () => {
+  it('has a level-1 heading for screen readers that names the quiz topic', async () => {
+    renderQuiz()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Quiz: Databases' })).toBeInTheDocument()
+  })
+
+  it('has a plain "Quiz" heading when the quiz covers no single topic', async () => {
+    getQuiz.mockResolvedValue(makeQuiz({ topic: null }))
+    renderQuiz()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Quiz' })).toBeInTheDocument()
+  })
+
   it('shows the first question with its four options', async () => {
     renderQuiz()
 
