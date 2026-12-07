@@ -106,9 +106,9 @@ export function Progress() {
           <ul className="space-y-2">
             {memory.recent_mistakes.map((m, i) => (
               <li key={i} className="text-sm text-stone-700 border-b border-stone-100 last:border-0 pb-2 last:pb-0">
-                <span className="text-stone-400 mr-2">{m.topic}</span>
+                <span className="text-stone-500 mr-2">{m.topic}</span>
                 {m.question_text}
-                <span className="ml-2 text-stone-400">
+                <span className="ml-2 text-stone-500">
                   (picked {m.selected_answer ?? '—'}, correct was {m.correct_answer})
                 </span>
               </li>

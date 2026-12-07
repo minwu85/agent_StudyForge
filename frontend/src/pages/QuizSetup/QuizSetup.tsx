@@ -253,7 +253,7 @@ export function QuizSetup() {
                   />
                   <span>
                     Week {w.week_number}: {w.title}{' '}
-                    <span className="text-stone-400">({w.question_count})</span>
+                    <span className="text-stone-500">({w.question_count})</span>
                   </span>
                 </label>
               ))}

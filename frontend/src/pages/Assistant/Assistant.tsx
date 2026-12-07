@@ -145,7 +145,7 @@ function ExchangeView({ exchange }: { exchange: Exchange }) {
             {response.steps.map((s) => (
               <li key={s.step_order} className={s.ok ? '' : 'text-red-600'}>
                 {s.step_order}. <span className="font-medium">{s.kind}</span> · {s.name} · {s.duration_ms} ms
-                {s.detail && <span className="text-stone-400"> · {s.detail}</span>}
+                {s.detail && <span className="text-stone-500"> · {s.detail}</span>}
               </li>
             ))}
           </ol>

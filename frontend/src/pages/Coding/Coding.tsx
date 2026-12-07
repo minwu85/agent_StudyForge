@@ -35,7 +35,7 @@ function CaseRow({ result, functionName }: { result: CaseResult; functionName: s
   if (!result.ran) {
     return (
       <li className="flex items-baseline gap-2 text-sm">
-        <span className="w-14 shrink-0 font-medium text-stone-400">Not run</span>
+        <span className="w-14 shrink-0 font-medium text-stone-500">Not run</span>
         <span className="text-stone-500">
           {result.visible ? call(functionName, result.args ?? []) : `Hidden test ${result.index + 1}`}
         </span>
@@ -60,7 +60,7 @@ function CaseRow({ result, functionName }: { result: CaseResult; functionName: s
       <span className={`w-10 shrink-0 font-medium ${tone}`}>{label}</span>
       <span className="font-mono text-xs text-stone-700 break-all">
         {call(functionName, result.args ?? [])} {result.error ? `raised ${result.error}` : `returned ${show(result.got)}`}
-        {!result.ok && !result.error && <span className="text-stone-400"> (expected {show(result.expected)})</span>}
+        {!result.ok && !result.error && <span className="text-stone-500"> (expected {show(result.expected)})</span>}
       </span>
     </li>
   )
@@ -224,7 +224,7 @@ export function Coding() {
                 >
                   Reset to starter code
                 </button>
-                <span className="text-xs text-stone-400">Tab indents, Shift+Tab leaves the editor</span>
+                <span className="text-xs text-stone-500">Tab indents, Shift+Tab leaves the editor</span>
               </div>
             </div>
 
@@ -237,7 +237,7 @@ export function Coding() {
                   <span className="text-sm text-stone-700">
                     {result.passed} of {result.total} tests passed
                   </span>
-                  <span className="text-xs text-stone-400">{result.duration_ms} ms</span>
+                  <span className="text-xs text-stone-500">{result.duration_ms} ms</span>
                 </div>
                 <p className="mt-3 text-sm text-stone-800">{result.feedback}</p>
 

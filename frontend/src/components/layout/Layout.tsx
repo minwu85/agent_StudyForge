@@ -34,7 +34,7 @@ function SearchButton({ onClick, className = '' }: { onClick: () => void; classN
     >
       <Search className="h-4 w-4" aria-hidden="true" />
       <span className="hidden sm:inline">Search</span>
-      <kbd className="hidden sm:inline rounded border border-stone-200 px-1.5 py-0.5 text-[10px] text-stone-400">
+      <kbd className="hidden sm:inline rounded border border-stone-200 px-1.5 py-0.5 text-[10px] text-stone-500">
         {SHORTCUT}
       </kbd>
     </button>
@@ -81,7 +81,7 @@ export function Layout() {
           {NAV_GROUPS.map((group) => (
             <div key={group.title ?? 'home'} className="space-y-1">
               {group.title && (
-                <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+                <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                   {group.title}
                 </p>
               )}

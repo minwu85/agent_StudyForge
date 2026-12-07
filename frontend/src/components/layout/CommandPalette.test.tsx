@@ -28,6 +28,17 @@ describe('CommandPalette', () => {
     expect(screen.getAllByRole('option')).toHaveLength(COMMANDS.length)
   })
 
+  it('keeps Tab inside the palette, so focus cannot wander to the page behind it', async () => {
+    const user = userEvent.setup()
+    renderPalette()
+    const box = screen.getByRole('combobox', { name: 'Search pages and actions' })
+
+    await user.tab()
+    expect(box).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(box).toHaveFocus()
+  })
+
   it('narrows the list as you type, matching the label', async () => {
     const user = userEvent.setup()
     renderPalette()

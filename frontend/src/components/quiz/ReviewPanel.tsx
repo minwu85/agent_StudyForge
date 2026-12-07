@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { trapTab } from '../../lib/focusTrap'
 
 export interface ReviewItem {
   number: number
@@ -59,6 +60,7 @@ export function ReviewPanel({
         aria-modal="true"
         aria-label="Review your answers"
         onKeyDown={(e) => {
+          trapTab(e, e.currentTarget)
           if (e.key === 'Escape') {
             e.stopPropagation()
             onBack()
@@ -89,7 +91,7 @@ export function ReviewPanel({
           <button
             onClick={onSubmit}
             disabled={submitting}
-            className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
           >
             {submitting
               ? 'Submitting…'

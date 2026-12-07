@@ -2,7 +2,7 @@ import type { TopicAccuracy } from '../../types/Progress'
 
 export function TopicAccuracyBars({ data }: { data: TopicAccuracy[] }) {
   if (data.length === 0) {
-    return <p className="text-sm text-stone-400">No answered questions yet.</p>
+    return <p className="text-sm text-stone-500">No answered questions yet.</p>
   }
 
   return (
@@ -12,7 +12,7 @@ export function TopicAccuracyBars({ data }: { data: TopicAccuracy[] }) {
           <div className="flex items-center justify-between text-sm mb-1">
             <span className="text-stone-700">{t.topic}</span>
             <span className="text-stone-500">
-              {t.accuracy_percentage}% <span className="text-stone-400">({t.attempts})</span>
+              {t.accuracy_percentage}% <span className="text-stone-500">({t.attempts})</span>
             </span>
           </div>
           <div className="h-2 rounded-full bg-stone-100 overflow-hidden">

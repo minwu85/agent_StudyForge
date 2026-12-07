@@ -127,7 +127,7 @@ export function Documents() {
         </form>
 
         <div className="mt-6 space-y-3">
-          {documents.length === 0 && <p className="text-sm text-stone-400">No documents uploaded yet.</p>}
+          {documents.length === 0 && <p className="text-sm text-stone-500">No documents uploaded yet.</p>}
           {documents.map((doc) => (
             <div
               key={doc.id}
@@ -139,7 +139,7 @@ export function Documents() {
                   {doc.page_count ?? '?'} page{doc.page_count === 1 ? '' : 's'} · {doc.chunk_count} chunk
                   {doc.chunk_count === 1 ? '' : 's'}
                   {doc.pages_needing_ocr > 0 && (
-                    <span className="text-amber-600"> · {doc.pages_needing_ocr} scanned page(s) skipped (OCR not implemented yet)</span>
+                    <span className="text-amber-700"> · {doc.pages_needing_ocr} scanned page(s) skipped (OCR not implemented yet)</span>
                   )}
                   {doc.status === 'failed' && doc.error_message && (
                     <span className="text-red-600"> · {doc.error_message}</span>
@@ -148,7 +148,7 @@ export function Documents() {
               </div>
               <div className="flex items-center gap-3">
                 <span className={`rounded px-2 py-1 text-xs font-medium ${STATUS_STYLES[doc.status]}`}>{doc.status}</span>
-                <button onClick={() => handleDelete(doc.id)} className="text-xs text-stone-400 hover:text-red-600">
+                <button onClick={() => handleDelete(doc.id)} className="text-xs text-stone-500 hover:text-red-600">
                   Delete
                 </button>
               </div>
@@ -179,7 +179,7 @@ export function Documents() {
 
         {results && (
           <div className="mt-4 space-y-3">
-            {results.length === 0 && <p className="text-sm text-stone-400">No matches found.</p>}
+            {results.length === 0 && <p className="text-sm text-stone-500">No matches found.</p>}
             {results.map((r, i) => (
               <div key={i} className="rounded-lg border border-stone-200 bg-white p-4">
                 <div className="flex items-center justify-between text-xs text-stone-500 mb-2">

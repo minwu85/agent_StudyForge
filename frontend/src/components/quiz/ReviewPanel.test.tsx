@@ -74,6 +74,25 @@ describe('ReviewPanel', () => {
     expect(props.onBack).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps Tab inside the dialog, wrapping from the last control to the first and back', async () => {
+    const user = userEvent.setup()
+    setup()
+    const back = screen.getByRole('button', { name: 'Back to exam' })
+    const submit = screen.getByRole('button', { name: /^Submit with/ })
+    const firstJump = screen.getAllByRole('button', { name: /^Go to question/ })[0]
+
+    submit.focus()
+    await user.tab()
+    expect(firstJump).toHaveFocus() // wrapped to the first control in the dialog
+
+    await user.tab({ shift: true })
+    expect(submit).toHaveFocus() // and back round to the last
+
+    back.focus()
+    await user.tab()
+    expect(submit).toHaveFocus() // an ordinary Tab still moves on inside the dialog
+  })
+
   it('moves focus to "Back to exam" on open, and gives it back to the opener on close', async () => {
     const user = userEvent.setup()
     function Host() {

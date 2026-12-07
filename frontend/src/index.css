@@ -17,6 +17,15 @@ body {
   @apply bg-stone-50 text-stone-900;
 }
 
+/* A visible ring for keyboard users (a mouse click does not trigger :focus-visible). */
+:focus-visible {
+  outline: 2px solid var(--color-leaf-600);
+  outline-offset: 2px;
+}
+[data-theme='dark'] :focus-visible {
+  outline-color: #8fb66d;
+}
+
 /*
  * Dark mode. The components are written against the light scales, so dark mode redefines the scales themselves:
  * stone runs from near-white to near-black, so the same classes read correctly with no per-component edits. The few
@@ -90,4 +99,7 @@ body {
 }
 [data-theme='dark'] .text-emerald-700 {
   color: #6ee7b7;
+}
+[data-theme='dark'] .text-leaf-600 {
+  color: #8fb66d;
 }

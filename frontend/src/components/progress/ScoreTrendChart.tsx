@@ -6,7 +6,7 @@ const PADDING = 24
 
 export function ScoreTrendChart({ points }: { points: ScoreTrendPoint[] }) {
   if (points.length === 0) {
-    return <p className="text-sm text-stone-400">No completed quizzes yet.</p>
+    return <p className="text-sm text-stone-500">No completed quizzes yet.</p>
   }
 
   const innerWidth = WIDTH - PADDING * 2

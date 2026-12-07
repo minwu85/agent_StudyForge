@@ -29,6 +29,33 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.14 - Readable text, visible focus, trapped dialogs (2026-12-07)
+
+Tag `web-v0.1.14` | Commit: the one this tag points at (also `v0.15`) | Ships with `v0.15` | Verified: 319 frontend tests, `tsc`, `oxlint`, 20 injected bugs, all caught in the end (18 in the first run, of which 4 slipped through and led to new tests; 2 more were added after the scanner was extracted); focus ring checked in the browser
+
+### Main change
+- **An automated contrast check** (`src/test/contrast.test.ts`). It reads Tailwind's own colour file and `index.css`,
+  finds every class string in the app that sets a text colour, works out the background it sits on, and checks WCAG AA
+  (4.5:1, or 3:1 for large text) in **both** the light and the dark theme. It found real problems on its first run
+  (below), which are fixed here.
+- **A visible keyboard focus ring** on every control (`:focus-visible`, leaf green; lighter in dark mode). A mouse click
+  does not show it.
+- **Dialogs trap Tab**: in the review dialog and the command palette, Tab and Shift+Tab wrap inside the dialog
+  instead of leaving it for the page behind (`lib/focusTrap.ts`).
+- `@types/node` is now a declared dev dependency (the contrast test reads the CSS files from disk).
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| "Faint text" had been on the backlog since 0.1.7 with no way to find it all | The test finds it for me. **Real failures on the first run:** `text-stone-400` was **2.5:1** on white in 19 places (and 3.7:1 in dark mode); the green "Submit" buttons were white on `emerald-600` at **3.7:1**; the "scanned page(s) skipped" note was `amber-600` at **3.1:1**; and in dark mode the `leaf-600` icons were **3.4:1** |
+| Fixing the findings | Faint text is now `stone-500` (4.8:1); the Submit buttons are `emerald-700` (white on it is 5.5:1) with an `emerald-800` hover; the note is `amber-700`; in dark mode `.text-leaf-600` is overridden to a lighter green, leaving green *buttons* alone |
+| The test itself could be wrong | The colour maths is pinned to published WCAG values (`#777` on white is 4.48:1, `#767676` is 4.54:1, pure red 4:1, pure blue 8.59:1, `#333` 12.63:1). Mutation checks found my first tests missed a swapped red/blue weight and a wrong gamma knee, so those reference values were added |
+| The class scanner was embedded in the test and untestable | Extracted to `test/classScan.ts` with its own tests. A mutation showed its "ignore `hover:` classes" filter was dead code (the patterns already start at `text-`), so the filter was removed instead of tested |
+| Importing the CSS with `?raw` returned an empty string under Vitest (`css: false`) | Read the two CSS files with `node:fs`; added `@types/node` and `"node"` to `tsconfig.app.json` types |
+| Review dialog and palette let Tab escape to the page behind (backlog 21) | `trapTab` wraps from the last control to the first and back, pulls stray focus in, skips disabled buttons, and does nothing for other keys; 6 unit tests plus one in each dialog; 6 mutations caught |
+
+---
+
 ## 0.1.13 - Dark mode and a sticky sidebar (2026-12-04)
 
 Tag `web-v0.1.13` | Commit: the one this tag points at (also `v0.14.4`) | Ships with `v0.14.4` | Verified: 296 frontend tests, `tsc`, `oxlint`, build, 5 injected bugs caught; looked at in the browser against the real API on SQLite (Home, Mistakes, the exam with the review panel, Results, History, Documents, and Home at 375 px with no horizontal scroll)

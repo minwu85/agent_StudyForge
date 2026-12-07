@@ -132,6 +132,7 @@ frontend/src/
 ├── lib/
 │   ├── format.ts             formatDate, formatDuration, scoreBand (70 / 40), greeting, quizSetupLink
 │   ├── dailyGoal.ts          the saved daily quiz goal (1 to 10, localStorage, safe when storage is blocked)
+│   ├── focusTrap.ts          trapTab: keeps Tab inside a dialog (review dialog and command palette, stage 15)
 │   ├── theme.ts              light or dark: the saved choice, else the system's; applied as data-theme on the page root
 │   └── csv.ts                csvCell (quotes, and formulas defused), historyToCsv, downloadTextFile (UTF-8 with a byte-order mark)
 └── hooks/
@@ -380,7 +381,7 @@ local development beyond what's already in `backend/.env.example`.
 cd frontend
 npx tsc -b --noEmit     # type-check (strict, noUnusedLocals, noUnusedParameters)
 npm run lint            # oxlint, config in .oxlintrc.json; the project is warning-free
-npm test                # vitest run: 296 tests, no browser and no backend needed
+npm test                # vitest run: 319 tests, no browser and no backend needed
 npm run build           # tsc -b && vite build: the production bundle
 ```
 
@@ -399,7 +400,9 @@ backend actually sends that shape (the backend's own response-schema tests cover
 | --- | --- | --- |
 | `hooks/useTimer.test.ts` | 15 | countdown, one `onExpire`, no limit, a limit arriving late, **wall-clock deadline (a throttled hidden tab can't slow the exam)**, catch-up on `visibilitychange`, unmount cleanup, latest callback; `formatSeconds` |
 | `pages/Quiz/Quiz.test.tsx` | 21 | answers and flags submitted, redirect when already submitted, **a failed submit keeps the exam and answers and allows retry**, auto-submit exactly once at expiry, red timer; **stage 13:** A to D, arrows (no running off either end), F, no shortcuts with Ctrl/Cmd/Alt or in a text box, the progress bar, listener removed on unmount; **stage 14 (review panel):** no panel when everything is answered and nothing is flagged, a panel when anything is unanswered or only flagged, the header button opens it at any time, a jump button goes to that question and closes it, Back and Escape close it and answer/navigation shortcuts do nothing while it is open, a failed submit closes it so the alert shows |
-| `components/quiz/ReviewPanel.test.tsx` | 8 | the counts, separate Unanswered and Flagged jump lists, "Submit now" versus "Submit with N unanswered", the all-clear message, disabled while submitting, Back and Escape, **focus moves to "Back to exam" and returns to the opener** |
+| `components/quiz/ReviewPanel.test.tsx` | 9 | the counts, separate Unanswered and Flagged jump lists, "Submit now" versus "Submit with N unanswered", the all-clear message, disabled while submitting, Back and Escape, **focus moves to "Back to exam" and returns to the opener**, Tab wraps inside the dialog |
+| `lib/focusTrap.test.ts` | 6 | wraps last to first and first to last, leaves Tab alone in the middle, pulls stray focus in, skips disabled controls, an empty dialog keeps focus, other keys ignored |
+| `test/contrast.test.ts`, `test/classScan.test.ts` | 8, 7 | **stage 15:** every text colour in every component is WCAG AA on its background in the light and the dark theme (the colour maths is pinned to published reference values); the class scanner reads the colours of one class string (variants ignored, opacity backgrounds, large text) |
 | `pages/Tutor/Tutor.test.tsx` | 14 | start, week selection, correct and wrong feedback, difficulty up and down wording, **errors stay inline (web 0.1.4)**, hints, end of session |
 | `pages/Coding/Coding.test.tsx` | 14 | disabled note, results with visible and hidden tests, **"Not run" rows**, timeout and output, Tab and Shift+Tab, reset, and **late responses are ignored** |
 | `pages/QuizSetup/QuizSetup.test.tsx` | 12 | defaults, weeks, **pre-fill from a link, an unknown topic falls back to "Any topic", the count never exceeds what exists**, the Quiz Agent panel |
@@ -407,7 +410,7 @@ backend actually sends that shape (the backend's own response-schema tests cover
 | `pages/Progress/Progress.test.tsx` | 7 | stats, trend points, empty states, memory panel and its practice link, a failing memory call doesn't hide the page |
 | `components/layout/Layout.test.tsx` | 27 | every page linked in order in both bars (History and Mistakes included); correct highlight; group headings are not links; the top-bar title per route; Ctrl+K and Cmd+K open the palette, a plain `k` does not, the button opens it, and picking a page goes there; **stage 14:** the theme toggle starts from the saved theme, flips, remembers the choice, and both the desktop and mobile buttons stay in step |
 | `lib/theme.test.ts` | 6 | follows the system until a choice is saved, a saved choice beats the system either way round, a junk saved value is ignored, blocked storage, applying to the page root |
-| `components/layout/CommandPalette.test.tsx` | 23 | focus, filtering by label and by keyword, every word must match, no-match message, wrap-around arrows, `aria-activedescendant`, Enter, click, Escape, backdrop, reset to the first result, **focus returns**; and the helpers (`filterCommands`, `titleFor`, every command points at a real page) |
+| `components/layout/CommandPalette.test.tsx` | 24 | focus, filtering by label and by keyword, every word must match, no-match message, wrap-around arrows, `aria-activedescendant`, Enter, click, Escape, backdrop, reset to the first result, **focus returns**; and the helpers (`filterCommands`, `titleFor`, every command points at a real page); **stage 15:** Tab stays in the palette |
 | `pages/Home/Home.test.tsx` | 13 | the four tiles, dashes before any quiz, the next-step link, recent quizzes as links, the 14-day strip (labels, singular), material counts, a streak of zero, the open-mistakes count as a link to the notebook, today's quizzes (the last day of the strip) counting towards the daily goal, **links still shown and a calm alert when the backend is down** |
 | `pages/History/History.test.tsx` | 25 | rows, Mixed topics, Review / Retake / Resume links, filters restart from the top, the topic filter hidden if topics fail, both empty states, Load more (appends, hides at the end, failure keeps the list and can retry), **a slow answer for an old filter is ignored, the old list is hidden while loading, and a late Load more is ignored even after going back to the same filter**; **stage 14 (Export CSV):** every matching quiz is fetched in pages of 100 (not just the ten on screen), the chosen filters apply, a server that runs out early cannot loop forever, a failed export keeps the list and the next try works, no button when there is nothing to export |
 | `lib/csv.test.ts` | 8 | plain cells, quoting commas, quotes and line breaks, **text that starts with = + - or @ is defused so a spreadsheet will not run it as a formula** while negative numbers are left alone, the header and rows (empty cells for nulls, "Mixed topics"), the download's file name, byte-order mark (checked on the raw bytes) and cleanup |

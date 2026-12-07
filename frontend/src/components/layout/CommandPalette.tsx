@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { trapTab } from '../../lib/focusTrap'
 import { filterCommands } from './navigation'
 
 /**
@@ -29,7 +30,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     navigate(command.to)
   }
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
+  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    trapTab(e, e.currentTarget)
     if (e.key === 'Escape') {
       e.preventDefault()
       onClose()
@@ -60,7 +62,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         onKeyDown={onKeyDown}
       >
         <div className="flex items-center gap-2 border-b border-stone-100 px-4">
-          <Search className="h-4 w-4 text-stone-400" aria-hidden="true" />
+          <Search className="h-4 w-4 text-stone-500" aria-hidden="true" />
           <input
             ref={inputRef}
             role="combobox"
@@ -76,11 +78,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             placeholder="Where do you want to go?"
             className="w-full py-3 text-sm outline-none"
           />
-          <kbd className="rounded border border-stone-200 px-1.5 py-0.5 text-[10px] text-stone-400">Esc</kbd>
+          <kbd className="rounded border border-stone-200 px-1.5 py-0.5 text-[10px] text-stone-500">Esc</kbd>
         </div>
 
         <ul id="command-list" role="listbox" aria-label="Results" className="max-h-72 overflow-y-auto p-2">
-          {results.length === 0 && <li className="px-3 py-6 text-center text-sm text-stone-400">Nothing matches “{query}”.</li>}
+          {results.length === 0 && <li className="px-3 py-6 text-center text-sm text-stone-500">Nothing matches “{query}”.</li>}
           {results.map((command, index) => {
             const Icon = command.icon
             return (
