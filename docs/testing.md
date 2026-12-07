@@ -69,6 +69,7 @@ The ledger:
 | --- | --- | --- | --- | --- | --- |
 | `v0.15.4` | **full** | 395 | 406 | **801** | last full run before the policy |
 | `v0.16` | docs only | n/a | n/a | n/a | this policy and [topics.md](topics.md); no code |
+| `v0.16.1` | targeted | +5 | n/a | 801 + 5 | the topic overview endpoint: `test_topics_flow.py` (5), plus `test_quiz_flow.py` and `test_response_schemas.py` re-run (21 in all, passing) |
 | `v0.20` | **full** (planned) | | | | the next full run; rows for steps in between are added as each step ships |
 
 The table is updated in the same commit as each step, and the figures in the README and `progress.md` quote this

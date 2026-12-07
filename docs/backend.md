@@ -683,6 +683,22 @@ Ordering of attempts uses the quiz's completion time, then the quiz id, so two q
 still have a defined "latest". The dashboard gained `open_mistakes` and a `review_mistakes` next step (after
 `practice_weak`, before `keep_going`). `open_mistake_states` is a pure function with its own unit tests.
 
+## Topic overview (stage 16)
+
+`GET /api/questions/topics/overview` answers "what is in this topic?" for the **Topics** page. It is one query (every
+question joined to its week) grouped in Python, like `list_topics`; there is no new table.
+
+| Field | Rule |
+| --- | --- |
+| `topic`, `question_count` | one entry per topic label, alphabetical |
+| `by_difficulty` | `{easy, medium, hard}`; a level with no questions is `0`, never missing, so the client can draw all three |
+| `weeks` | the distinct weeks the topic's questions sit in, in week order (the built-in bank has exactly one per topic, a topic made from uploaded material may have several) |
+| `from_documents` | questions with a `source_document_id`, i.e. generated from an uploaded document; deleting the document sets that to null, so this counts only questions whose document still exists |
+| `samples` | the question text of the three lowest-numbered questions, so the list is stable between calls. **Never the options, the answer or the explanation**: a student could otherwise read answers before taking a quiz |
+
+Tested in `test_topics_flow.py` (5): the counts per difficulty, the weeks, the samples and the absence of answers, the
+document count after a real generate-questions call, and a topic spread over two weeks.
+
 ## Why answers are never sent to the client mid-quiz
 
 `QuestionPublic` (used while a quiz is `in_progress`) omits `correct_answer` and `explanation`.
@@ -703,6 +719,7 @@ frontend never computes or trusts a score itself.
 | DELETE | `/api/documents/{id}`         | Delete a document, its chunks (cascade), and its file on disk |
 | POST   | `/api/documents/search`       | Semantic search: `{query, course_id?, top_k?}` → nearest chunks by cosine similarity, no LLM |
 | GET    | `/api/questions/topics`       | Topics with question counts + available difficulties |
+| GET    | `/api/questions/topics/overview` | Per topic: count, count by difficulty, the weeks it sits in, how many questions came from uploaded documents, and up to three sample question texts (stage 16) |
 | POST   | `/api/quizzes`                | Create a quiz (random question selection by topic/difficulty/week_ids filters) |
 | POST   | `/api/quizzes/generate-questions` | Quiz Agent: `{course_id, week_ids?, topic?, difficulty, question_count}` → generates cloze questions from uploaded documents, runs them through the rule-based evaluation agent, stores accepted ones |
 | GET    | `/api/quizzes/{id}`           | Fetch a quiz (answers hidden until completed)         |

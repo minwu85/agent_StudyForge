@@ -1,6 +1,9 @@
+from dataclasses import dataclass
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.models.course import Week
 from app.models.question import Difficulty, Question
 
 
@@ -19,6 +22,41 @@ def list_topics(db: Session) -> list[tuple[str, int, list[Difficulty]]]:
         (topic, data["count"], sorted(data["difficulties"], key=lambda d: d.value))
         for topic, data in topics.items()
     ]
+
+
+@dataclass
+class TopicOverviewData:
+    topic: str
+    question_count: int
+    by_difficulty: dict[str, int]
+    weeks: list[Week]
+    from_documents: int
+    samples: list[str]
+
+
+def topic_overview(db: Session, sample_size: int = 3) -> list[TopicOverviewData]:
+    """One entry per topic, alphabetical. Samples are the lowest-numbered questions, so they do not change between calls."""
+    rows = db.execute(
+        select(Question, Week).join(Week, Question.week_id == Week.id).order_by(Question.topic, Question.id)
+    ).all()
+
+    topics: dict[str, TopicOverviewData] = {}
+    for question, week in rows:
+        entry = topics.setdefault(
+            question.topic, TopicOverviewData(question.topic, 0, {d.value: 0 for d in Difficulty}, [], 0, [])
+        )
+        entry.question_count += 1
+        entry.by_difficulty[question.difficulty.value] += 1
+        if all(week.id != seen.id for seen in entry.weeks):
+            entry.weeks.append(week)
+        if question.source_document_id is not None:
+            entry.from_documents += 1
+        if len(entry.samples) < sample_size:
+            entry.samples.append(question.question_text)
+
+    for entry in topics.values():
+        entry.weeks.sort(key=lambda week: week.week_number)
+    return list(topics.values())
 
 
 def random_questions(
