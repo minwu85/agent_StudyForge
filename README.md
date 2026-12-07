@@ -5,6 +5,9 @@ AI-generated quizzes, exam simulations, and a personalised tutor. See
 [docs/roadmap.md](docs/roadmap.md) for the full long-term vision (agents, RAG, OCR, memory,
 adaptive learning); this README covers what's actually built right now.
 
+<img width="560" height="420" alt="image" src="https://github.com/user-attachments/assets/dd7b757c-4d2e-47f9-a3d9-16c93d7400c9" />
+
+
 ## Status: all ten roadmap stages built (v0.10) + database-backed tests (v0.11) + frontend tests (v0.12) + a dashboard, history and keyboard navigation (v0.13) + a mistakes notebook, review panel, daily goal, CSV export and dark mode (v0.14 to v0.14.4) + accessibility checks, a Settings page, a 404 page, Coding history and a debug pass (v0.15 to v0.15.4); not yet run on Postgres
 
 A working quiz app, a full RAG pipeline, three agents behind an orchestrator and tool registry, and an
