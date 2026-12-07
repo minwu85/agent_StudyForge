@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as codingApi from '../../services/codingApi'
-import type { CodeSubmission, CodingQuestionPublic } from '../../types/Coding'
+import type { CodeSubmission, CodingQuestionPublic, SubmissionHistoryItem } from '../../types/Coding'
 import { Coding } from './Coding'
 
 vi.mock('../../services/codingApi', () => ({
@@ -11,12 +11,14 @@ vi.mock('../../services/codingApi', () => ({
   getCodingQuestions: vi.fn(),
   getCodingQuestion: vi.fn(),
   submitCode: vi.fn(),
+  getCodingSubmissions: vi.fn(),
 }))
 
 const getCodingStatus = vi.mocked(codingApi.getCodingStatus)
 const getCodingQuestions = vi.mocked(codingApi.getCodingQuestions)
 const getCodingQuestion = vi.mocked(codingApi.getCodingQuestion)
 const submitCode = vi.mocked(codingApi.submitCode)
+const getCodingSubmissions = vi.mocked(codingApi.getCodingSubmissions)
 
 const SUM_EVEN: CodingQuestionPublic = {
   id: 1,
@@ -61,8 +63,12 @@ const submission = (overrides: Partial<CodeSubmission> = {}): CodeSubmission => 
 
 const deferred = <T,>() => {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((r) => (resolve = r))
-  return { promise, resolve }
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
 }
 
 beforeEach(() => {
@@ -70,6 +76,7 @@ beforeEach(() => {
   getCodingQuestions.mockReset().mockResolvedValue([SUM_EVEN, PALINDROME])
   getCodingQuestion.mockReset().mockImplementation(async (id) => (id === 1 ? SUM_EVEN : PALINDROME))
   submitCode.mockReset().mockResolvedValue(submission())
+  getCodingSubmissions.mockReset().mockResolvedValue([])
 })
 
 afterEach(() => vi.restoreAllMocks())
@@ -296,5 +303,187 @@ describe('Coding page: late responses', () => {
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.getByText('Write is_palindrome(text).')).toBeInTheDocument()
     expect(editor().value).toBe(PALINDROME.starter_code)
+  })
+})
+
+const attempt = (overrides: Partial<SubmissionHistoryItem> = {}): SubmissionHistoryItem => ({
+  id: 1,
+  status: 'passed',
+  passed: 3,
+  total: 3,
+  feedback: 'All 3 tests passed.',
+  duration_ms: 40,
+  created_at: '2026-12-01T12:00:00Z',
+  ...overrides,
+})
+
+const attemptsPanel = () => screen.getByRole('region', { name: 'Past attempts' })
+
+describe('Coding page: past attempts', () => {
+  it('lists the earlier attempts at the problem, newest first as the server sends them', async () => {
+    getCodingSubmissions.mockResolvedValue([
+      attempt({ id: 3, status: 'passed', passed: 3, total: 3 }),
+      attempt({ id: 2, status: 'failed', passed: 1, total: 3 }),
+      attempt({ id: 1, status: 'timeout', passed: 0, total: 3 }),
+    ])
+    await renderPage()
+
+    const panel = within(await screen.findByRole('region', { name: 'Past attempts' }))
+    await panel.findByText('3 of 3 tests')
+    const rows = panel.getAllByRole('listitem')
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^Passed3 of 3 tests/),
+      expect.stringMatching(/^Failed1 of 3 tests/),
+      expect.stringMatching(/^Timed out0 of 3 tests/),
+    ])
+    expect(getCodingSubmissions).toHaveBeenCalledWith(1)
+  })
+
+  it('says so when there are none yet', async () => {
+    await renderPage()
+    expect(await within(attemptsPanel()).findByText(/No attempts yet/)).toBeInTheDocument()
+  })
+
+  it('shows a loading note until the list arrives', async () => {
+    const pending = deferred<SubmissionHistoryItem[]>()
+    getCodingSubmissions.mockReturnValue(pending.promise)
+    await renderPage()
+    expect(within(attemptsPanel()).getByText('Loading attempts…')).toBeInTheDocument()
+    expect(within(attemptsPanel()).queryByText(/No attempts yet/)).not.toBeInTheDocument()
+
+    pending.resolve([attempt({ passed: 2 })])
+    expect(await within(attemptsPanel()).findByText('2 of 3 tests')).toBeInTheDocument()
+    expect(within(attemptsPanel()).queryByText('Loading attempts…')).not.toBeInTheDocument()
+  })
+
+  it('asks for the attempts of the problem the student switches to, and drops the old list', async () => {
+    const user = userEvent.setup()
+    getCodingSubmissions.mockImplementation(async (id) =>
+      id === 1 ? [attempt({ id: 1, passed: 2, total: 3 })] : [attempt({ id: 9, status: 'error', passed: 0, total: 5 })],
+    )
+    await renderPage()
+    expect(await within(attemptsPanel()).findByText('2 of 3 tests')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Palindrome check/ }))
+    expect(await within(attemptsPanel()).findByText('0 of 5 tests')).toBeInTheDocument()
+    expect(within(attemptsPanel()).queryByText('2 of 3 tests')).not.toBeInTheDocument()
+    expect(getCodingSubmissions).toHaveBeenLastCalledWith(2)
+  })
+
+  it('reloads the list after a run, so the new attempt appears', async () => {
+    const user = userEvent.setup()
+    getCodingSubmissions
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([attempt({ id: 4, status: 'failed', passed: 1, total: 3 })])
+    await renderPage()
+    expect(await within(attemptsPanel()).findByText(/No attempts yet/)).toBeInTheDocument()
+
+    await user.click(runButton())
+    expect(await within(attemptsPanel()).findByText('1 of 3 tests')).toBeInTheDocument()
+    expect(within(attemptsPanel()).queryByText(/No attempts yet/)).not.toBeInTheDocument()
+    expect(getCodingSubmissions).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not reload the list when a run fails', async () => {
+    const user = userEvent.setup()
+    submitCode.mockRejectedValue(new Error('boom'))
+    await renderPage()
+    await within(attemptsPanel()).findByText(/No attempts yet/)
+
+    await user.click(runButton())
+    await screen.findByRole('alert')
+    expect(getCodingSubmissions).toHaveBeenCalledTimes(1)
+  })
+
+  it('says so when the list cannot be loaded, and the rest of the page still works', async () => {
+    const user = userEvent.setup()
+    getCodingSubmissions.mockRejectedValue(new Error('down'))
+    await renderPage()
+
+    expect(await within(attemptsPanel()).findByRole('alert')).toHaveTextContent('Could not load your past attempts.')
+    expect(within(attemptsPanel()).queryByText(/No attempts yet/)).not.toBeInTheDocument()
+    await user.click(runButton())
+    expect(await screen.findByText('3 of 3 tests passed')).toBeInTheDocument()
+  })
+
+  it("ignores a slow list for the problem the student has already left", async () => {
+    const user = userEvent.setup()
+    const slowFirst = deferred<SubmissionHistoryItem[]>()
+    getCodingSubmissions.mockImplementation((id) =>
+      id === 1 ? slowFirst.promise : Promise.resolve([attempt({ id: 9, passed: 0, total: 5, status: 'error' })]),
+    )
+    await renderPage()
+    await user.click(screen.getByRole('button', { name: /Palindrome check/ }))
+    expect(await within(attemptsPanel()).findByText('0 of 5 tests')).toBeInTheDocument()
+
+    slowFirst.resolve([attempt({ id: 1, passed: 2, total: 3 })]) // problem 1's list arrives late
+
+    await new Promise((r) => setTimeout(r, 20))
+    expect(within(attemptsPanel()).getByText('0 of 5 tests')).toBeInTheDocument()
+    expect(within(attemptsPanel()).queryByText('2 of 3 tests')).not.toBeInTheDocument()
+  })
+
+  it('shows the loading note, not the old list, while the next problem loads its attempts', async () => {
+    const user = userEvent.setup()
+    const pendingSecond = deferred<SubmissionHistoryItem[]>()
+    getCodingSubmissions.mockImplementation((id) =>
+      id === 1 ? Promise.resolve([attempt({ id: 1, passed: 2, total: 3 })]) : pendingSecond.promise,
+    )
+    await renderPage()
+    await within(attemptsPanel()).findByText('2 of 3 tests')
+
+    await user.click(screen.getByRole('button', { name: /Palindrome check/ }))
+    expect(await within(attemptsPanel()).findByText('Loading attempts…')).toBeInTheDocument()
+    expect(within(attemptsPanel()).queryByText('2 of 3 tests')).not.toBeInTheDocument()
+  })
+
+  it('a failed list does not follow the student to the next problem', async () => {
+    const user = userEvent.setup()
+    getCodingSubmissions.mockImplementation((id) =>
+      id === 1 ? Promise.reject(new Error('down')) : Promise.resolve([attempt({ id: 9, passed: 5, total: 5 })]),
+    )
+    await renderPage()
+    expect(await within(attemptsPanel()).findByRole('alert')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Palindrome check/ }))
+    expect(await within(attemptsPanel()).findByText('5 of 5 tests')).toBeInTheDocument()
+    expect(within(attemptsPanel()).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it("ignores a slow failure for the problem the student has already left", async () => {
+    const user = userEvent.setup()
+    const slowFirst = deferred<SubmissionHistoryItem[]>()
+    getCodingSubmissions.mockImplementation((id) =>
+      id === 1 ? slowFirst.promise : Promise.resolve([attempt({ id: 9, passed: 5, total: 5 })]),
+    )
+    await renderPage()
+    await user.click(screen.getByRole('button', { name: /Palindrome check/ }))
+    expect(await within(attemptsPanel()).findByText('5 of 5 tests')).toBeInTheDocument()
+
+    slowFirst.reject(new Error('down')) // problem 1's list fails late
+
+    await new Promise((r) => setTimeout(r, 20))
+    expect(within(attemptsPanel()).queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(attemptsPanel()).getByText('5 of 5 tests')).toBeInTheDocument()
+  })
+
+  it("does not let a run that finishes after switching problems replace the new problem's list", async () => {
+    const user = userEvent.setup()
+    const pendingRun = deferred<CodeSubmission>()
+    submitCode.mockReturnValue(pendingRun.promise)
+    getCodingSubmissions.mockImplementation(async (id) =>
+      id === 1 ? [attempt({ id: 1, passed: 3, total: 3 })] : [attempt({ id: 9, passed: 0, total: 5, status: 'error' })],
+    )
+    await renderPage()
+    await within(attemptsPanel()).findByText('3 of 3 tests')
+
+    await user.click(runButton()) // running problem 1 ...
+    await user.click(screen.getByRole('button', { name: /Palindrome check/ })) // ... then switch to problem 2
+    expect(await within(attemptsPanel()).findByText('0 of 5 tests')).toBeInTheDocument()
+    pendingRun.resolve(submission()) // problem 1's run finishes late
+
+    await new Promise((r) => setTimeout(r, 20))
+    expect(within(attemptsPanel()).getByText('0 of 5 tests')).toBeInTheDocument()
+    expect(getCodingSubmissions).toHaveBeenCalledTimes(2) // one per problem, none for the abandoned run
   })
 })

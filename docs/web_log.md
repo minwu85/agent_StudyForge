@@ -29,6 +29,29 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.17 - Past attempts on the Coding page (2026-12-07)
+
+Tag `web-v0.1.17` | Commit: the one this tag points at (also `v0.15.3`) | Ships with `v0.15.3` | Verified: 395 frontend tests, `tsc`, `oxlint`, 15 injected bugs, all caught in the end (12 in the first run; the 3 that slipped through led to new tests); checked in the browser against the real API with code execution on (a wrong run, a right run, switching problems)
+
+### Main change
+- Under each Coding problem, a **Past attempts** panel lists the student's earlier runs of it, newest first: Passed, Failed,
+  Error or Timed out, "N of M tests", and the date. It refreshes as soon as a new run finishes. The backend endpoint
+  (`GET /api/coding/questions/{id}/submissions`) has existed since stage 8, but nothing in the web app used it, so a
+  student could not see their progress on a problem after leaving the page.
+- Three states are told apart: still loading, "No attempts yet", and "Could not load your past attempts" (an alert; the
+  editor and Run button keep working).
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| Attempts belong to one problem, and answers can come back out of order: a slow list for problem 1 could land under problem 2, and a run that finishes after the student switched could reload the wrong problem's list | The same counter pattern the page already uses for problems and runs (`historyRef`): every load gets a number and an older answer is ignored, for successes and for failures. A run only reloads the list if it is still the current run (switching problems cancels it), so it cannot replace another problem's list |
+| The old problem's list must not linger while the next one loads | Starting a load clears the list and the failure flag, so the panel shows "Loading attempts…" instead of someone else's rows |
+| The first mutation run **missed three** cases: a stale *failure* applied late, the old list staying on screen while the next loads, and a failure flag that survived a successful load | One test each (a slow rejected list for the problem just left; a pending list for the next problem with the old rows checked absent; a failed list followed by a successful problem with the alert checked gone). All 15 mutants are now caught |
+| My mutation script could say "all caught" for the wrong reason | A broken test file (a lost backslash in a heredoc) failed every run, so every mutant looked "caught". The script now runs the suite once first and stops if the baseline does not pass |
+| Git on this machine checks files out with CRLF line endings, so my multi-line mutation patterns found nothing in some files ("NOT APPLIED") | The script converts the patterns to the file's own line endings, and reports any pattern it could not apply as a miss instead of skipping it |
+
+---
+
 ## 0.1.16 - A "Page not found" page (2026-12-07)
 
 Tag `web-v0.1.16` | Commit: the one this tag points at (also `v0.15.2`) | Ships with `v0.15.2` | Verified: 382 frontend tests, `tsc`, `oxlint`, 11 injected bugs, all caught; checked in the browser at `/typo`

@@ -45,6 +45,17 @@ export interface CodeSubmission {
   created_at: string
 }
 
+/** One earlier attempt, as the history list returns it: the outcome, without the code or the per-test detail. */
+export interface SubmissionHistoryItem {
+  id: number
+  status: SubmissionStatus
+  passed: number
+  total: number
+  feedback: string
+  duration_ms: number
+  created_at: string
+}
+
 export interface CodingStatus {
   enabled: boolean
 }

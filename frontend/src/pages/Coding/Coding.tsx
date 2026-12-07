@@ -1,11 +1,19 @@
 import { isAxiosError } from 'axios'
 import { useEffect, useRef, useState } from 'react'
-import { getCodingQuestion, getCodingQuestions, getCodingStatus, submitCode } from '../../services/codingApi'
+import { formatDate } from '../../lib/format'
+import {
+  getCodingQuestion,
+  getCodingQuestions,
+  getCodingStatus,
+  getCodingSubmissions,
+  submitCode,
+} from '../../services/codingApi'
 import type {
   CaseResult,
   CodeSubmission,
   CodingQuestionPublic,
   CodingQuestionSummary,
+  SubmissionHistoryItem,
   SubmissionStatus,
 } from '../../types/Coding'
 
@@ -74,12 +82,27 @@ export function Coding() {
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<CodeSubmission | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [history, setHistory] = useState<SubmissionHistoryItem[] | null>(null)
+  const [historyFailed, setHistoryFailed] = useState(false)
 
   // Responses can arrive out of order. Each selection and each run gets a number, and a response is ignored
   // if a newer one has started since (otherwise a slow reply overwrites the problem the student clicked last,
   // or a finished run shows up under a different problem).
   const selectionRef = useRef(0)
   const runRef = useRef(0)
+  const historyRef = useRef(0)
+
+  async function loadHistory(id: number) {
+    const mine = ++historyRef.current
+    setHistory(null)
+    setHistoryFailed(false)
+    try {
+      const items = await getCodingSubmissions(id)
+      if (mine === historyRef.current) setHistory(items)
+    } catch {
+      if (mine === historyRef.current) setHistoryFailed(true)
+    }
+  }
 
   async function select(id: number) {
     const mine = ++selectionRef.current
@@ -87,6 +110,7 @@ export function Coding() {
     setRunning(false)
     setError(null)
     setResult(null)
+    void loadHistory(id)
     try {
       const detail = await getCodingQuestion(id)
       if (mine !== selectionRef.current) return
@@ -116,7 +140,10 @@ export function Coding() {
     setError(null)
     try {
       const submitted = await submitCode(question.id, code)
-      if (mine === runRef.current) setResult(submitted)
+      if (mine === runRef.current) {
+        setResult(submitted)
+        void loadHistory(question.id) // only while still on this problem, so it cannot replace another problem's list
+      }
     } catch (err) {
       if (mine === runRef.current) setError(errorText(err, 'Could not run your code. Is the backend running?'))
     } finally {
@@ -229,7 +256,7 @@ export function Coding() {
             </div>
 
             {result && (
-              <div className="rounded-xl border border-stone-200 bg-white p-5">
+              <div aria-label="Latest result" role="region" className="rounded-xl border border-stone-200 bg-white p-5">
                 <div className="flex items-center gap-3">
                   <span className={`rounded-full border px-3 py-1 text-xs font-medium ${STATUS_STYLE[result.status]}`}>
                     {STATUS_LABEL[result.status]}
@@ -258,6 +285,33 @@ export function Coding() {
                 )}
               </div>
             )}
+
+            <section aria-label="Past attempts" className="rounded-xl border border-stone-200 bg-white p-5">
+              <h2 className="text-sm font-semibold text-stone-700">Past attempts</h2>
+              {historyFailed ? (
+                <p role="alert" className="mt-2 text-sm text-red-600">
+                  Could not load your past attempts.
+                </p>
+              ) : history === null ? (
+                <p className="mt-2 text-sm text-stone-500">Loading attempts…</p>
+              ) : history.length === 0 ? (
+                <p className="mt-2 text-sm text-stone-500">No attempts yet. Run your tests and they will be listed here.</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-stone-100">
+                  {history.map((attempt) => (
+                    <li key={attempt.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+                      <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[attempt.status]}`}>
+                        {STATUS_LABEL[attempt.status]}
+                      </span>
+                      <span className="text-stone-700">
+                        {attempt.passed} of {attempt.total} tests
+                      </span>
+                      <span className="text-xs text-stone-500">{formatDate(attempt.created_at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
         )}
       </div>

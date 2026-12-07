@@ -54,7 +54,8 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
                               topic, and a Learning memory section (weak/strong topics, a practice
                               recommendation, recent mistakes)
 /coding         Coding       Write a Python function in a plain editor, run it against tests, see per-test
-                              results and feedback (needs CODE_EXECUTION_ENABLED on the backend)
+                              results and feedback (needs CODE_EXECUTION_ENABLED on the backend);
+                              past attempts at the problem listed below the result (stage 15)
 /quiz/setup     QuizSetup    Pick weeks, topic, difficulty, question count, time limit → creates a quiz;
                               also hosts the Quiz Agent panel (generate questions from documents);
                               reads ?topic=&difficulty= query params to pre-fill from a memory recommendation
@@ -114,7 +115,7 @@ frontend/src/
 │   ├── courseApi.ts          typed wrapper for course/week endpoints
 │   ├── documentApi.ts        typed wrapper for document upload/list/delete/search
 │   ├── agentApi.ts           typed wrapper for /api/agent/chat
-│   ├── codingApi.ts          typed wrapper for /api/coding (status, questions, question, submit)
+│   ├── codingApi.ts          typed wrapper for /api/coding (status, questions, question, submit, past submissions)
 │   ├── studyApi.ts           typed wrapper for /api/study/chat
 │   ├── tutorApi.ts           typed wrapper for /api/tutor/sessions (create/get/answer/hint)
 │   ├── memoryApi.ts          typed wrapper for /api/memory/profile
@@ -387,7 +388,7 @@ local development beyond what's already in `backend/.env.example`.
 cd frontend
 npx tsc -b --noEmit     # type-check (strict, noUnusedLocals, noUnusedParameters)
 npm run lint            # oxlint, config in .oxlintrc.json; the project is warning-free
-npm test                # vitest run: 382 tests, no browser and no backend needed
+npm test                # vitest run: 395 tests, no browser and no backend needed
 npm run build           # tsc -b && vite build: the production bundle
 ```
 
@@ -410,7 +411,8 @@ backend actually sends that shape (the backend's own response-schema tests cover
 | `lib/focusTrap.test.ts` | 6 | wraps last to first and first to last, leaves Tab alone in the middle, pulls stray focus in, skips disabled controls, an empty dialog keeps focus, other keys ignored |
 | `test/contrast.test.ts`, `test/classScan.test.ts` | 8, 7 | **stage 15:** every text colour in every component is WCAG AA on its background in the light and the dark theme (the colour maths is pinned to published reference values); the class scanner reads the colours of one class string (variants ignored, opacity backgrounds, large text) |
 | `pages/Tutor/Tutor.test.tsx` | 14 | start, week selection, correct and wrong feedback, difficulty up and down wording, **errors stay inline (web 0.1.4)**, hints, end of session |
-| `pages/Coding/Coding.test.tsx` | 14 | disabled note, results with visible and hidden tests, **"Not run" rows**, timeout and output, Tab and Shift+Tab, reset, and **late responses are ignored** |
+| `pages/Coding/Coding.test.tsx` | 26 | disabled note, results with visible and hidden tests, **"Not run" rows**, timeout and output, Tab and Shift+Tab, reset, and **late responses are ignored**; **stage 15 (past attempts):** newest first with status and counts, the empty and loading notes, a switch asks for the new problem and drops the old list at once, a finished run reloads the list (a failed run does not), a failed list is an alert and the page still works, and a late list, a late failure, or a run that finishes after switching never touch the other problem's list |
+| `services/codingApi.test.ts` | 1 | the past-attempts request goes to the right URL and returns the list as sent |
 | `pages/QuizSetup/QuizSetup.test.tsx` | 12 | defaults, weeks, **pre-fill from a link, an unknown topic falls back to "Any topic", the count never exceeds what exists**, the Quiz Agent panel |
 | `pages/Assistant/Assistant.test.tsx` | 11 | bubble, badge and reply, example chips, extras per agent, failed run in red, the step log, offline keeps the conversation |
 | `pages/Progress/Progress.test.tsx` | 7 | stats, trend points, empty states, memory panel and its practice link, a failing memory call doesn't hide the page |
