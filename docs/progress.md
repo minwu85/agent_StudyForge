@@ -33,6 +33,9 @@ for the overall plan, and [web_log.md](web_log.md) for the web UI's own version 
 | `v0.15.2` | 15, step 3 | "Page not found" | ✅ an unknown URL used to be a blank screen; 14 tests; web `0.1.16` |
 | `v0.15.3` | 15, step 4 | Past attempts on Coding | ✅ uses the stage 8 endpoint the web app never called; 13 tests; web `0.1.17` |
 | `v0.15.4` | 15, step 5 | Headings for screen readers, and a debug pass | ✅ two pages had no level-1 heading; 11 tests; web `0.1.18`. Stage 15 total: 801 tests (395 backend, 406 frontend) |
+| `v0.16` | 16 (beyond the roadmap), step 1 | Testing policy and the topic breakdown | ✅ docs only: [testing.md](testing.md) and [topics.md](topics.md) |
+| `v0.16.1` | 16, step 2 | Topic overview endpoint | ✅ `GET /api/questions/topics/overview`; 5 backend tests, targeted |
+| `v0.16.2` | 16, step 3 | Topics page | ✅ what each topic holds, your accuracy, practice links; 9 frontend tests, targeted; web `0.1.19`. Stage 16: 801 tests at the last full run (`v0.15.4`) plus 14 added since |
 
 > **Reading the statuses above after stage 11:** where a row says a stage was "never run against a database", that
 > was true when it was written. Since `v0.11` every stage's database code has run against real SQL on **SQLite**
@@ -532,7 +535,7 @@ started at `attempts=0`), which is exactly the assumption that was wrong.
 **Still not verified (be clear about this):** anything only Postgres can show: pgvector similarity search actually
 executing, the real embedding model, native enum and JSON behaviour, concurrent requests, and the full upload with
 real embeddings. SQLite is looser about types than Postgres, so a pass here is strong evidence, not proof. The
-live test (planned tag `v0.15.5` now; it has been renamed each time a stage took the next number) is still the real
+live test (planned tag `v0.16.3` now; it has been renamed each time a stage took the next number) is still the real
 finish line, but it should now find far less.
 
 ---
@@ -789,3 +792,49 @@ aggregated data, not just an empty state. Hit and fixed one real bug along the w
 pre-bundle cache, causing an "Invalid hook call" runtime error on client-side navigation — fixed
 by clearing `node_modules/.vite` and restarting the dev server (a fresh browser tab was also
 needed, since the open tab had cached the broken module graph).
+
+---
+
+## Stage 16 — A testing policy, and the wide topic broken into small ones (beyond the roadmap) ✅
+
+**The request:** do the same (document the process as problem and solution, then the next stage, with tests and
+debugging), but **test in proportion** (only the new feature and what is next to it, the whole suite only at a
+milestone such as `v0.20`, or in a stage that adds no function), and **break the wide description** "AI-generated
+quizzes, exam simulations, and a personalised tutor" **into smaller topics**: what each one is, what content it works
+on, what it is for, and how it works behind the scenes.
+
+| Tag | Web tag | Step | Tests added | Kind of test run |
+| --- | --- | --- | --- | --- |
+| `v0.16` | none | The testing policy ([testing.md](testing.md)) and the breakdown ([topics.md](topics.md)) | 0 | docs only; the new Mermaid diagram renders |
+| `v0.16.1` | none | `GET /api/questions/topics/overview` | 5 backend | targeted: the new file, plus the quiz-flow and response-schema tests (21 passing) |
+| `v0.16.2` | `web-v0.1.19` | The Topics page | 9 frontend | targeted: the 156 tests related to the changed files, plus the contrast and accessibility guards |
+
+**Built:**
+- **[topics.md](topics.md):** 15 small topics, each with *what it is*, *what content it works on*, *what it is for*
+  and *behind the scenes*, a mind map, and an honest "What AI means here" (there is no LLM yet; the real parts are the
+  local embeddings and the pgvector search).
+- **[testing.md](testing.md):** the policy, and a ledger that states exactly what was run.
+- **A topic overview in the app:** an endpoint and a **Topics** page showing, for every topic, the question count, the
+  easy/medium/hard mix, the weeks that teach it, a few sample questions, your own accuracy, and links to practise it.
+
+**Problems and solutions:**
+
+| Problem | Solution |
+| --- | --- |
+| Every step re-ran 800+ tests, so a 20-line change cost minutes and added dozens of tests | `vitest related` runs the test files that import the changed files; the backend runs the touched module's tests. Whole-suite runs are kept for milestones and for stages with no new function. A step now adds roughly 3 to 10 tests |
+| A smaller test run could silently hide a regression | It did not: the targeted run of the Topics step pulled in Home's tests (they share `navigation.ts`), and one failed because Home now has a Topics card. Two guards read source *text*, so `related` cannot see them; the policy names them and each UI step runs them |
+| A total quoted in the docs could go stale when the whole suite no longer runs | The docs say "801 at the last full run, plus 14 added since" and the ledger lists each step |
+| **A wrong claim I nearly shipped:** if the accuracy request failed, every topic would have said "Not practised yet" | Unknown and "none yet" are different states (`undefined` and `null`); a test makes the request fail and checks the words never appear |
+| A sample list could leak answers | The endpoint sends question text only; a backend test checks the response has no answer or explanation |
+| My first Topics tests failed: they looked for a card before the data had loaded | A helper that waits for the card |
+| A test for the new API call would have been missing: every page test mocks it, so a wrong URL passes them all | A one-test file for the call; an injected wrong URL is caught |
+| A previous check on a clean checkout needs a different test list now | Taken from `git diff --name-only <previous tag> <this commit>`, then `vitest related`; run for each step |
+
+**Checks:** both new code steps were attacked with injected bugs (11 in the endpoint, 13 in the page), all caught
+first time, after a baseline run proved the tests passed before anything was changed. The Topics page was also looked
+at in the browser against the real API on SQLite (desktop, dark mode at 375 px, and a click-through to a pre-filled
+quiz).
+
+**Not covered, be clear:** nothing has run on Postgres; the topic label is free text on a question, so a typo makes a
+new topic; the full suite has not run since `v0.15.4` and next runs at `v0.20`; accuracy decimals appear as the server
+sends them, like the other pages.

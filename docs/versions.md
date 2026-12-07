@@ -43,12 +43,14 @@ so the two tags can point at the same commit. Think of `v0.N` as "what the syste
 | `v0.15.3` | 15 - past attempts on Coding | the commit tagged `v0.15.3` | 2026-12-07 | **frontend only; 395 frontend tests; 15 injected bugs caught; run end to end in the browser with code execution on** |
 | `v0.15.4` | 15 - headings, and a debug pass | the commit tagged `v0.15.4` | 2026-12-07 | **frontend only; 406 frontend tests; 8 injected bugs caught; total 801 tests (395 backend, 406 frontend)** |
 | `v0.16` | 16 - testing policy and the topic breakdown (docs only) | the commit tagged `v0.16` | 2026-12-07 | **docs only: [testing.md](testing.md) (targeted tests per step, full suite at milestones) and [topics.md](topics.md) (the wide topic broken into 15 small ones); the new Mermaid diagram renders** |
+| `v0.16.1` | 16 - topic overview endpoint | the commit tagged `v0.16.1` | 2026-12-07 | **backend only; 5 new tests, targeted (the new file plus the quiz-flow and response-schema tests: 21 passing); 11 injected bugs caught**; total 801 at the last full run plus 5 |
+| `v0.16.2` | 16 - Topics page | the commit tagged `v0.16.2` | 2026-12-07 | **frontend only; 9 new tests, targeted (156 related tests passing, checked on a clean checkout); 13 injected bugs caught**; total 801 at the last full run plus 14 added since |
 
 "Not live-tested" means the code has not run against **Postgres**, because Docker Desktop will not start on
 this machine (see [docker-desktop-setup.md](docker-desktop-setup.md)). Until `v0.11` that also meant it had never
 run against any database; since then the database code of every stage has run against in-memory SQLite, which
 found four bugs (see [progress.md](progress.md)). When that's fixed, the live
-test results are recorded as a patch version, `v0.15.5`, rather than by editing
+test results are recorded as a patch version, `v0.16.3`, rather than by editing
 the stage commits. (`v0.7.1` was already used for a bug found without a database; see
 [progress.md](progress.md).)
 
@@ -77,6 +79,7 @@ The design pass (`web-v0.1.0`, commit `9d6f2dd`) sits between `v0.4` and `v0.5`;
 | `web-v0.1.16` | the commit tagged `v0.15.2` | v0.15.2 | "Page not found" page, whole-segment titles |
 | `web-v0.1.17` | the commit tagged `v0.15.3` | v0.15.3 | Past attempts on the Coding page |
 | `web-v0.1.18` | the commit tagged `v0.15.4` | v0.15.4 | A level-1 heading on every page |
+| `web-v0.1.19` | the commit tagged `v0.16.2` | v0.16.2 | A Topics page |
 
 Later web versions are appended to [web_log.md](web_log.md) as they ship.
 

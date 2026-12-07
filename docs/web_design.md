@@ -5,7 +5,7 @@ Every change to the interface updates this file and adds an entry to [web_log.md
 
 | | |
 | --- | --- |
-| **Current web version** | `0.1.18` (baseline `0.1.0`, the green "leaf" design pass) |
+| **Current web version** | `0.1.19` (baseline `0.1.0`, the green "leaf" design pass) |
 | **Stack** | React 19, TypeScript, Vite, Tailwind CSS v4 (`@theme` tokens in `frontend/src/index.css`), lucide-react |
 | **Version history** | [web_log.md](web_log.md) and [versions.md](versions.md) |
 | **Overall plan** | [plan.md](plan.md) |
@@ -197,6 +197,8 @@ flowchart LR
     Home --> History["/history"]
     Home --> Mistakes["/mistakes"]
     Home --> Settings["/settings"]
+    Home --> Topics["/topics"]
+    Topics -->|"Practice a topic or one level"| QuizSetup
     Home -->|"Your next step: review"| Mistakes
     Mistakes -->|"Practice N questions"| Quiz
     Home -->|"Your next step"| Quiz
@@ -211,7 +213,7 @@ flowchart LR
     Progress -->|"Practice this topic"| QuizSetup
 ```
 
-The sidebar links to Home, Assistant, Documents, Study, Tutor, Quiz Setup, Mistakes, Coding, History, Progress and Settings from every
+The sidebar links to Home, Assistant, Documents, Study, Tutor, Topics, Quiz Setup, Mistakes, Coding, History, Progress and Settings from every
 page (and the palette reaches all of them from the keyboard); the arrows above are the in-page journeys. An unknown path shows "Page not found" with a link back to Home; it is a safety net, so it is not drawn.
 
 ## 6. Pages
@@ -221,6 +223,7 @@ page (and the palette reaches all of them from the keyboard); the arrows above a
 | `/` | Home | 0.1.0 (dashboard 0.1.8, goal 0.1.11) | `5xl` | `GET /api/dashboard` |
 | `/history` | History | 0.1.8 (export 0.1.12) | `5xl` | `GET /api/history`, `/api/questions/topics` |
 | `/mistakes` | Mistakes | 0.1.9 | `5xl` | `GET /api/mistakes`, `POST /api/mistakes/practice` |
+| `/topics` | Topics | 0.1.19 | `3xl` | `GET /api/questions/topics/overview`, `/api/progress` (accuracy) |
 | `/settings` | Settings | 0.1.15 | `2xl` | none: theme and daily goal in `localStorage` |
 | any other path | Page not found | 0.1.16 | `xl` | none |
 | `/assistant` | Assistant | 0.1.5 | `2xl` | courses, `POST /api/agent/chat` |
@@ -254,6 +257,26 @@ pill with "x of y correct" or an amber "In progress" pill; then **Review** and *
 
 ### Mistakes
 Heading and one line of explanation ("Answer one correctly in a later quiz and it leaves this list"), topic chips (`All (n)` and one per topic, `aria-pressed`, shown with `role="group"`), a leaf-tinted bar with "N questions to review" and the **Practice N questions** button (up to ten; "Starting..." while it works), then one white card per question: topic pill, difficulty, "Wrong once" or "Wrong N times, last on <date>", the question, "Your last answer" in red (or "You left this one blank last time"), "Correct answer" in emerald and the explanation. Empty state: "Nothing to review. Nicely done." (or "No open mistakes in <topic>") with a Take a quiz button. Errors are inline alerts and never replace the list.
+
+### Topics (0.1.19)
+One column, `max-w-3xl`: the heading, one line of explanation, then one white card per topic.
+
+```text
+Topics
+What the question bank covers, topic by topic ...
+
++ Machine Learning ----------------------- Your accuracy [85%] over 20 answers +
+|  6 questions, 2 made from your documents                                     |
+|  [Easy 2] [Medium 3] [Hard 1]                                                |
+|  Taught in Week 2: Supervised Learning; Week 3: ...                          |
+|  > What it asks                       (a list of sample question texts)      |
+|  [ Practice Machine Learning ]   Easy only   Medium only   Hard only         |
++------------------------------------------------------------------------------+
+```
+
+The difficulty chips always show all three levels (a zero is muted text), and a "... only" link exists only for a level
+that has questions. A topic never practised says "Not practised yet"; if the accuracy cannot be loaded, the card says
+nothing about it rather than claim that. Every link opens Quiz Setup pre-filled (`?topic=&difficulty=`).
 
 ### Settings (0.1.15)
 One column, `max-w-2xl`, four cards on `bg-white`:
@@ -632,6 +655,7 @@ versions in [web_log.md](web_log.md).
 | 21 | The review dialog does not trap Tab | **done in 0.1.14:** `trapTab` in the review dialog and the command palette | none |
 | 22 | Settings are per browser and there is no server copy | the theme, the goal and the reset all live in `localStorage` | move to the server when accounts exist (same as 19) |
 | 23 | Skeleton loaders were skipped in stage 15 | cosmetic, and the stage already held five steps | do with item 7 |
+| 24 | Topic labels are free text | a typo on a question makes a new topic card, and the page shows them all | validate or merge labels when questions are created |
 
 ### Behaviour conventions (added in 0.1.7, enforced by tests)
 

@@ -11,10 +11,10 @@ the tutor loop, learning memory, and so on) it says what it is, what content it 
 works behind the scenes, and what it does not do yet. [docs/testing.md](docs/testing.md) explains how much testing
 each step gets and when the whole suite runs.
 
-## Status: all ten roadmap stages built (v0.10) + database-backed tests (v0.11) + frontend tests (v0.12) + a dashboard, history and keyboard navigation (v0.13) + a mistakes notebook, review panel, daily goal, CSV export and dark mode (v0.14 to v0.14.4) + accessibility checks, a Settings page, a 404 page, Coding history and a debug pass (v0.15 to v0.15.4); not yet run on Postgres
+## Status: all ten roadmap stages built (v0.10) + database-backed tests (v0.11) + frontend tests (v0.12) + a dashboard, history and keyboard navigation (v0.13) + a mistakes notebook, review panel, daily goal, CSV export and dark mode (v0.14 to v0.14.4) + accessibility checks, a Settings page, a 404 page, Coding history and a debug pass (v0.15 to v0.15.4) + a testing policy, a topic breakdown and a Topics page (v0.16 to v0.16.2); not yet run on Postgres
 
 A working quiz app, a full RAG pipeline, three agents behind an orchestrator and tool registry, and an
-evaluation framework, an optional coding sandbox and 801 tests (395 backend, 406 frontend): React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
+evaluation framework, an optional coding sandbox and 801 tests at the last full run (`v0.15.4`: 395 backend, 406 frontend) plus 14 added since: React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
 which get extracted, chunked, embedded locally, and made semantically searchable; a `/study` page
 retrieves relevant material for a question and builds the exact grounded-answer prompt the
 roadmap describes; the Quiz Agent turns those same uploaded documents into new practice questions;
