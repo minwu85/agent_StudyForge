@@ -29,6 +29,24 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.16 - A "Page not found" page (2026-12-07)
+
+Tag `web-v0.1.16` | Commit: the one this tag points at (also `v0.15.2`) | Ships with `v0.15.2` | Verified: 382 frontend tests, `tsc`, `oxlint`, 11 injected bugs, all caught; checked in the browser at `/typo`
+
+### Main change
+- A path that matches no page now shows **"Page not found"** inside the normal layout: the sidebar, the top bar and
+  the search button are still there, the page names the path that was asked for, and there is a "Go to Home" link.
+- The top-bar title now matches **whole path segments**, so `/historyx` is no longer titled "History".
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| **Bug (found by the route test in 0.1.15):** an unknown URL such as `/typo`, `/settings/extra` or a bare `/quiz` rendered a completely blank screen: no layout, no message, no way back. It had been that way since the first version, because the router had no catch-all | Added a `*` route **inside** the layout route, so the layout still wraps it. The route test now renders four unknown paths and checks the heading, the sidebar, and that the Home link sits in the page body. Mutations: removing the route, and moving it outside the layout, were both caught |
+| **Bug (found while writing the tests):** the top-bar title used `startsWith`, so `/historyx`, `/settingsfoo` and `/tutoring` were titled "History", "Settings" and "Tutor" | `isUnder(path, prefix)`: the path is the prefix itself or sits below it (`prefix/`). Test rows pin `/historyx`, `/settingsfoo`, `/tutoring` and `/results` (no id) to the neutral title, and `/quiz/setupx` to "Exam" (it is a quiz id). Four mutations (the old `startsWith` in both lists, a lost exact match, a lost "below it" match, a doubled slash) were all caught |
+| A blank page cannot be found by a test that only looks at pages that exist | The earlier route test goes through the sidebar and palette; this one deliberately asks for pages that do not exist |
+
+---
+
 ## 0.1.15 - A Settings page (2026-12-07)
 
 Tag `web-v0.1.15` | Commit: the one this tag points at (also `v0.15.1`) | Ships with `v0.15.1` | Verified: 368 frontend tests, `tsc`, `oxlint`, 31 injected bugs, all caught in the end (29 of the first 30 caught; the one miss led to a new route test); checked in the browser against the real API on SQLite (light, dark, system, live OS change, goal limits, reset, 375 px width)

@@ -175,6 +175,13 @@ describe('navigation helpers', () => {
     ['/results/3', 'Results'],
     ['/history', 'History'],
     ['/unknown', 'StudyForge'],
+    ['/settings', 'Settings'],
+    // Only a whole path segment counts: a longer word that merely starts the same is not the page.
+    ['/historyx', 'StudyForge'],
+    ['/settingsfoo', 'StudyForge'],
+    ['/tutoring', 'StudyForge'],
+    ['/quiz/setupx', 'Exam'],
+    ['/results', 'StudyForge'],
   ])('titleFor(%s) is %s', (path, title) => {
     expect(titleFor(path)).toBe(title)
   })

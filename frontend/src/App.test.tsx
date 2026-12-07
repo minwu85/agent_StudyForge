@@ -40,4 +40,20 @@ describe('the route table', () => {
     renderAt('/settings')
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
   })
+
+  // Before 0.1.16 a path that matched no route rendered a blank screen, with no sidebar and no way back.
+  it.each(['/no-such-page', '/settings/extra', '/quiz', '/results'])(
+    'a path that is not a page (%s) shows "Page not found" inside the layout',
+    (path) => {
+      renderAt(path)
+      expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
+      expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+      expect(screen.getByRole('main')).toContainElement(screen.getByRole('link', { name: 'Go to Home' }))
+    },
+  )
+
+  it('does not show "Page not found" for a real page', () => {
+    renderAt('/settings')
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument()
+  })
 })

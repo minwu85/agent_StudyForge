@@ -84,12 +84,18 @@ const TITLES: [prefix: string, title: string][] = [
   ['/quiz/', 'Exam'],
 ]
 
+/** True when `pathname` is `prefix` itself or something under it, so "/historyx" is not "/history". */
+function isUnder(pathname: string, prefix: string): boolean {
+  const base = prefix.endsWith('/') ? prefix : `${prefix}/`
+  return pathname === prefix || pathname.startsWith(base)
+}
+
 /** The heading shown in the top bar for a path. */
 export function titleFor(pathname: string): string {
   if (pathname === '/') return 'Home'
-  const special = TITLES.find(([prefix]) => pathname.startsWith(prefix))
+  const special = TITLES.find(([prefix]) => isUnder(pathname, prefix))
   if (special) return special[1]
-  const nav = NAV_ITEMS.find((item) => item.to !== '/' && pathname.startsWith(item.to))
+  const nav = NAV_ITEMS.find((item) => item.to !== '/' && isUnder(pathname, item.to))
   return nav?.label ?? 'StudyForge'
 }
 
