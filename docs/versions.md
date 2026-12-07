@@ -42,6 +42,7 @@ so the two tags can point at the same commit. Think of `v0.N` as "what the syste
 | `v0.15.2` | 15 - "Page not found" | the commit tagged `v0.15.2` | 2026-12-07 | **frontend only; 382 frontend tests; fixes a blank screen on any unknown URL; 11 injected bugs caught** |
 | `v0.15.3` | 15 - past attempts on Coding | the commit tagged `v0.15.3` | 2026-12-07 | **frontend only; 395 frontend tests; 15 injected bugs caught; run end to end in the browser with code execution on** |
 | `v0.15.4` | 15 - headings, and a debug pass | the commit tagged `v0.15.4` | 2026-12-07 | **frontend only; 406 frontend tests; 8 injected bugs caught; total 801 tests (395 backend, 406 frontend)** |
+| `v0.16` | 16 - testing policy and the topic breakdown (docs only) | the commit tagged `v0.16` | 2026-12-07 | **docs only: [testing.md](testing.md) (targeted tests per step, full suite at milestones) and [topics.md](topics.md) (the wide topic broken into 15 small ones); the new Mermaid diagram renders** |
 
 "Not live-tested" means the code has not run against **Postgres**, because Docker Desktop will not start on
 this machine (see [docker-desktop-setup.md](docker-desktop-setup.md)). Until `v0.11` that also meant it had never
@@ -118,13 +119,16 @@ something done automatically.
    tag, then push the branch and the tags. A stage with several features is cut into steps (`v0.14`, `v0.14.1`,
    `v0.14.2`, ...), each its own commit and tag, and each checked on a clean checkout of that commit before it is
    tagged. Local commits that have not been pushed may be corrected; pushed ones never are.
-3. **Docs can be their own commit** (like the one that added this file), so a docs-only change never
+3. **Testing is proportional (from `v0.16`).** A step runs the type-check, lint, build and the tests related to what it
+   changed; the whole suite runs at milestone versions (`v0.20`, `v0.30`, ...) and in stages that add no new function.
+   See [testing.md](testing.md).
+4. **Docs can be their own commit** (like the one that added this file), so a docs-only change never
    hides inside a code change when you diff.
-4. **Web change = web version.** Bump `web-v0.1.x`, add an entry to [web_log.md](web_log.md) in the
+5. **Web change = web version.** Bump `web-v0.1.x`, add an entry to [web_log.md](web_log.md) in the
    same commit, and update [web_design.md](web_design.md) if tokens or pages changed.
-5. **History is append-only.** Already-pushed commits are never rewritten or force-pushed. A
+6. **History is append-only.** Already-pushed commits are never rewritten or force-pushed. A
    misleading subject is clarified in the tag message instead of editing the commit.
-6. **Commit subject format:** `vX.Y: <stage name> - <one-line summary>` for stages,
+7. **Commit subject format:** `vX.Y: <stage name> - <one-line summary>` for stages,
    `web-vX.Y.Z: <summary>` for web changes, `docs: <summary>` for docs-only commits.
 
 ## Known history notes

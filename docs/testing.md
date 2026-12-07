@@ -1,0 +1,82 @@
+# Testing policy
+
+How much testing a step gets, and when the whole suite runs. This policy starts in **stage 16 (`v0.16`)**. Before
+it, every step ran the entire suite (801 tests by `v0.15.4`) and a small change often came with dozens of new tests.
+That was safe but out of proportion: a 20-line feature does not need to re-prove the other 800 tests.
+
+## The rule in one line
+
+**Test what the step adds and what sits next to it. Run everything only at milestones, or in a stage that adds no new
+function.**
+
+## What every step does
+
+| Check | Scope | Why it is always run |
+| --- | --- | --- |
+| Type-check (`npx tsc -b`) | whole frontend | types cross files, and it takes a few seconds |
+| Lint (`npm run lint`) | whole frontend | same |
+| Production build (`npm run build`) | whole frontend | catches an import that only breaks when bundled; under a second |
+| **Targeted tests** | only the tests that can be affected (below) | the real check of the step |
+| New tests | only for what the step adds, plus the behaviour right next to it | see "How many tests to write" |
+| Injected-bug check | the step's own key behaviours | proves the new tests can fail |
+| Browser look | only if something visible changed | tests cannot see layout |
+
+### Which tests are "targeted"
+
+- **Frontend:** `npx vitest related --run <the changed source files>` runs every test file that imports a changed
+  file, directly or through other files. Shared code (`api.ts`, `format.ts`, `theme.ts`, `navigation.ts`) is imported by
+  many tests, so a change there automatically pulls in more tests, which is the intent. Add the step's new test files.
+  Two guards read the *text* of the source rather than importing it, so `related` cannot see them: **run
+  `src/test/contrast.test.ts` and `src/test/accessibility.test.tsx` whenever a step touches component classes or adds a
+  page.**
+- **Backend:** the test files of the module that changed (`pytest tests/integration/test_quiz_flow.py -k topics`), plus
+  `tests/unit/test_response_schemas.py` when a response model changes. No other test file is run.
+- **Clean checkout:** the commit is still checked on a clean `git worktree` before it is tagged, with the same
+  targeted set: take the files from `git diff --name-only <previous tag> <this commit>`.
+
+## When the whole suite runs
+
+1. **At milestone versions: `v0.20`, `v0.30`, and every tenth stage after.** These are the full re-checks; each one
+   records the new full total in the table below.
+2. **In a stage that adds no new function**, such as hardening, a refactor, a dependency upgrade or a change to a
+   shared stylesheet or route table. If nothing new is being built, a full run is the cheapest way to see what else
+   moved.
+3. **Whenever a targeted run fails in a way that points outside the step**, or a step edits something almost
+   everything imports.
+
+Anything else gets the targeted set only.
+
+## How many tests to write
+
+- A small feature gets a handful of tests, roughly **3 to 10**: its main behaviour, its empty, loading and failed
+  states if it has them, and any rule that is easy to get wrong (a limit, an order, a stale response).
+- Do **not** re-test existing behaviour that the step did not touch.
+- Every test must be able to fail. The injected-bug check stays, but proportionally: **one injected bug per
+  behaviour that matters (about 5 to 10 per step)**, not one per line. Run the suite once before injecting anything and
+  stop if that baseline fails, or every injected bug looks "caught". Apply the patterns to the file's own line endings
+  (this machine checks files out with CRLF) and count a pattern that did not apply as a miss.
+
+## Test counts in the docs
+
+Because the full suite no longer runs every step, a total could silently go stale. So the docs say exactly what was
+run:
+
+> **N tests at the last full run (`vX`), plus M added since (run in their own step, not re-run in full).**
+
+The ledger:
+
+| Version | Kind of run | Backend | Frontend | Total | Note |
+| --- | --- | --- | --- | --- | --- |
+| `v0.15.4` | **full** | 395 | 406 | **801** | last full run before the policy |
+| `v0.16` | docs only | n/a | n/a | n/a | this policy and [topics.md](topics.md); no code |
+| `v0.20` | **full** (planned) | | | | the next full run; rows for steps in between are added as each step ships |
+
+The table is updated in the same commit as each step, and the figures in the README and `progress.md` quote this
+form until the next full run replaces them with one number.
+
+## What did not change
+
+- Commit first, then push; small tagged steps; each step is its own commit, tag and `web_log.md` entry.
+- Nothing is committed or pushed under Claude's identity.
+- A bug found while testing is fixed and written up (problem and solution), not hidden.
+- Postgres is still unverified, so no claim is made about it. See [docker-desktop-setup.md](docker-desktop-setup.md).
