@@ -13,6 +13,7 @@ import { QuizSetup } from './pages/QuizSetup/QuizSetup'
 import { Results } from './pages/Results/Results'
 import { Settings } from './pages/Settings/Settings'
 import { Study } from './pages/Study/Study'
+import { Topics } from './pages/Topics/Topics'
 import { Tutor } from './pages/Tutor/Tutor'
 
 /** Every page, without a router around it, so the route table can be tested with a router of the test's choosing. */
@@ -30,6 +31,7 @@ export function AppRoutes() {
         <Route path="/progress" element={<Progress />} />
         <Route path="/coding" element={<Coding />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/topics" element={<Topics />} />
         <Route path="/quiz/setup" element={<QuizSetup />} />
         <Route path="/quiz/:quizId" element={<Quiz />} />
         <Route path="/results/:quizId" element={<Results />} />

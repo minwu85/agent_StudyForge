@@ -7,6 +7,7 @@ import {
   GraduationCap,
   History,
   Home as HomeIcon,
+  Layers,
   NotebookPen,
   Settings as SettingsIcon,
   Sparkles,
@@ -41,6 +42,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Practice',
     items: [
+      { to: '/topics', label: 'Topics', icon: Layers, end: false },
       { to: '/quiz/setup', label: 'Quiz', icon: ClipboardList, end: false },
       { to: '/mistakes', label: 'Mistakes', icon: NotebookPen, end: false },
       { to: '/coding', label: 'Coding', icon: Code, end: false },
@@ -75,6 +77,7 @@ export const COMMANDS: Command[] = [
   { label: 'Review my past quizzes', to: '/history', icon: History, keywords: 'retake resume previous old' },
   { label: 'See my weak topics', to: '/progress', icon: BarChart3, keywords: 'memory mistakes recommendation' },
   { label: 'Change the theme or daily goal', to: '/settings', icon: SettingsIcon, keywords: 'dark light appearance goal preferences reset shortcuts' },
+  { label: 'Browse what each topic covers', to: '/topics', icon: Layers, keywords: 'subjects content questions breakdown difficulty weeks' },
   { label: 'Run code against tests', to: '/coding', icon: Code, keywords: 'python programming sandbox' },
 ]
 

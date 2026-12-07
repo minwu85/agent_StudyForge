@@ -68,6 +68,8 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
                               topic chips; "Practice N questions" builds a quiz from them (stage 14)
 /settings       Settings     Theme (light, dark, or follow the system live), daily goal, keyboard shortcuts, and a
                               confirmed reset of those two preferences (stage 15)
+/topics         Topics       What each topic holds: counts by difficulty, weeks, sample questions, your accuracy,
+                              and practice links (stage 16)
 *               NotFound     Any path that is not a page: a message inside the layout and a way home (stage 15)
 ```
 
@@ -99,6 +101,7 @@ frontend/src/
 │   ├── History/History.tsx
 │   ├── Mistakes/Mistakes.tsx
 │   ├── Settings/Settings.tsx
+│   ├── Topics/Topics.tsx
 │   ├── NotFound/NotFound.tsx
 │   ├── Documents/Documents.tsx
 │   ├── Assistant/Assistant.tsx
@@ -120,6 +123,7 @@ frontend/src/
 │   ├── tutorApi.ts           typed wrapper for /api/tutor/sessions (create/get/answer/hint)
 │   ├── memoryApi.ts          typed wrapper for /api/memory/profile
 │   ├── progressApi.ts        typed wrapper for /api/progress
+│   ├── quizApi.ts (getTopicOverview, stage 16)
 │   ├── dashboardApi.ts       typed wrapper for /api/dashboard and /api/history (empty filters are not sent)
 │   └── mistakesApi.ts        typed wrapper for /api/mistakes and /api/mistakes/practice (an empty topic is not sent)
 ├── types/
@@ -388,7 +392,7 @@ local development beyond what's already in `backend/.env.example`.
 cd frontend
 npx tsc -b --noEmit     # type-check (strict, noUnusedLocals, noUnusedParameters)
 npm run lint            # oxlint, config in .oxlintrc.json; the project is warning-free
-npm test                # vitest run: 406 tests, no browser and no backend needed
+npm test                # vitest run: 406 tests at the last full run (v0.15.4) plus 9 added since (see docs/testing.md); no browser or backend needed
 npm run build           # tsc -b && vite build: the production bundle
 ```
 
@@ -421,6 +425,8 @@ backend actually sends that shape (the backend's own response-schema tests cover
 | `pages/Settings/Settings.test.tsx` | 11 | **stage 15:** the three theme choices and the one in force, choosing each applies and remembers it, "system" follows a live OS change and stops listening on unmount, the goal buttons and their limits, the shortcut list, Reset asks first (Cancel changes nothing, Yes puts theme and goal back and touches nothing else), and the Settings radios and the top-bar toggle share one state |
 | `App.test.tsx` | 36 | **stage 15:** every sidebar link and every palette command opens a page (a missing route leaves the body empty), `/settings` shows the Settings page, and a path that is not a page shows "Page not found" inside the layout (it used to be a blank screen) |
 | `pages/NotFound/NotFound.test.tsx` | 3 | the heading and the path asked for, a Home link that works, the palette hint |
+| `pages/Topics/Topics.test.tsx` | 8 | **stage 16:** counts, the difficulty mix with zeros, and the weeks; the documents note and the singular; sample questions behind "What it asks"; accuracy for a practised topic and "Not practised yet" for the rest; **no false "not practised" when the accuracy cannot be loaded**; the practice links (a difficulty link only where there are questions); the loading note, the failure alert and the empty state |
+| `services/quizApi.test.ts` | 1 | the topic overview request goes to the right URL |
 | `components/layout/CommandPalette.test.tsx` | 30 | focus, filtering by label and by keyword, every word must match, no-match message, wrap-around arrows, `aria-activedescendant`, Enter, click, Escape, backdrop, reset to the first result, **focus returns**; and the helpers (`filterCommands`, `titleFor`, every command points at a real page); **stage 15:** Tab stays in the palette, titles match whole path segments only |
 | `pages/Home/Home.test.tsx` | 13 | the four tiles, dashes before any quiz, the next-step link, recent quizzes as links, the 14-day strip (labels, singular), material counts, a streak of zero, the open-mistakes count as a link to the notebook, today's quizzes (the last day of the strip) counting towards the daily goal, **links still shown and a calm alert when the backend is down** |
 | `pages/History/History.test.tsx` | 25 | rows, Mixed topics, Review / Retake / Resume links, filters restart from the top, the topic filter hidden if topics fail, both empty states, Load more (appends, hides at the end, failure keeps the list and can retry), **a slow answer for an old filter is ignored, the old list is hidden while loading, and a late Load more is ignored even after going back to the same filter**; **stage 14 (Export CSV):** every matching quiz is fetched in pages of 100 (not just the ten on screen), the chosen filters apply, a server that runs out early cannot loop forever, a failed export keeps the list and the next try works, no button when there is nothing to export |

@@ -127,7 +127,7 @@ describe('Home dashboard', () => {
 
     const jump = screen.getByRole('region', { name: 'All sections' })
     const hrefs = within(jump).getAllByRole('link').map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/assistant', '/documents', '/study', '/tutor', '/quiz/setup', '/coding', '/mistakes', '/history', '/progress'])
+    expect(hrefs).toEqual(['/assistant', '/documents', '/study', '/tutor', '/topics', '/quiz/setup', '/coding', '/mistakes', '/history', '/progress'])
   })
 
   it('shows a calm warning, not a blank page, when the backend is down', async () => {

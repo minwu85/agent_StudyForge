@@ -8,9 +8,15 @@ import type {
   QuizSubmitRequest,
 } from '../types/Quiz'
 import type { TopicSummary } from '../types/Question'
+import type { TopicOverview } from '../types/Topics'
 
 export async function getTopics(): Promise<TopicSummary[]> {
   const { data } = await api.get<TopicSummary[]>('/questions/topics')
+  return data
+}
+
+export async function getTopicOverview(): Promise<TopicOverview[]> {
+  const { data } = await api.get<TopicOverview[]>('/questions/topics/overview')
   return data
 }
 

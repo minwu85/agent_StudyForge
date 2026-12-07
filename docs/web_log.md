@@ -29,6 +29,31 @@ width scale, shared `Button`/`Card` components, chart distortion, accessibility 
 
 ---
 
+## 0.1.19 - A Topics page (2026-12-07)
+
+Tag `web-v0.1.19` | Commit: the one this tag points at (also `v0.16.2`) | Ships with `v0.16.2` | Verified: **targeted** (see [testing.md](testing.md)): 9 new tests, and the 156 tests related to the changed files pass; `tsc`, `oxlint`, build; 13 injected bugs, all caught first time; checked in the browser against the real API (desktop, dark mode at 375 px, and a click-through to a pre-filled quiz)
+
+### Main change
+- A **Topics** page at `/topics` (sidebar group "Practice", a card on Home, and a palette command) that answers "what is in
+  each topic?": the number of questions, how many are easy, medium and hard (zeros shown), which week teaches it,
+  how many were made from your own documents, and a **"What it asks"** list of sample questions.
+- It also shows **your accuracy** for each topic (from the Progress data), and links to practise the topic, or only its
+  easy, medium or hard questions (a link only appears for a level that has questions). The links pre-fill Quiz Setup.
+- It is the in-app side of the new [topics.md](topics.md), which breaks the project's one-line description into small topics.
+
+### Challenges and improvements, and solutions
+| Challenge / improvement | Solution |
+| --- | --- |
+| **A wrong claim I nearly shipped:** the accuracy comes from a second request. If it failed, every topic would have said "Not practised yet", which is false for a topic the student has practised | "Unknown" and "none yet" are different states: the accuracy is `null` until it arrives (and for good if it fails), and a card says nothing in that case. A test makes the request fail and checks the words never appear; an injected bug that treats unknown as unpractised is caught |
+| Samples could leak answers | The endpoint sends the question text only, and a backend test checks the response contains no answer or explanation (see [backend.md](backend.md)) |
+| A topic with no easy, medium or hard questions | The backend sends `0`, never a missing key, so the page always draws three counts, and only links to levels that have questions |
+| My first tests failed: they looked up a card before the data had loaded | A test bug, not a page bug: the helper now waits for the card to exist |
+| **The targeted run earned its keep:** it ran Home's tests because the page imports the same navigation, and one failed: Home's "Jump to" list now has a Topics card | Updated that one expectation. A full run was not needed to find it, which is the point of `vitest related` |
+| The real API showed accuracy as `84.6%`, with a decimal, where my test data had whole numbers | Not a bug: Progress and the Assistant print the value as the server sends it, so Topics matches them |
+| The new API call is mocked in every page test, so a wrong URL would pass them all | A one-test file for the call, like the other API modules have; an injected wrong URL is caught |
+
+---
+
 ## 0.1.18 - Every page has a heading for screen readers (2026-12-07)
 
 Tag `web-v0.1.18` | Commit: the one this tag points at (also `v0.15.4`) | Ships with `v0.15.4` | Verified: 406 frontend tests, `tsc`, `oxlint`, 8 injected bugs, all caught; a debug pass over every page in the browser (see below)

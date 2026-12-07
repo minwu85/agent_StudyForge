@@ -10,6 +10,7 @@ const EXPECTED = [
   ['Documents', '/documents'],
   ['Study', '/study'],
   ['Tutor', '/tutor'],
+  ['Topics', '/topics'],
   ['Quiz', '/quiz/setup'],
   ['Mistakes', '/mistakes'],
   ['Coding', '/coding'],
