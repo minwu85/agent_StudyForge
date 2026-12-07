@@ -28,6 +28,11 @@ for the overall plan, and [web_log.md](web_log.md) for the web UI's own version 
 | `v0.14.2` | 14, step 3 | Daily goal | ✅ ring on Home, goal kept in the browser; 16 tests; web `0.1.11` |
 | `v0.14.3` | 14, step 4 | CSV export of history | ✅ every matching quiz, formula-safe, UTF-8 BOM; 13 tests; web `0.1.12` |
 | `v0.14.4` | 14, step 5 | Dark mode, sticky sidebar | ✅ scale-redefining CSS, system default, remembered; 8 tests; web `0.1.13`. Stage 14 total: 691 tests (395 backend, 296 frontend) |
+| `v0.15` | 15 (beyond the roadmap), step 1 | Readable text, visible focus, trapped dialogs | ✅ an automated WCAG contrast check in both themes, a focus ring, Tab trapped in dialogs; 23 tests; web `0.1.14` |
+| `v0.15.1` | 15, step 2 | Settings page | ✅ theme (light, dark, follows the system live), daily goal, shortcuts, confirmed reset; 49 tests; web `0.1.15` |
+| `v0.15.2` | 15, step 3 | "Page not found" | ✅ an unknown URL used to be a blank screen; 14 tests; web `0.1.16` |
+| `v0.15.3` | 15, step 4 | Past attempts on Coding | ✅ uses the stage 8 endpoint the web app never called; 13 tests; web `0.1.17` |
+| `v0.15.4` | 15, step 5 | Headings for screen readers, and a debug pass | ✅ two pages had no level-1 heading; 11 tests; web `0.1.18`. Stage 15 total: 801 tests (395 backend, 406 frontend) |
 
 > **Reading the statuses above after stage 11:** where a row says a stage was "never run against a database", that
 > was true when it was written. Since `v0.11` every stage's database code has run against real SQL on **SQLite**
@@ -527,7 +532,7 @@ started at `attempts=0`), which is exactly the assumption that was wrong.
 **Still not verified (be clear about this):** anything only Postgres can show: pgvector similarity search actually
 executing, the real embedding model, native enum and JSON behaviour, concurrent requests, and the full upload with
 real embeddings. SQLite is looser about types than Postgres, so a pass here is strong evidence, not proof. The
-live test (planned tag `v0.14.5` now; it has been renamed each time a stage took the next number) is still the real
+live test (planned tag `v0.15.5` now; it has been renamed each time a stage took the next number) is still the real
 finish line, but it should now find far less.
 
 ---
@@ -666,6 +671,61 @@ clean checkout of exactly that commit (type-check, lint, the whole test suite), 
 browser, not per person); dark mode has no automated contrast check and its look is judged by eye; days are UTC
 calendar days; the palette is still a go-to box, not a content search; tutor sessions and coding submissions have no
 history page.
+
+---
+
+## Stage 15 — Accessibility, a Settings page, a 404, Coding history, and a debug pass (beyond the roadmap) ✅
+
+**The request:** "do the same thing, document process (problem + solution), then next stage, **also add test and
+debug if problem find**." So this stage is built the way stage 14 was (small tagged steps, each checked on a clean
+checkout of exactly that commit), and every step is tested and then attacked with injected bugs. The debug part
+paid off twice: the route test found a blank page, and the debug pass found two pages without a heading.
+
+| Tag | Web tag | Step | Tests added | Total tests |
+| --- | --- | --- | --- | --- |
+| `v0.15` | `web-v0.1.14` | Readable text, visible focus, trapped dialogs | 23 | 319 frontend |
+| `v0.15.1` | `web-v0.1.15` | Settings page | 49 | 368 frontend |
+| `v0.15.2` | `web-v0.1.16` | "Page not found" page | 14 | 382 frontend |
+| `v0.15.3` | `web-v0.1.17` | Past attempts on the Coding page | 13 | 395 frontend |
+| `v0.15.4` | `web-v0.1.18` | Headings for screen readers, and the debug pass | 11 | 406 frontend |
+
+Compare any two steps with `git diff v0.15.1 v0.15.2` (see [versions.md](versions.md)). The backend is unchanged in
+this stage: 395 tests, so 801 in all.
+
+**Built:**
+- **A contrast check that runs as a test.** It reads Tailwind's own colour file and `index.css`, finds every
+  text-colour class in the app, works out the background it sits on, and checks WCAG AA in both the light and the dark
+  theme. Its first run found real failures (faint grey text at 2.5:1 in 19 places, white-on-green buttons at 3.7:1),
+  all fixed.
+- **A visible focus ring** for keyboard users, and **Tab trapped inside dialogs** (the review panel and the command
+  palette).
+- **A Settings page**: light, dark or follow the system **live**, the daily goal, the keyboard shortcuts, and a
+  confirmed reset. The theme state moved into one shared provider so the top-bar toggle and Settings never disagree.
+- **A "Page not found" page** inside the normal layout.
+- **Past attempts** under each Coding problem, from an endpoint that had existed since stage 8.
+- **A level-1 heading on every page**, with a test that keeps it that way.
+
+**Problems and solutions:**
+
+| Problem | Solution |
+| --- | --- |
+| "Faint text" had sat on the backlog since web 0.1.7 with no way to find all of it | The contrast test finds it. Fixed: grey 400 to 500 in 19 places, the green Submit buttons to a darker green, an amber note, and the dark-mode leaf icons |
+| My first mutation run of the contrast test missed a swapped red/blue weight and a wrong gamma knee in the colour maths | Added published WCAG reference values (`#777` on white is 4.48:1, `#767676` is 4.54:1, pure red 4:1, pure blue 8.59:1). A "hover: filter" mutant was equivalent (dead code), so the filter was removed instead of tested |
+| Importing the CSS with `?raw` gave an empty string under Vitest | Read the two CSS files from disk with `node:fs`; added `@types/node` |
+| The theme hook kept separate state per caller, so a second place to change the theme would go stale | One `ThemeProvider` context. A test renders the Settings radios and the top-bar toggle together and checks they stay in step |
+| "Follow the system" only read the system once | The provider listens for the system change and removes the listener on unmount. Confirmed in the browser by flipping the emulated colour scheme: the page followed with no reload |
+| Nothing tested the route table: removing the `/settings` route failed no test | `App.test.tsx` renders every sidebar link and palette command. **While writing it I found a real bug: an unknown URL rendered a completely blank screen**, with no layout and no way back (there had never been a catch-all route). Fixed with a Not-found page inside the layout |
+| The top-bar title matched path prefixes, so `/historyx` was titled "History" | Titles match whole path segments; test rows pin the near-misses |
+| The Coding history could show one problem's list under another, or a late failure under a good list | A counter per load (the pattern the page already used for runs): an older answer is ignored, for successes and failures. The first mutation run missed three such cases and each got a test |
+| **My own mutation tooling gave a false "all caught":** a lost backslash in a heredoc broke a test file, every mutant then failed, and the script said none had survived | The script now runs the suite first and stops if the baseline fails. It also adapts its patterns to the file's own line endings (Git checks files out with CRLF here) and counts a pattern it could not apply as a miss |
+| A passing test can pass for the wrong reason: the accessibility sweep kept passing after the coding mock lost a call, because the page quietly shows "could not load" | Added the call to the mock and noted the lesson in [web_log.md](web_log.md) 0.1.18 |
+| The debug pass | 14 routes against the real API at 375 px and desktop: no horizontal overflow, no failed request, no React warning. It did find that the exam and results pages had no level-1 heading; both now have a hidden one and the sweep checks every page |
+
+**Not covered, be clear:** nothing has run on Postgres; the theme, the daily goal and now the reset live in
+`localStorage` (per browser, not per person); the contrast check sees class names, not pixels, so a colour set by
+inline style or an image is invisible to it; the dark-mode look is still judged by eye; days are UTC; the palette is
+a go-to box, not a content search; tutor sessions still have no history page; loading states are still the plain word
+"Loading" (skeleton blocks stay on the backlog).
 
 ---
 

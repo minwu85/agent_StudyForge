@@ -1,7 +1,7 @@
 # Versions & History Map
 
 How StudyForge's history is cut so a mistake can be found by comparing **before** and **after**.
-Every roadmap stage is one commit and one annotated git tag (a big stage is cut into several, `v0.14` to `v0.14.4`, so each step can be compared on its own); the web UI has its own version track.
+Every roadmap stage is one commit and one annotated git tag (a big stage is cut into several, `v0.14` to `v0.14.4` and `v0.15` to `v0.15.4`, so each step can be compared on its own); the web UI has its own version track.
 
 ## The two tracks
 
@@ -37,12 +37,17 @@ so the two tags can point at the same commit. Think of `v0.N` as "what the syste
 | `v0.14.2` | 14 - daily goal | the commit tagged `v0.14.2` | 2026-12-04 | **frontend only; 275 frontend tests; checked in the browser** |
 | `v0.14.3` | 14 - CSV export of history | the commit tagged `v0.14.3` | 2026-12-04 | **frontend only; 288 frontend tests; the download read byte by byte in the browser** |
 | `v0.14.4` | 14 - dark mode, sticky sidebar | the commit tagged `v0.14.4` | 2026-12-04 | **frontend only; 296 frontend tests; checked by eye on six pages and at 375 px; total 691 tests (395 backend, 296 frontend)** |
+| `v0.15` | 15 - contrast check, focus ring, trapped dialogs (beyond the roadmap) | the commit tagged `v0.15` | 2026-12-07 | **frontend only; 319 frontend tests; 20 injected bugs caught; real contrast failures found and fixed; focus ring checked in the browser** |
+| `v0.15.1` | 15 - Settings page | the commit tagged `v0.15.1` | 2026-12-07 | **frontend only; 368 frontend tests; 31 injected bugs caught; checked in the browser, including a live system theme change and 375 px** |
+| `v0.15.2` | 15 - "Page not found" | the commit tagged `v0.15.2` | 2026-12-07 | **frontend only; 382 frontend tests; fixes a blank screen on any unknown URL; 11 injected bugs caught** |
+| `v0.15.3` | 15 - past attempts on Coding | the commit tagged `v0.15.3` | 2026-12-07 | **frontend only; 395 frontend tests; 15 injected bugs caught; run end to end in the browser with code execution on** |
+| `v0.15.4` | 15 - headings, and a debug pass | the commit tagged `v0.15.4` | 2026-12-07 | **frontend only; 406 frontend tests; 8 injected bugs caught; total 801 tests (395 backend, 406 frontend)** |
 
 "Not live-tested" means the code has not run against **Postgres**, because Docker Desktop will not start on
 this machine (see [docker-desktop-setup.md](docker-desktop-setup.md)). Until `v0.11` that also meant it had never
 run against any database; since then the database code of every stage has run against in-memory SQLite, which
 found four bugs (see [progress.md](progress.md)). When that's fixed, the live
-test results are recorded as a patch version, `v0.14.5`, rather than by editing
+test results are recorded as a patch version, `v0.15.5`, rather than by editing
 the stage commits. (`v0.7.1` was already used for a bug found without a database; see
 [progress.md](progress.md).)
 
@@ -66,6 +71,11 @@ The design pass (`web-v0.1.0`, commit `9d6f2dd`) sits between `v0.4` and `v0.5`;
 | `web-v0.1.11` | the commit tagged `v0.14.2` | v0.14.2 | Daily goal card on Home |
 | `web-v0.1.12` | the commit tagged `v0.14.3` | v0.14.3 | Export CSV on History |
 | `web-v0.1.13` | the commit tagged `v0.14.4` | v0.14.4 | Dark mode and a sticky sidebar |
+| `web-v0.1.14` | the commit tagged `v0.15` | v0.15 | Contrast check, focus ring, trapped dialogs |
+| `web-v0.1.15` | the commit tagged `v0.15.1` | v0.15.1 | Settings page |
+| `web-v0.1.16` | the commit tagged `v0.15.2` | v0.15.2 | "Page not found" page, whole-segment titles |
+| `web-v0.1.17` | the commit tagged `v0.15.3` | v0.15.3 | Past attempts on the Coding page |
+| `web-v0.1.18` | the commit tagged `v0.15.4` | v0.15.4 | A level-1 heading on every page |
 
 Later web versions are appended to [web_log.md](web_log.md) as they ship.
 

@@ -84,13 +84,14 @@ flowchart TB
     S11 --> S12["v0.12 Frontend tests: 5 bug classes fixed"]
     S12 --> S13["v0.13 Dashboard, history, shortcuts"]
     S13 --> S14["v0.14 to v0.14.4 Mistakes, review panel, goal, CSV, dark mode"]
-    S14 --> G{{"Fix Docker, live-test on Postgres, tag v0.14.5"}}
+    S14 --> S15["v0.15 to v0.15.4 Contrast check, Settings, 404, Coding history, headings"]
+    S15 --> G{{"Fix Docker, live-test on Postgres, tag v0.15.5"}}
     G --> N["Next: decide on a real LLM, then the backlog"]
 
     classDef done fill:#e5edd9,stroke:#4f7838,color:#2b4021
     classDef unverified fill:#fef3c7,stroke:#d97706,color:#78350f
     classDef planned fill:#f5f5f4,stroke:#a8a29e,color:#44403c
-    class S1,S2,S3,S4,P,S11,S12,S13,S14 done
+    class S1,S2,S3,S4,P,S11,S12,S13,S14,S15 done
     class S5,S6,S7,S8,S9,S10 unverified
     class N planned
 ```
@@ -116,10 +117,11 @@ database code has run for real on SQLite, which found four bugs; Postgres itself
 | `v0.12` | Frontend tests (beyond the roadmap) | done | Vitest + Testing Library: 98 tests of the pages and the exam timer with the API mocked; deadline-based timer, failed submit keeps the exam, stale responses ignored, Quiz Setup fixes, labelled form controls; 425 tests in all; web `0.1.7` | `npm test` green and the tests shown to fail without each fix; API shapes still only checked by the backend's own tests |
 | `v0.13` | Dashboard, history, richer results, keyboard navigation (beyond the roadmap) | done | `GET /api/dashboard` and `/api/history`; Home dashboard with streak, next step and activity strip; History page with Review / Retake / Resume; Results ring, by-topic breakdown and filters; exam shortcuts; grouped sidebar and a Ctrl/Cmd+K command palette; 583 tests; web `0.1.8` | each feature rests on stored data and has tests that were shown to fail without it; checked in a browser against the real API on SQLite |
 | `v0.14` to `v0.14.4` | Mistakes notebook, review panel, daily goal, CSV export, dark mode (beyond the roadmap; five tagged steps) | done | `GET /api/mistakes` and `POST /api/mistakes/practice`; the Mistakes page; an exam review panel instead of `confirm()`; a daily goal ring; CSV export of history; dark mode and a sticky sidebar; 691 tests (395 backend, 296 frontend); web `0.1.9` to `0.1.13` | each step has tests shown to fail without it and was checked on a clean checkout of its own commit; the real API on SQLite was used in a browser |
+| `v0.15` to `v0.15.4` | Accessibility, Settings, a 404, Coding history, a debug pass (beyond the roadmap; five tagged steps) | done | an automated WCAG contrast check in both themes, a focus ring, trapped dialogs; a Settings page (theme that follows the system live, daily goal, shortcuts, reset); a Page-not-found page; past attempts on Coding; a level-1 heading on every page; 801 tests (395 backend, 406 frontend); web `0.1.14` to `0.1.18` | each step has tests shown to fail without it (injected bugs) and was checked on a clean checkout and in the browser; the debug pass found a blank page on unknown URLs and two pages without a heading |
 
 ## 4. Recommended order from here
 
-1. **Unblock Docker, then live-test on Postgres** and record the result as `v0.14.5`. `v0.11` already ran every
+1. **Unblock Docker, then live-test on Postgres** and record the result as `v0.15.5`. `v0.11` already ran every
    stage's database code on SQLite and found four real bugs (quiz submission, tutor start and document delete were
    all broken), so the live test should now find fewer, but SQLite is not Postgres: pgvector search, the real
    embedding model and native enum/JSON behaviour are still unverified. Steps: restart Windows (see
@@ -193,10 +195,10 @@ Standing rules, from the project owner:
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Docker Desktop will not start | nothing can be checked against Postgres | documented root cause, restart Windows, `v0.14.5` follow-up; meanwhile `v0.11` runs everything on SQLite |
+| Docker Desktop will not start | nothing can be checked against Postgres | documented root cause, restart Windows, `v0.15.5` follow-up; meanwhile `v0.11` runs everything on SQLite |
 | SQLite is not Postgres | a pass on SQLite could still fail on Postgres (pgvector, native enums, stricter types) | Postgres-dialect SQL is compiled and inspected in tests; the live run is still required |
 | The coding runner is not isolated | whoever can reach the backend with execution enabled can run code as the backend's user | off by default, documented threat model, "not for untrusted code or a networked backend", a container runner as the real fix |
 | Stubs read as finished features | misleading demos | every stub is labelled in the UI, API response, and docs |
-| Fakes hide real bugs | unit tests passed while quiz submission, tutor start and document delete were broken | 74 integration tests run the real code and SQL (`v0.11`); 98 frontend tests (`v0.12`) found timer, submit, stale-response and labelling bugs; 691 tests in all (395 backend, 296 frontend), mutation-checked |
+| Fakes hide real bugs | unit tests passed while quiz submission, tutor start and document delete were broken | 74 integration tests run the real code and SQL (`v0.11`); 98 frontend tests (`v0.12`) found timer, submit, stale-response and labelling bugs; 801 tests in all (395 backend, 406 frontend), mutation-checked |
 | Rule-based routing misreads some phrasings | the Assistant sends a request to the wrong agent or says it doesn't understand | 43 labelled phrasings are held at 100%; known misroutes are pinned and documented; an LLM fallback is the real fix |
 | One global profile | "personalised" is single-user only | documented limitation; multi-user is a later stage |

@@ -5,7 +5,7 @@ Every change to the interface updates this file and adds an entry to [web_log.md
 
 | | |
 | --- | --- |
-| **Current web version** | `0.1.13` (baseline `0.1.0`, the green "leaf" design pass) |
+| **Current web version** | `0.1.18` (baseline `0.1.0`, the green "leaf" design pass) |
 | **Stack** | React 19, TypeScript, Vite, Tailwind CSS v4 (`@theme` tokens in `frontend/src/index.css`), lucide-react |
 | **Version history** | [web_log.md](web_log.md) and [versions.md](versions.md) |
 | **Overall plan** | [plan.md](plan.md) |
@@ -71,7 +71,17 @@ redefines the colour scales in `index.css`, so components keep using the same cl
 Overrides by class (because one colour is used both as text and as a solid button): `.bg-white` becomes the card
 surface `#1c1917`; `.hover:bg-stone-50` is `#292524`; `.bg-stone-900` and `.bg-stone-800` are black (code blocks, the
 Search button); the modal overlay is black at 60%; `.text-leaf-700/800/900` become `#b7d29b`; `.text-emerald-700`
-becomes `#6ee7b7`. `text-white` on green buttons is untouched. Contrast has been judged by eye, not measured (backlog).
+becomes `#6ee7b7`. `text-white` on green buttons is untouched. **Since 0.1.14 contrast is measured, not judged:** a test
+(`src/test/contrast.test.ts`) reads this file and Tailwind's colour file, finds every text-colour class in the app and
+checks WCAG AA (4.5:1, or 3:1 for large text) against its background in **both** themes. Muted text is `stone-500`
+(4.8:1 on white), never `stone-400`; green buttons that carry white text are `emerald-700` (5.5:1); and in dark mode
+`.text-leaf-600` is lightened to `#8fb66d` (while leaving green *buttons* alone).
+
+### Focus (0.1.14)
+
+Every control shows a 2 px leaf-green outline (`:focus-visible`, 2 px offset) for keyboard users and none for a mouse
+click; in dark mode the outline is the lighter `#8fb66d`. Dialogs (the review panel and the command palette) also
+**trap Tab**: it wraps from the last control to the first and back (`lib/focusTrap.ts`).
 
 ### Typography
 
@@ -186,6 +196,7 @@ flowchart LR
     Home --> Progress["/progress"]
     Home --> History["/history"]
     Home --> Mistakes["/mistakes"]
+    Home --> Settings["/settings"]
     Home -->|"Your next step: review"| Mistakes
     Mistakes -->|"Practice N questions"| Quiz
     Home -->|"Your next step"| Quiz
@@ -200,8 +211,8 @@ flowchart LR
     Progress -->|"Practice this topic"| QuizSetup
 ```
 
-The sidebar links to Home, Assistant, Documents, Study, Tutor, Quiz Setup, Mistakes, Coding, History and Progress from every
-page (and the palette reaches all of them from the keyboard); the arrows above are the in-page journeys.
+The sidebar links to Home, Assistant, Documents, Study, Tutor, Quiz Setup, Mistakes, Coding, History, Progress and Settings from every
+page (and the palette reaches all of them from the keyboard); the arrows above are the in-page journeys. An unknown path shows "Page not found" with a link back to Home; it is a safety net, so it is not drawn.
 
 ## 6. Pages
 
@@ -210,14 +221,16 @@ page (and the palette reaches all of them from the keyboard); the arrows above a
 | `/` | Home | 0.1.0 (dashboard 0.1.8, goal 0.1.11) | `5xl` | `GET /api/dashboard` |
 | `/history` | History | 0.1.8 (export 0.1.12) | `5xl` | `GET /api/history`, `/api/questions/topics` |
 | `/mistakes` | Mistakes | 0.1.9 | `5xl` | `GET /api/mistakes`, `POST /api/mistakes/practice` |
+| `/settings` | Settings | 0.1.15 | `2xl` | none: theme and daily goal in `localStorage` |
+| any other path | Page not found | 0.1.16 | `xl` | none |
 | `/assistant` | Assistant | 0.1.5 | `2xl` | courses, `POST /api/agent/chat` |
-| `/coding` | Coding | 0.1.6 | `5xl`, two columns from `md` | `/api/coding/status`, `/questions`, `/questions/{id}`, `POST .../submit` |
+| `/coding` | Coding | 0.1.6 (past attempts 0.1.17) | `5xl`, two columns from `md` | `/api/coding/status`, `/questions`, `/questions/{id}`, `POST .../submit`, `GET .../submissions` |
 | `/documents` | Documents | 0.1.0 | `2xl` | courses, weeks, documents, upload, delete, search |
 | `/study` | Study | 0.1.0 | `2xl` | `POST /api/study/chat` |
 | `/tutor` | Tutor | 0.1.2 (inline errors 0.1.4) | `lg` start / `2xl` session | courses, weeks, `/api/tutor/sessions...` |
 | `/quiz/setup` | Quiz Setup | 0.1.0 (agent panel 0.1.1, URL pre-fill 0.1.3) | `lg` | topics, courses, weeks, generate-questions, create quiz |
-| `/quiz/:id` | Quiz | 0.1.0 (review panel 0.1.10) | `5xl` | get quiz, submit |
-| `/results/:id` | Results | 0.1.0 (ring, topics and filters 0.1.8) | `5xl` | result summary, review |
+| `/quiz/:id` | Quiz | 0.1.0 (review panel 0.1.10, hidden heading 0.1.18) | `5xl` | get quiz, submit |
+| `/results/:id` | Results | 0.1.0 (ring, topics and filters 0.1.8, hidden heading 0.1.18) | `5xl` | result summary, review |
 | `/progress` | Progress | 0.1.0 (memory 0.1.3) | `5xl` | `/api/progress`, `/api/memory/profile` |
 
 ### Home
@@ -241,6 +254,37 @@ pill with "x of y correct" or an amber "In progress" pill; then **Review** and *
 
 ### Mistakes
 Heading and one line of explanation ("Answer one correctly in a later quiz and it leaves this list"), topic chips (`All (n)` and one per topic, `aria-pressed`, shown with `role="group"`), a leaf-tinted bar with "N questions to review" and the **Practice N questions** button (up to ten; "Starting..." while it works), then one white card per question: topic pill, difficulty, "Wrong once" or "Wrong N times, last on <date>", the question, "Your last answer" in red (or "You left this one blank last time"), "Correct answer" in emerald and the explanation. Empty state: "Nothing to review. Nicely done." (or "No open mistakes in <topic>") with a Take a quiz button. Errors are inline alerts and never replace the list.
+
+### Settings (0.1.15)
+One column, `max-w-2xl`, four cards on `bg-white`:
+
+```text
+Settings
+Kept in this browser only. There are no accounts yet, so nothing is sent anywhere.
+
++ Appearance ----------------------------------------------+
+|  ( ) Light              Always light                     |
+|  ( ) Dark               Always dark                      |
+|  (o) Match my system    Follows your OS, even while open |
++ Daily goal ----------------------------------------------+
+|  [-]   3 quizzes a day   [+]       (1 to 10)             |
++ Keyboard shortcuts --------------------------------------+
+|  Ctrl or Cmd + K   Open the command palette ...          |
+|  A, B, C, D        Answer the current exam question      |
++ Reset ----------------------------------------------------+
+|  [ Reset my preferences ]  ->  Reset your preferences?    |
+|                                [Yes, reset] [Cancel]      |
++----------------------------------------------------------+
+```
+
+"Match my system" stores nothing, so the page follows the operating system and changes with it live. The theme state
+is one shared provider, so the top-bar toggle and these radios are always in step. Reset puts the theme back to
+"system" and the goal back to 1 after a confirmation; it touches nothing else.
+
+### Page not found (0.1.16)
+Any path that is not a page renders inside the normal layout (sidebar, top bar, search): an `h1` "Page not found", the
+path that was asked for in a code chip, a green "Go to Home" button and a hint to press Ctrl K. Before 0.1.16 the
+screen was blank.
 
 ### Assistant
 A conversation, newest at the bottom, then the input. Each exchange is a right-aligned green message
@@ -329,6 +373,10 @@ Two columns from `md` up (problem list on the left, work area on the right); sta
 If the backend has code execution switched off, an amber note at the top explains how to enable it and the Run
 button is disabled. A syntax error or a hang shows every test that never executed as "Not run" rather than as a
 failure. Errors (backend offline) are an inline alert; the code and previous result stay on screen.
+
+Since 0.1.17 a **Past attempts** card sits under the result: one row per earlier run of this problem, newest first (a
+status pill, "N of M tests", the date). It says "Loading attempts…", "No attempts yet" or an alert if the list
+cannot be loaded, and it reloads after every finished run.
 
 ### Quiz Setup
 Top: the **Quiz Agent panel** (leaf-50 card: difficulty, how many, optional topic label, "Generate
@@ -566,22 +614,24 @@ versions in [web_log.md](web_log.md).
 | 3 | No shared `Button`, `Card`, `Input` components | same class strings repeated on every page | extract after the scale is fixed |
 | 4 | Trend chart stretches | `preserveAspectRatio="none"` can turn point circles into ovals | size the viewBox from the container |
 | 5 | Duplicate SVG id | each `LeafDecoration` defines `id="leafWash"`, and a page can show three | use `useId()` |
-| 6 | Accessibility only partly done | **done in 0.1.7:** every form control on six pages has an accessible name (a test enforces it). **Also 0.1.8:** palette and stat tiles have proper roles, new informational text is `stone-500`. **Still open:** no `focus:`/`focus-visible` classes (browser defaults only); Tutor answers are buttons, not a radio group; older pages still use faint `stone-400` text, and there is no automated contrast check | add visible focus rings, group options, check contrast |
-| 7 | Loading states are plain text | "Loading..." paragraphs | skeleton blocks |
-| 8 | Dark mode is judged by eye | **done in 0.1.13:** a toggle and scale-redefining CSS (see section 2); looked at on six pages and at 375 px. **Still open:** no automated contrast check, and a few class overrides exist because one colour serves as text and as a button | measure contrast in both themes; give surfaces and text their own tokens |
+| 6 | Accessibility only partly done | **done in 0.1.7:** every form control on six pages has an accessible name (a test enforces it). **0.1.8:** palette and stat tiles have proper roles. **0.1.14:** visible focus rings, an automated contrast check in both themes, and Tab trapped in dialogs. **0.1.18:** every page has exactly one level-1 heading (a test enforces it). **Still open:** Tutor answers are buttons, not a radio group; the contrast check reads class names, not pixels | group the Tutor options; add a real screen-reader pass |
+| 7 | Loading states are plain text | "Loading..." paragraphs; **still open after stage 15** | skeleton blocks |
+| 8 | Dark mode is judged by eye | **done in 0.1.13:** a toggle and scale-redefining CSS (see section 2). **Contrast measured in 0.1.14** (a test, both themes). **Still open:** a few class overrides exist because one colour serves as text and as a button | give surfaces and text their own tokens |
 | 9 | Charts have no hover detail | numbers only | tooltips |
 | 10 | Small-screen check incomplete | verified at one mobile width and 1280 px only (the Assistant was also checked at 375 px) | test at 375 px on every page |
 | 11 | Assistant conversation is lost on refresh | held in component state; the run log is stored by the backend but nothing reads it back | load recent runs from `GET /api/agent/runs` |
 | 12 | Assistant has never shown a real answer from a live backend | checked only against a mock serving real orchestrator output | re-check once Docker runs, and screenshot it |
 | 13 | No typing or progress indication beyond the button label | the Send button says "Working..." | a pending message bubble |
 | 14 | The code editor is a bare textarea | no line numbers, syntax highlighting or error line marker; Tab is captured (Shift+Tab leaves) | consider a lightweight editor component once it is worth a dependency |
-| 15 | Coding submission history has no page | stored and served by `GET .../submissions` | a list under the result panel |
+| 15 | Coding submission history has no page | **done in 0.1.17:** a Past attempts card under each problem. The list shows the outcome only, not the code that was submitted | store and show the submitted code so a student can reopen an old attempt |
 | 16 | The Coding page has never run against a real backend | checked against a mock running the real grader | re-check once Docker runs, and screenshot it |
 | 17 | History covers quizzes only | tutor sessions and coding submissions are stored but have no history page | add tabs once there is a reason to look back at them |
 | 18 | The palette is a go-to box, not a content search | it can't find a question or a passage | could query `/api/study/chat` or the question bank later |
 | 19 | The daily goal and the theme are per browser | both live in `localStorage`; there is no user model | move them to the server when accounts exist |
 | 20 | CSV export is for the history only | Mistakes and Progress have no export | reuse `lib/csv.ts` |
-| 21 | The review dialog does not trap Tab | focus starts on "Back to exam" and returns on close, but Tab can still leave the dialog | a focus trap, or the native `<dialog>` element |
+| 21 | The review dialog does not trap Tab | **done in 0.1.14:** `trapTab` in the review dialog and the command palette | none |
+| 22 | Settings are per browser and there is no server copy | the theme, the goal and the reset all live in `localStorage` | move to the server when accounts exist (same as 19) |
+| 23 | Skeleton loaders were skipped in stage 15 | cosmetic, and the stage already held five steps | do with item 7 |
 
 ### Behaviour conventions (added in 0.1.7, enforced by tests)
 
@@ -595,6 +645,10 @@ versions in [web_log.md](web_log.md).
 - **Pages that depend on one call still show their links** if it fails (Home, 0.1.8).
 - **Dialogs manage focus**: it moves in on open, returns to the opener on close, Escape closes, and page shortcuts are off while one is open (0.1.10).
 - **Settings kept in `localStorage` survive blocked storage and junk values**, falling back to a default (daily goal and theme, 0.1.11 and 0.1.13).
+- **Text contrast is measured**: every text colour must reach WCAG AA on its background in both themes, or the contrast test fails (0.1.14).
+- **Dialogs trap Tab** as well as managing focus (0.1.14), and keyboard focus is always visible.
+- **Every page has one level-1 heading**, hidden where the design shows a ring or a timer instead (0.1.18).
+- **An unknown path never shows a blank screen** (0.1.16).
 - **Meaning never rides on colour alone**: scores, goals and mistakes always carry a number or a word as well (0.1.8 onwards).
 
 ## 10. Keeping this file current

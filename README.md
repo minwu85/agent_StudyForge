@@ -5,10 +5,10 @@ AI-generated quizzes, exam simulations, and a personalised tutor. See
 [docs/roadmap.md](docs/roadmap.md) for the full long-term vision (agents, RAG, OCR, memory,
 adaptive learning); this README covers what's actually built right now.
 
-## Status: all ten roadmap stages built (v0.10) + database-backed tests (v0.11) + frontend tests (v0.12) + a dashboard, history and keyboard navigation (v0.13) + a mistakes notebook, review panel, daily goal, CSV export and dark mode (v0.14 to v0.14.4); not yet run on Postgres
+## Status: all ten roadmap stages built (v0.10) + database-backed tests (v0.11) + frontend tests (v0.12) + a dashboard, history and keyboard navigation (v0.13) + a mistakes notebook, review panel, daily goal, CSV export and dark mode (v0.14 to v0.14.4) + accessibility checks, a Settings page, a 404 page, Coding history and a debug pass (v0.15 to v0.15.4); not yet run on Postgres
 
 A working quiz app, a full RAG pipeline, three agents behind an orchestrator and tool registry, and an
-evaluation framework, an optional coding sandbox and 691 tests (395 backend, 296 frontend): React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
+evaluation framework, an optional coding sandbox and 801 tests (395 backend, 406 frontend): React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
 which get extracted, chunked, embedded locally, and made semantically searchable; a `/study` page
 retrieves relevant material for a question and builds the exact grounded-answer prompt the
 roadmap describes; the Quiz Agent turns those same uploaded documents into new practice questions;
@@ -58,7 +58,7 @@ verification status.
 - **Automatic Evaluation**: `POST /api/evaluation/run` scores your stored material (retrieval
   hit@1/hit@5/MRR via self-retrieval, question validity/uniqueness/answer-position balance, source
   grounding, tutor chunk coverage) and stores the numbers; pure scoring functions are separate from the
-  database-backed runner, and `python -m pytest` runs **395 tests** (242 unit, 47 evaluation, 106 integration on in-memory SQLite) with no Postgres or Docker needed; `npm test` in `frontend/` runs **296 frontend tests** (Vitest + Testing Library, API mocked, no backend needed)
+  database-backed runner, and `python -m pytest` runs **395 tests** (242 unit, 47 evaluation, 106 integration on in-memory SQLite) with no Postgres or Docker needed; `npm test` in `frontend/` runs **406 frontend tests** (Vitest + Testing Library, API mocked, no backend needed)
 - **Agent infrastructure and the Assistant**: `POST /api/agent/chat` takes a request in plain words,
   an orchestrator picks the Study, Quiz or Tutor agent (or the learning memory) with rule-based intent
   rules, calls tools through a registry, and stores a run log of every step. The `/assistant` page shows the
@@ -84,6 +84,10 @@ verification status.
   you last got wrong, with a button that builds a practice quiz from them; the exam shows a review panel (what is
   unanswered or flagged, each a jump button) before you hand in; Home has a daily-goal ring; History exports to CSV;
   and there is a dark mode that follows your system until you choose
+- **Accessibility, Settings and a debug pass (stage 15, five tagged steps `v0.15` to `v0.15.4`)**: a test that checks the
+  contrast of every text colour in both themes; a visible focus ring and Tab trapped inside dialogs; a `/settings` page
+  (light, dark or follow the system live, daily goal, shortcuts, reset); a "Page not found" page instead of a blank
+  screen; your past attempts under each Coding problem; and a level-1 heading on every page
 
 **Not yet built** (see [docs/roadmap.md](docs/roadmap.md) for the phased plan): real LLM calls for
 generation, a container-isolated code runner, the roadmap's Exam and Analytics agents, an LLM fallback for ambiguous requests, LLM-judged
