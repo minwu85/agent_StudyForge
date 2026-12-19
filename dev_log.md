@@ -88,6 +88,39 @@ classes), then `0.17.2` a shared page header for every page.
 
 ---
 
+## 0.17.1 Look and feel v2: the Home page
+
+**Date:** 2026-12-20 | **Status:** planned (not coded yet)
+
+### Plan
+Home is the page every visit starts on, so it carries most of the "make people want to click" goal. Nothing it shows
+or links to is removed (the existing Home tests are the safety net); it gets a new face.
+
+1. **Hero.** A full-width banner on a deep green-to-teal gradient (a solid dark green class sits beside the gradient so
+   the contrast guard still checks the white text), soft decorative circles, the greeting, a larger title, and "Your
+   next step" as a frosted card with a clear button. If there is a streak of one day or more, a small "N day streak"
+   chip; nothing is shown (and nothing is said) when there is none, so a missed day is never pointed out.
+2. **Stat tiles** get a coloured icon square and larger numbers (`StatTile` takes an accent, default leaf).
+3. **Section tiles** ("Jump to") become colour-coded cards, one accent per section as in the sidebar, with a lift on
+   hover, an arrow that slides in, and a staggered entrance. They keep the region name `All sections`, their order and
+   their links.
+4. **Cards** use one corner radius and the new shadow.
+
+**Files affected.** `pages/Home/Home.tsx`, `components/dashboard/StatTile.tsx`, `Home.test.tsx` (new tests only; the
+old ones must still pass unchanged). No backend change.
+
+**Expected outcome.** A Home page with a clear focal point, colour that matches the sidebar, and motion that stops
+under "reduce motion". All old Home tests pass unmodified; contrast and accessibility guards pass; no overflow at 375 px.
+
+**How it will be tested.** Targeted: Home, StatTile (through Home), App, contrast and accessibility tests; new tests for
+the streak chip (shown at 1+, absent at 0) and the tiles' accents; a browser look at desktop, 375 px, dark mode, and
+with `prefers-reduced-motion` emulated if the browser pane allows it.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## 0.18.0 Docker and PostgreSQL (planned, blocked on one command from the owner)
 
 **Date:** 2026-12-20 | **Status:** open, written down so it is not forgotten
