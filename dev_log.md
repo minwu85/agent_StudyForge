@@ -378,6 +378,43 @@ covers the theme, the contrast guard covers the colours); no full-suite run (pol
 
 ---
 
+## 0.19.2 Profile
+
+**Date:** 2026-12-20 | **Status:** planned (not coded yet)
+
+### Plan
+The last of the three account steps the owner asked for: a page where a signed-in user manages their own account.
+
+- **Backend:** `PATCH /api/auth/me` changes the display name (same cleaning as at registration: spaces collapsed, 1 to
+  80 characters) and the avatar colour (one of `leaf, sky, violet, rose, amber, teal, stone`, the accents the interface
+  already has). Nothing else can be changed through it: a request that also names `role` or `email` has those
+  fields ignored, and a test proves the role cannot be raised this way.
+- **Frontend:** a `/profile` page inside the layout with three cards: **Your details** (email and "member since" shown,
+  name field, a colour picker as a radio group with names, Save), **Password** (current, new, repeat; the repeat is
+  checked in the browser; a success note says other devices were signed out) and **Sessions** (a "Sign out
+  everywhere" button that explains it also ends this one, then goes to the sign-in page). A visitor who is not signed in
+  sees a short note and a link to sign in (the routes stay public until `0.20.0`).
+- **Reaching it:** a "Profile" item in the account menu; an "Open my profile" command in the palette; the top-bar title
+  reads "Profile".
+- **No new dependency.** Not included, and recorded as not included: changing the email address (it would need to be
+  verified, which needs an email sender), deleting the account, and "forgot my password".
+
+**Files affected.** Backend: `schemas/auth.py`, `services/auth_service.py`, `api/routes/auth.py`, tests. Frontend:
+`services/authApi.ts`, `pages/Profile/Profile.tsx`, `components/layout/UserMenu.tsx`, `navigation.ts`, `App.tsx`, tests.
+
+**Expected outcome.** In the browser: change the name and colour and see the top-bar avatar change at once and after a
+reload; change the password with a wrong current password (refused with the server's words) and a right one; with a
+second browser signed in, "sign out everywhere" ends both.
+
+**How it will be tested.** Targeted: backend tests for the new endpoint (about 7) and the existing auth tests re-run;
+frontend tests for the page, the API call and the menu item; the App, Layout and palette tests; about 8 injected bugs; a
+live check in the browser.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## 0.18.0 Docker and PostgreSQL (planned, blocked on one command from the owner)
 
 **Date:** 2026-12-20 | **Status:** open, written down so it is not forgotten
