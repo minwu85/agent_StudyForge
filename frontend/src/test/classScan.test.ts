@@ -24,6 +24,13 @@ describe('classColours', () => {
     expect(classColours('bg-leaf-50/90 text-stone-700')?.bg).toBe('leaf-50')
   })
 
+  it('reads a [--on:colour] marker as the surface the text sits on, and the last of marker and bg wins', () => {
+    expect(classColours('text-white [--on:teal-700]')).toEqual({ text: 'white', bg: 'teal-700', large: false })
+    expect(classColours('bg-white/15 text-white [--on:teal-700]')?.bg).toBe('teal-700')
+    expect(classColours('[--on:teal-700] bg-leaf-50 text-stone-900')?.bg).toBe('leaf-50')
+    expect(classColours('text-white [--on:teal]')?.bg).toBeNull()
+  })
+
   it('takes the last one when a string sets two', () => {
     expect(classColours('text-stone-500 text-red-700')?.text).toBe('red-700')
   })

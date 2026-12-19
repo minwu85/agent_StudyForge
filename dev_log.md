@@ -90,7 +90,7 @@ classes), then `0.17.2` a shared page header for every page.
 
 ## 0.17.1 Look and feel v2: the Home page
 
-**Date:** 2026-12-20 | **Status:** planned (not coded yet)
+**Date:** 2026-12-20 | **Status:** done, tested, committed locally (not pushed) as `v0.17.1`
 
 ### Plan
 Home is the page every visit starts on, so it carries most of the "make people want to click" goal. Nothing it shows
@@ -116,8 +116,38 @@ under "reduce motion". All old Home tests pass unmodified; contrast and accessib
 the streak chip (shown at 1+, absent at 0) and the tiles' accents; a browser look at desktop, 375 px, dark mode, and
 with `prefers-reduced-motion` emulated if the browser pane allows it.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+1. **The contrast guard caught two real faults in my first version of the hero** (it only ran because I made it able
+   to see the hero at all, see 3):
+   - light theme: `text-leaf-100` on the gradient was 4.48:1, just under the 4.5 needed;
+   - dark theme: I had written the gradient's last stop as `teal-700`, but `0.17.0` redefines `teal-700` as a *light*
+     colour in dark mode, so the banner would have turned pale with white text on it (1.26:1). The same trap applied
+     to `leaf-50/100`, which are dark tints in dark mode.
+2. A white button on the banner (`bg-white`) would have turned into a dark button in dark mode, because the dark theme
+   maps `bg-white` to the dark surface colour.
+3. **The guard could not check text on a gradient or an overlay** and skipped white text with no background class,
+   so the banner's text was effectively unchecked.
+4. The "Recent quizzes" card stretched to the height of the taller right-hand column and showed a large empty area.
+   (I first suspected a data bug, because the accessibility tree summary listed one quiz; the API and the DOM both had
+   all three, so it was only the layout.)
+
+### Solutions
+1. The banner now uses only colours the dark theme leaves alone (`leaf-800`, `leaf-700`, `emerald-700` and white
+   text), so it reads the same in both themes. The light-theme failure went away with white text.
+2. The call-to-action buttons are amber (`amber-300` with `amber-950` text), colours neither theme redefines. It is
+   also the one warm colour on the page, so the eye goes to it.
+3. The guard learned a marker, `[--on:emerald-700]`, a harmless custom-property class that declares the surface text
+   sits on; the guard then checks the text against it (a new test in `classScan.test.ts`, and an injected bug that
+   ignores the marker is caught). Overlay text is checked against the most demanding gradient stop.
+4. The dashboard grid uses `items-start`, so each card is as tall as its content.
+
+**What was checked.** `tsc`, lint, build; 88 related tests passing (5 new: 4 in Home, 1 in the guard's scanner;
+the 13 old Home tests are unchanged; an earlier draft of this line said 9 new and 12 old, which was a counting slip); **11 injected bugs, all caught** (baseline run first); browser: Home at desktop
+in light and dark, and at 375 px with no horizontal overflow; the reduce-motion rule is present in the compiled CSS
+(the pane cannot emulate the setting, so that is a check of the rule, not of the behaviour). **Not done:** a full-suite run.
+
+### Next steps
+`0.17.2`: a shared page header on every page, so the other pages get the same lift as Home.
 
 ---
 

@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as dashboardApi from '../../services/dashboardApi'
 import type { DashboardResponse, QuizHistoryItem } from '../../types/Dashboard'
+import { ACCENTS } from '../../components/ui/accents'
+import { NAV_ITEMS } from '../../components/layout/navigation'
 import { Home } from './Home'
 
 vi.mock('../../services/dashboardApi', () => ({ getDashboard: vi.fn() }))
@@ -128,6 +130,39 @@ describe('Home dashboard', () => {
     const jump = screen.getByRole('region', { name: 'All sections' })
     const hrefs = within(jump).getAllByRole('link').map((a) => a.getAttribute('href'))
     expect(hrefs).toEqual(['/assistant', '/documents', '/study', '/tutor', '/topics', '/quiz/setup', '/coding', '/mistakes', '/history', '/progress'])
+  })
+
+  it('colours each section tile like its sidebar entry, so a section is one colour everywhere', async () => {
+    getDashboard.mockRejectedValue(new Error('offline'))
+    renderHome()
+
+    const jump = screen.getByRole('region', { name: 'All sections' })
+    for (const link of within(jump).getAllByRole('link')) {
+      const item = NAV_ITEMS.find((nav) => nav.to === link.getAttribute('href'))
+      expect(item, `no sidebar entry for ${link.getAttribute('href')}`).toBeDefined()
+      const chip = link.querySelector('span') as HTMLElement
+      expect(chip.className).toContain(ACCENTS[item!.accent].chip)
+    }
+  })
+
+  it('shows a streak chip in the welcome banner from one day up, and none at zero', async () => {
+    renderHome()
+    const banner = await screen.findByRole('region', { name: 'Welcome' })
+    expect(await within(banner).findByText('4 day streak')).toBeInTheDocument()
+  })
+
+  it('says nothing about a streak in the banner when there is none (a missed day is never pointed out)', async () => {
+    getDashboard.mockResolvedValue(dashboard({ streak_days: 0 }))
+    renderHome()
+    const banner = await screen.findByRole('region', { name: 'Welcome' })
+    await within(banner).findByText('Practice Data Structures')
+    expect(within(banner).queryByText(/streak/i)).not.toBeInTheDocument()
+  })
+
+  it('gives the next step a button in the banner', async () => {
+    renderHome()
+    const banner = await screen.findByRole('region', { name: 'Welcome' })
+    expect(await within(banner).findByRole('link', { name: /Go/ })).toHaveAttribute('href', expect.stringContaining('/quiz/setup'))
   })
 
   it('shows a calm warning, not a blank page, when the backend is down', async () => {

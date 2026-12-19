@@ -18,26 +18,26 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LeafDecoration } from '../../components/common/LeafDecoration'
 import { ScoreBadge } from '../../components/common/ScoreBadge'
 import { ActivityStrip } from '../../components/dashboard/ActivityStrip'
 import { DailyGoal } from '../../components/dashboard/DailyGoal'
 import { StatTile } from '../../components/dashboard/StatTile'
+import { ACCENTS, type Accent } from '../../components/ui/accents'
 import { formatDate, greeting } from '../../lib/format'
 import { getDashboard } from '../../services/dashboardApi'
 import type { DashboardResponse } from '../../types/Dashboard'
 
-const QUICK_LINKS = [
-  { to: '/assistant', icon: Bot, title: 'Assistant', description: 'Ask in plain words; the right agent handles it.' },
-  { to: '/documents', icon: FileText, title: 'Documents', description: 'Upload lecture PDFs and search them.' },
-  { to: '/study', icon: Sparkles, title: 'Study', description: 'Ask a question, get grounded material.' },
-  { to: '/tutor', icon: GraduationCap, title: 'Tutor', description: 'Adaptive, passage-by-passage practice.' },
-  { to: '/topics', icon: Layers, title: 'Topics', description: 'What each topic covers, and a quiz on any of them.' },
-  { to: '/quiz/setup', icon: ClipboardList, title: 'Quiz', description: 'A timed exam by week, topic or difficulty.' },
-  { to: '/coding', icon: Code, title: 'Coding', description: 'Write Python and get it tested.' },
-  { to: '/mistakes', icon: NotebookPen, title: 'Mistakes', description: 'Questions you got wrong, and a quiz to fix them.' },
-  { to: '/history', icon: History, title: 'History', description: 'Every quiz you have taken, to review or retake.' },
-  { to: '/progress', icon: BarChart3, title: 'Progress', description: 'Scores over time and weak topics.' },
+const QUICK_LINKS: { to: string; icon: typeof Bot; title: string; description: string; accent: Accent }[] = [
+  { to: '/assistant', icon: Bot, title: 'Assistant', description: 'Ask in plain words; the right agent handles it.', accent: 'sky' },
+  { to: '/documents', icon: FileText, title: 'Documents', description: 'Upload lecture PDFs and search them.', accent: 'amber' },
+  { to: '/study', icon: Sparkles, title: 'Study', description: 'Ask a question, get grounded material.', accent: 'violet' },
+  { to: '/tutor', icon: GraduationCap, title: 'Tutor', description: 'Adaptive, passage-by-passage practice.', accent: 'rose' },
+  { to: '/topics', icon: Layers, title: 'Topics', description: 'What each topic covers, and a quiz on any of them.', accent: 'teal' },
+  { to: '/quiz/setup', icon: ClipboardList, title: 'Quiz', description: 'A timed exam by week, topic or difficulty.', accent: 'leaf' },
+  { to: '/coding', icon: Code, title: 'Coding', description: 'Write Python and get it tested.', accent: 'sky' },
+  { to: '/mistakes', icon: NotebookPen, title: 'Mistakes', description: 'Questions you got wrong, and a quiz to fix them.', accent: 'rose' },
+  { to: '/history', icon: History, title: 'History', description: 'Every quiz you have taken, to review or retake.', accent: 'violet' },
+  { to: '/progress', icon: BarChart3, title: 'Progress', description: 'Scores over time and weak topics.', accent: 'teal' },
 ]
 
 function streakHint(days: number): string {
@@ -58,41 +58,52 @@ export function Home() {
 
   return (
     <div className="space-y-8">
-      <div className="relative overflow-hidden rounded-2xl border border-leaf-100 bg-white">
-        <LeafDecoration corner="bottom-left" className="absolute -left-6 -bottom-10 w-56 h-56" />
-        <LeafDecoration corner="top-right" className="absolute -right-6 -top-10 w-56 h-56" />
+      <section
+        aria-label="Welcome"
+        className="animate-rise relative overflow-hidden rounded-3xl bg-leaf-800 bg-linear-to-br from-leaf-800 via-leaf-700 to-emerald-700 text-white shadow-(--shadow-card)"
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-white/10" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 right-24 h-64 w-64 rounded-full bg-emerald-300/10" />
+        <div aria-hidden="true" className="pointer-events-none absolute -left-10 bottom-0 h-40 w-40 rounded-full bg-leaf-300/10" />
 
-        <div className="relative px-6 py-10 md:px-10">
-          <p className="text-sm font-medium text-leaf-700">{greeting(new Date().getHours())}</p>
-          <h1 className="mt-1 text-3xl font-bold text-stone-900">Welcome to StudyForge</h1>
+        <div className="relative px-6 py-9 md:px-10 md:py-11">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm font-medium text-white [--on:emerald-700]">{greeting(new Date().getHours())}</p>
+            {data && data.streak_days > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white [--on:emerald-700]">
+                <Flame className="h-3.5 w-3.5" aria-hidden="true" /> {data.streak_days} day streak
+              </span>
+            )}
+          </div>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-white md:text-4xl [--on:emerald-700]">Welcome to StudyForge</h1>
 
           {data ? (
-            <div className="mt-6 max-w-xl rounded-xl border border-leaf-200 bg-leaf-50/90 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-leaf-700">Your next step</p>
-              <p className="mt-1 font-semibold text-stone-900">{data.next_step.title}</p>
-              <p className="mt-1 text-sm text-stone-600">{data.next_step.description}</p>
+            <div className="mt-6 max-w-xl rounded-2xl border border-white/20 bg-white/10 p-5 backdrop-blur-sm">
+              <p className="text-xs font-semibold uppercase tracking-wide text-white [--on:emerald-700]">Your next step</p>
+              <p className="mt-1 text-lg font-semibold text-white [--on:emerald-700]">{data.next_step.title}</p>
+              <p className="mt-1 text-sm text-white [--on:emerald-700]">{data.next_step.description}</p>
               <Link
                 to={data.next_step.link}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-leaf-600 px-4 py-2 text-sm font-medium text-white hover:bg-leaf-700 transition-colors"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-amber-300 px-5 py-2.5 text-sm font-semibold text-amber-950 shadow-sm transition hover:bg-amber-200"
               >
                 Go <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
           ) : (
             <div className="mt-6">
-              <p className="max-w-xl text-stone-600">
+              <p className="max-w-xl text-white [--on:emerald-700]">
                 Practice with topic-based quizzes, take timed exam simulations, and review your answers afterwards.
               </p>
               <Link
                 to="/quiz/setup"
-                className="mt-5 inline-block rounded-lg bg-leaf-600 px-6 py-3 text-white font-medium hover:bg-leaf-700 transition-colors"
+                className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-amber-300 px-6 py-3 font-semibold text-amber-950 shadow-sm transition hover:bg-amber-200"
               >
                 Start a New Quiz
               </Link>
             </div>
           )}
         </div>
-      </div>
+      </section>
 
       {error && (
         <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
@@ -103,23 +114,25 @@ export function Home() {
       {data && (
         <>
           <section aria-label="Your numbers" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatTile icon={Flame} label="Day streak" value={String(data.streak_days)} hint={streakHint(data.streak_days)} />
-            <StatTile icon={CalendarCheck} label="Quizzes this week" value={String(data.quizzes_this_week)} hint="last 7 days" />
+            <StatTile accent="amber" icon={Flame} label="Day streak" value={String(data.streak_days)} hint={streakHint(data.streak_days)} />
+            <StatTile accent="sky" icon={CalendarCheck} label="Quizzes this week" value={String(data.quizzes_this_week)} hint="last 7 days" />
             <StatTile
+              accent="teal"
               icon={Percent}
               label="Average score"
               value={data.total_quizzes > 0 ? `${data.average_score_percentage}%` : '—'}
               hint={`${data.total_quizzes} completed`}
             />
             <StatTile
+              accent="violet"
               icon={Award}
               label="Best score"
               value={data.best_score_percentage !== null ? `${data.best_score_percentage}%` : '—'}
             />
           </section>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <section className="lg:col-span-2 rounded-xl border border-stone-200 bg-white p-5">
+          <div className="grid grid-cols-1 items-start lg:grid-cols-3 gap-6">
+            <section className="lg:col-span-2 rounded-2xl border border-stone-200 bg-white p-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-stone-700">Recent quizzes</h2>
                 <Link to="/history" className="text-xs font-medium text-leaf-700 hover:underline">
@@ -155,13 +168,13 @@ export function Home() {
             <div className="space-y-6">
               <DailyGoal done={data.activity.at(-1)?.quizzes ?? 0} />
 
-              <section className="rounded-xl border border-stone-200 bg-white p-5">
+              <section className="rounded-2xl border border-stone-200 bg-white p-5">
                 <h2 className="text-sm font-semibold text-stone-700 mb-3">Last 14 days</h2>
                 <ActivityStrip days={data.activity} />
                 <p className="mt-2 text-xs text-stone-500">Darker means more quizzes finished that day.</p>
               </section>
 
-              <section className="rounded-xl border border-stone-200 bg-white p-5">
+              <section className="rounded-2xl border border-stone-200 bg-white p-5">
                 <h2 className="text-sm font-semibold text-stone-700 mb-3">Your material</h2>
                 <dl className="space-y-2 text-sm">
                   <div className="flex items-center justify-between">
@@ -196,18 +209,25 @@ export function Home() {
       <section aria-label="All sections">
         <h2 className="text-sm font-semibold text-stone-700 mb-3">Jump to</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {QUICK_LINKS.map(({ to, icon: Icon, title, description }) => (
+          {QUICK_LINKS.map(({ to, icon: Icon, title, description, accent }, index) => (
             <Link
               key={to}
               to={to}
-              className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white p-4 hover:border-leaf-300 hover:shadow-sm transition-all"
+              style={{ animationDelay: `${index * 40}ms` }}
+              className={`animate-rise lift group flex items-start gap-3 rounded-2xl border border-stone-200 bg-white p-4 ${ACCENTS[accent].hover}`}
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-leaf-100 text-leaf-700">
-                <Icon className="h-4 w-4" aria-hidden="true" />
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${ACCENTS[accent].chip}`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
-              <span>
-                <span className="block text-sm font-medium text-stone-900">{title}</span>
-                <span className="block mt-0.5 text-xs text-stone-500">{description}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center justify-between gap-2 text-sm font-semibold text-stone-900">
+                  {title}
+                  <ArrowRight
+                    className="h-4 w-4 text-stone-500 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100"
+                    aria-hidden="true"
+                  />
+                </span>
+                <span className="block mt-0.5 text-xs text-stone-600">{description}</span>
               </span>
             </Link>
           ))}
