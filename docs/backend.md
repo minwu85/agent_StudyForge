@@ -699,6 +699,17 @@ question joined to its week) grouped in Python, like `list_topics`; there is no 
 Tested in `test_topics_flow.py` (5): the counts per difficulty, the weeks, the samples and the absence of answers, the
 document count after a real generate-questions call, and a topic spread over two weeks.
 
+## Accounts (0.19.0)
+
+Passwords use `hashlib.scrypt` (standard library, no new dependency): a random 16-byte salt per user and `N=2^17,
+r=8, p=1` (about a second per hash on the owner's machine). The cost is stored inside each hash
+(`scrypt$N$r$p$salt$key`), so raising the settings later upgrades a user's hash the next time they sign in. A session is
+a random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`sf_session`, 14 days); only its SHA-256 is stored in
+`user_sessions`. After 5 wrong passwords an account is locked for 15 minutes. `get_current_user` (in
+`api/dependencies.py`) makes a route private; from `0.19.0` only `/api/auth/*` uses it, and `0.20.0` puts it on the rest.
+Settings (env): `PASSWORD_SCRYPT_N`, `SESSION_DAYS`, `SESSION_COOKIE_SECURE` (set to true behind HTTPS),
+`LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES`. Known limits are listed in [dev_log.md](../dev_log.md) under `0.19.0`.
+
 ## Why answers are never sent to the client mid-quiz
 
 `QuestionPublic` (used while a quiz is `in_progress`) omits `correct_answer` and `explanation`.
@@ -736,6 +747,12 @@ frontend never computes or trusts a score itself.
 | GET    | `/api/history`                | Quizzes newest first, `?status=&topic=&limit=&offset=`, with `{total, items}` |
 | GET    | `/api/mistakes`               | Questions the student currently gets wrong, newest miss first, `?topic=`, with `{total, topics, items}` |
 | POST   | `/api/mistakes/practice`      | `{topic?, question_count?, time_limit_minutes?}` → a new quiz made from open mistakes (404 when there are none) |
+| POST   | `/api/auth/register`          | `{email, display_name, password}` → 201 and the user; signs in with a cookie (0.19.0) |
+| POST   | `/api/auth/login`             | `{email, password}` → the user and a cookie; one message for a wrong password or unknown email; 429 after 5 failures |
+| POST   | `/api/auth/logout`            | 204; ends this session and clears the cookie |
+| POST   | `/api/auth/logout-all`        | `{ended}`; ends every session of the user |
+| GET    | `/api/auth/me`                | the signed-in user, or 401 |
+| POST   | `/api/auth/change-password`   | `{current_password, new_password}` → 204; ends the user's other sessions |
 | GET    | `/api/memory/profile`         | Weak/strong topics, a practice recommendation, and recent mistakes — updated on every quiz submit |
 | POST   | `/api/evaluation/run`         | `{course_id, sample_size?}` → runs retrieval / quiz-agent / tutor-agent evaluation on stored material and stores the metrics |
 | GET    | `/api/evaluation/runs`        | Recent evaluation runs with their metrics (`?limit=`, default 10) |

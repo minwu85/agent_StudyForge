@@ -13,6 +13,7 @@ from app.models.memory import LearningProfile, Mistake
 from app.models.question import AnswerOption, Difficulty, Question
 from app.models.quiz import Quiz, QuizQuestion, QuizStatus
 from app.models.tutor import TutorSession, TutorSessionStatus, TutorTurn
+from app.models.user import User, UserRole, UserSession
 
 __all__ = [
     "AgentRun",
@@ -36,5 +37,8 @@ __all__ = [
     "TutorSession",
     "TutorSessionStatus",
     "TutorTurn",
+    "User",
+    "UserRole",
+    "UserSession",
     "Week",
 ]

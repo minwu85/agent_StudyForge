@@ -11,6 +11,16 @@ class Settings(BaseSettings):
     code_timeout_seconds: float = 5.0
     code_max_output_bytes: int = 10_000
 
+    # Accounts (0.19.0). The scrypt cost is stored inside every hash, so raising it later upgrades old hashes at login.
+    password_scrypt_n: int = 2**17
+    password_scrypt_r: int = 8
+    password_scrypt_p: int = 1
+    session_days: int = 14
+    session_cookie_name: str = "sf_session"
+    session_cookie_secure: bool = False  # set true when the site is served over HTTPS
+    login_max_failures: int = 5
+    login_lock_minutes: int = 15
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
     @property

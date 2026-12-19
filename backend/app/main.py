@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
     agent,
+    auth,
     coding,
     courses,
     dashboard,
@@ -30,6 +31,7 @@ app.add_middleware(
 )
 
 app.include_router(agent.router)
+app.include_router(auth.router)
 app.include_router(coding.router)
 app.include_router(courses.router)
 app.include_router(dashboard.router)

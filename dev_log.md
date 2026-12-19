@@ -206,7 +206,7 @@ Stage 17 is complete. The roadmap order continues with `0.18.0` (Docker, needs o
 
 ## 0.19.0 Accounts API
 
-**Date:** 2026-12-20 | **Status:** planned (not coded yet)
+**Date:** 2026-12-20 | **Status:** done, tested, committed locally (not pushed) as `v0.19.0`
 
 `0.18.0` (Docker) is still blocked on the owner, so the roadmap continues with `0.19.0`. Everything here runs on
 SQLite in the tests, as before; nothing is claimed about PostgreSQL.
@@ -256,8 +256,45 @@ cookies (register, `me`, logout, login, throttle and lock, change password revok
 validation, nothing sensitive in responses, tokens stored hashed), plus the schema and Postgres-DDL tests re-run because
 tables and models changed. Injected bugs on the rules that matter.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+1. **My estimate was wrong.** The plan and a test comment said the production hash costs "about a third of a second".
+   Measured: **1.1 s** to hash and 1.15 s to verify on this machine, so register and login each take about a second.
+2. **The tests passed first time (48 of 48).** That proves nothing until they can fail, so the next row.
+3. Timestamps such as `created_at` are sent as UTC **without a "Z"** (for example `2026-12-19T15:01:09`), as every
+   other endpoint already does; a client that reads them as local time would be hours off. Seen in the live check.
+4. Limits I chose to accept and am recording, not hiding:
+   - registering with a taken email reveals that the account exists, and the "try again in N minutes" answer reveals
+     it for a locked account (the password path itself does not);
+   - there is no list of common passwords (only length and "not your email"), so `password123` is allowed;
+   - no CSRF token: the defence is `SameSite=Lax` plus JSON-only bodies, which relies on the browser honouring it;
+   - the cookie is not `Secure` by default (the app is served over plain http locally); the setting exists;
+   - the first-account-is-admin rule could, with two simultaneous first registrations, make two admins;
+   - a session lives a fixed 14 days and is not extended by use; there is no page listing active sessions yet;
+   - a user whose current password is guessed through `change-password` is locked out of sign-in as well (the two share
+     one failure counter), which an attacker holding a stolen session could use to annoy them.
+
+### Solutions
+1. Kept the OWASP-level cost: a second per sign-in is acceptable for a study app, and `PASSWORD_SCRYPT_N` is a setting.
+   Corrected the comment; the plan text above is left as written, as the rules ask, and this entry is the correction.
+2. **21 injected bugs, all caught** (baseline run first): a malformed hash that verifies, a constant salt, the rehash
+   direction reversed, 7- and 129-character passwords allowed, a case-sensitive email check, a token stored readably, no
+   hash spent for an unknown email, the lock not enforced or one failure too late, a success that does not reset the
+   count, expired sessions still accepted, change-password keeping no session or leaving others alive or accepting the
+   same password, no first-admin rule, a script-readable cookie, a cross-site cookie, the hash leaking in the response,
+   an un-normalised login email, and "sign out everywhere" ending everybody's sessions.
+3. Not changed (a project-wide behaviour); recorded here so the account pages in `0.19.1` treat it carefully.
+4. Left as listed. The ones worth fixing are on the roadmap: the common-password list needs a data file or a package
+   (needs approval), and the admin race and session list belong to `1.1.0`.
+
+**What was checked.** 49 new tests (17 unit, 32 integration) pass; with `test_response_schemas.py`,
+`test_postgres_sql.py` (the DDL compiled for PostgreSQL includes the new tables) and `test_database_smoke.py` the
+targeted run is 83 passing. Live over real HTTP against the SQLite-backed API: register (cookie flags
+`HttpOnly; SameSite=lax; Max-Age=1209600`), `me`, wrong password and unknown email (identical bodies), logout (204),
+`me` after logout (401), and the rest of the app still public. At the production cost (N=2^17) hashing, verifying and
+`needs_rehash` were run once. **Not done:** the full suite (policy: `0.20.0`); nothing has run on PostgreSQL itself.
+
+### Next steps
+`0.19.1`: the sign-in and register pages, an `AuthProvider`, and a user menu in the top bar.
 
 ---
 
