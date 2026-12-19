@@ -478,3 +478,13 @@ _Open. Not started: it needs step 1 from the owner. Until then everything keeps 
 PostgreSQL, so no claim about PostgreSQL is made anywhere._
 
 ---
+
+---
+
+## Corrections (appended; earlier entries are left as written)
+
+- **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
+  was added. The count on the clean checkout of the tagged commit is **343** (19 files). Also, "63 passing" there is the
+  auth, password and response-schema files only; with the PostgreSQL-DDL and smoke files the backend run was **92**.
+- **`restriction.md` and commit style:** commits from `0.17.0` follow Conventional Commits (`feat:`, `docs:` ...).
+  Earlier commits used the `vX.Y.Z: ...` style the owner asked for in the first stages; they are not rewritten.

@@ -71,6 +71,12 @@ The ledger:
 | `v0.16` | docs only | n/a | n/a | n/a | this policy and [topics.md](topics.md); no code |
 | `v0.16.1` | targeted | +5 | n/a | 801 + 5 | the topic overview endpoint: `test_topics_flow.py` (5), plus `test_quiz_flow.py` and `test_response_schemas.py` re-run (21 in all, passing) |
 | `v0.16.2` | targeted | n/a | +9 | 801 + 5 + 9 | the Topics page: `Topics.test.tsx` (8) and `quizApi.test.ts` (1); the 156 tests related to the changed files (the Layout, Home, App, contrast and accessibility tests among them) re-run and pass. One existing expectation (Home's section links) was updated |
+| `v0.17.0` | targeted | n/a | +5 | 801 + 19 added since | the new shell: 5 Layout tests (bottom bar, More menu); contrast and accessibility re-run; 139 related tests passing |
+| `v0.17.1` | targeted | n/a | +5 | + 24 | Home redesign: 4 Home tests and 1 for the contrast guard's new `[--on:...]` marker; 88 related passing |
+| `v0.17.2` | targeted | n/a | +28 | + 52 | shared page header: `PageHeader` 15, one route test per page 11, Progress 2; 222 related passing |
+| `v0.19.0` | targeted | +49 | n/a | + 101 | accounts API: 17 unit and 32 integration; with the schema, PostgreSQL-DDL and smoke tests 83 passing |
+| `v0.19.1` | targeted | n/a | +67 | + 168 | sign in and register, session provider, account menu; 187 related passing |
+| `v0.19.2` | targeted | +9 | +20 | + 197 | profile: 41 tests in the auth file (92 passing with the related backend files); 343 related frontend passing |
 | `v0.20` | **full** (planned) | | | | the next full run; rows for steps in between are added as each step ships |
 
 The table is updated in the same commit as each step, and the figures in the README and `progress.md` quote this

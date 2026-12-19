@@ -5,7 +5,8 @@ Rules come from [restriction.md](restriction.md) (kept local, not committed). Th
 problems met and how they were solved, is in [dev_log.md](dev_log.md). Older documents ([docs/](docs/)) describe
 the system as built up to `0.16.2` and stay as they are.
 
-**Status (2026-12-20):** `0.16.2` is the last released version. Work towards `1.0.0` starts at `0.17.0`.
+**Status (2026-12-20):** `0.19.2` is the last released version (local only, not pushed). Stage 17 (look and feel) and the
+accounts steps `0.19.0` to `0.19.2` are done; `0.18.0` (Docker) is open and blocked on the owner; `0.20.0` is next.
 
 ## 1. Where we start (`0.16.2`)
 
@@ -88,11 +89,11 @@ that every private route depends on (stages 19 and 20); preferences and messages
 
 | Version | Stage | Features | Progress |
 | --- | --- | --- | --- |
-| `0.17.x` | Look and feel v2 | design tokens (accent colours in both themes, motion that respects "reduce motion"); new sidebar, top bar and mobile bottom bar; a hero Home with the next step and goal ring; colour-coded section tiles; a shared page header on every page | **in progress** |
-| `0.18.0` | Docker and Postgres | restart-proof fix for the Docker lock, `docker compose up`, seed, live test of every flow on PostgreSQL, fix what it finds | planned, **blocked on the owner running one command** (see dev_log) |
-| `0.19.0` | Accounts API | `users`, `user_sessions`; register, login, logout, me, change password; scrypt hashes; login throttling; sessions revoked on password change. Routes are still public, so the app keeps working | planned |
-| `0.19.1` | Sign in and out in the app | login and register pages, `AuthProvider`, user menu in the top bar | planned |
-| `0.19.2` | Profile | display name, avatar colour, change password, sign out everywhere | planned |
+| `0.17.x` | Look and feel v2 | design tokens (accent colours in both themes, motion that respects "reduce motion"); new sidebar, top bar and mobile bottom bar; a hero Home with the next step and goal ring; colour-coded section tiles; a shared page header on every page | **done** (`0.17.0`, `0.17.1`, `0.17.2`) |
+| `0.18.0` | Docker and Postgres | restart-proof fix for the Docker lock, `docker compose up`, seed, live test of every flow on PostgreSQL, fix what it finds | **open, blocked on the owner running one command** (see dev_log) |
+| `0.19.0` | Accounts API | `users`, `user_sessions`; register, login, logout, me, change password; scrypt hashes; login throttling; sessions revoked on password change. Routes are still public, so the app keeps working | **done** |
+| `0.19.1` | Sign in and out in the app | login and register pages, `AuthProvider`, user menu in the top bar | **done** |
+| `0.19.2` | Profile | display name, avatar colour, change password, sign out everywhere | **done** |
 | `0.20.0` | Data belongs to a user | `user_id` on quizzes, mistakes, memory, tutor and coding data; every private route requires a user and the app redirects to sign-in; **full test run** (milestone) | planned |
 | `0.21.0` | Personal dashboard | the user's own welcome note; show, hide and reorder dashboard widgets; saved on the server | planned |
 | `0.22.0` | Message centre | notifications (goal reached, mistakes waiting, streak milestones) with a bell, an inbox, mark as read, and settings for what to receive | planned |
