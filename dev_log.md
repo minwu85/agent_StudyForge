@@ -151,6 +151,35 @@ in light and dark, and at 375 px with no horizontal overflow; the reduce-motion 
 
 ---
 
+## 0.17.2 Look and feel v2: one page header for every page
+
+**Date:** 2026-12-20 | **Status:** planned (not coded yet)
+
+### Plan
+After `0.17.1` the shell and Home look new, but every other page still opens with a plain bold title, so the app
+looks like two designs. A shared `PageHeader` gives each page the same opening: a tinted icon square in the section's
+colour (taken from the same table as the sidebar, so a section is one colour everywhere) beside the title, with a short
+entrance animation.
+
+- **New:** `components/ui/PageHeader.tsx` (props: `path`, the page's navigation path, which supplies icon and colour;
+  `title`; optional `className` for spacing). It renders the page's one `<h1>`; a path that has no navigation entry
+  renders the title without a square instead of failing.
+- **Changed (one line each, the `<h1>` becomes `<PageHeader>`):** Assistant, Coding, Documents, History, Mistakes,
+  Progress, Quiz Setup, Settings, Study, Topics and Tutor (its start screen). **Not changed:** Home (own banner),
+  Quiz and Results (hidden headings by design), Not found (no navigation entry), Tutor's "Session complete".
+- **Not changing:** the text under each title, the layout of each page's body, any data or behaviour.
+
+**Expected outcome.** Eleven pages share one opening; each still has exactly one level-1 heading with the same text,
+so every existing page test and the accessibility sweep pass unchanged.
+
+**How it will be tested.** Targeted: new `PageHeader.test.tsx` (about 4 tests); the tests of the eleven pages
+(related run), App, contrast and accessibility. A look at two or three pages in the browser (light, dark, 375 px).
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## 0.18.0 Docker and PostgreSQL (planned, blocked on one command from the owner)
 
 **Date:** 2026-12-20 | **Status:** open, written down so it is not forgotten
