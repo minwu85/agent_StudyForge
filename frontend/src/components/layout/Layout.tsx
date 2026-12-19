@@ -8,6 +8,7 @@ import { ACCENTS } from '../ui/accents'
 import { BrandMark } from '../ui/BrandMark'
 import { CommandPalette } from './CommandPalette'
 import { MobileMenu } from './MobileMenu'
+import { UserMenu } from './UserMenu'
 import { ThemeProvider } from './ThemeProvider'
 import { MOBILE_TABS, NAV_GROUPS, titleFor, type NavItem } from './navigation'
 
@@ -148,6 +149,7 @@ function Shell() {
           <div className="flex items-center gap-2">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <SearchButton onClick={() => setPaletteOpen(true)} />
+            <UserMenu />
           </div>
         </div>
       </div>
@@ -163,6 +165,7 @@ function Shell() {
           <div className="flex items-center gap-2">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <SearchButton onClick={() => setPaletteOpen(true)} />
+            <UserMenu />
           </div>
         </header>
 

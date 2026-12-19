@@ -1,8 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthProvider } from '../../auth/AuthProvider'
 import { Layout } from './Layout'
+
+// Nobody is signed in: the menu shows "Sign in" (the menu itself is tested in UserMenu.test.tsx).
+vi.mock('../../services/authApi', () => ({ getMe: vi.fn(async () => Promise.reject(new Error('401'))) }))
 
 const EXPECTED = [
   ['Home', '/'],
@@ -22,11 +26,13 @@ const EXPECTED = [
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route path="*" element={<p>page body</p>} />
-        </Route>
-      </Routes>
+      <AuthProvider>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="*" element={<p>page body</p>} />
+          </Route>
+        </Routes>
+      </AuthProvider>
     </MemoryRouter>,
   )
 }

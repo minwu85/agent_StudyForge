@@ -1,6 +1,9 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './auth/AuthProvider'
 import { Layout } from './components/layout/Layout'
 import { Assistant } from './pages/Assistant/Assistant'
+import { Login } from './pages/Auth/Login'
+import { Register } from './pages/Auth/Register'
 import { Coding } from './pages/Coding/Coding'
 import { Documents } from './pages/Documents/Documents'
 import { History } from './pages/History/History'
@@ -19,25 +22,29 @@ import { Tutor } from './pages/Tutor/Tutor'
 /** Every page, without a router around it, so the route table can be tested with a router of the test's choosing. */
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route path="/" element={<Home />} />
-        <Route path="/assistant" element={<Assistant />} />
-        <Route path="/documents" element={<Documents />} />
-        <Route path="/study" element={<Study />} />
-        <Route path="/tutor" element={<Tutor />} />
-        <Route path="/history" element={<History />} />
-        <Route path="/mistakes" element={<Mistakes />} />
-        <Route path="/progress" element={<Progress />} />
-        <Route path="/coding" element={<Coding />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/topics" element={<Topics />} />
-        <Route path="/quiz/setup" element={<QuizSetup />} />
-        <Route path="/quiz/:quizId" element={<Quiz />} />
-        <Route path="/results/:quizId" element={<Results />} />
-        <Route path="*" element={<NotFound />} />
-      </Route>
-    </Routes>
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route element={<Layout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/assistant" element={<Assistant />} />
+          <Route path="/documents" element={<Documents />} />
+          <Route path="/study" element={<Study />} />
+          <Route path="/tutor" element={<Tutor />} />
+          <Route path="/history" element={<History />} />
+          <Route path="/mistakes" element={<Mistakes />} />
+          <Route path="/progress" element={<Progress />} />
+          <Route path="/coding" element={<Coding />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/topics" element={<Topics />} />
+          <Route path="/quiz/setup" element={<QuizSetup />} />
+          <Route path="/quiz/:quizId" element={<Quiz />} />
+          <Route path="/results/:quizId" element={<Results />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </AuthProvider>
   )
 }
 

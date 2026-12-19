@@ -49,6 +49,16 @@ describe('the route table', () => {
     },
   )
 
+  // The sign-in pages are whole screens of their own, not pages inside the sidebar layout.
+  it.each([
+    ['/login', 'Sign in'],
+    ['/register', 'Create your account'],
+  ])('%s opens the %s screen without the sidebar', (path, heading) => {
+    renderAt(path)
+    expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+  })
+
   it('shows the Settings page at /settings', () => {
     renderAt('/settings')
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()

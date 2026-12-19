@@ -8,8 +8,11 @@ import { render, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
+import { AuthProvider } from '../auth/AuthProvider'
 import { ThemeProvider } from '../components/layout/ThemeProvider'
 import { Assistant } from '../pages/Assistant/Assistant'
+import { Login } from '../pages/Auth/Login'
+import { Register } from '../pages/Auth/Register'
 import { Coding } from '../pages/Coding/Coding'
 import { Documents } from '../pages/Documents/Documents'
 import { History } from '../pages/History/History'
@@ -25,6 +28,7 @@ const problem = {
   starter_code: 'def sum_even(n):\n    pass\n', examples: [],
 }
 
+vi.mock('../services/authApi', () => ({ getMe: vi.fn(async () => Promise.reject(new Error('401'))) }))
 vi.mock('../services/courseApi', () => ({ getCourses: vi.fn(async () => [course]), getWeeks: vi.fn(async () => [week]) }))
 vi.mock('../services/dashboardApi', () => ({
   getHistory: vi.fn(async () => ({ total: 1, items: [] })),
@@ -58,6 +62,8 @@ const PAGES: [string, () => ReactElement, string][] = [
   ['Coding', () => <Coding />, 'Coding'],
   ['History', () => <History />, 'History'],
   ['Settings', () => <ThemeProvider><Settings /></ThemeProvider>, 'Settings'],
+  ['Sign in', () => <AuthProvider><Login /></AuthProvider>, 'Sign in'],
+  ['Register', () => <AuthProvider><Register /></AuthProvider>, 'Create your account'],
 ]
 
 describe('every page has exactly one level-1 heading', () => {

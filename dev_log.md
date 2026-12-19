@@ -300,7 +300,7 @@ targeted run is 83 passing. Live over real HTTP against the SQLite-backed API: r
 
 ## 0.19.1 Sign in and out in the app
 
-**Date:** 2026-12-20 | **Status:** planned (not coded yet)
+**Date:** 2026-12-20 | **Status:** done, tested, committed locally (not pushed) as `v0.19.1`
 
 ### Plan
 The accounts API (`0.19.0`) gets a face. The rest of the app stays open to visitors in this step (the lock comes in
@@ -336,8 +336,45 @@ register, logout, a server error that is not 401), both pages (labels, validatio
 `next` rule that rejects `//evil.example` and `https://...`), the menu; the Layout, App, contrast and accessibility tests;
 about 8 injected bugs; a live check in the browser pane.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+1. **Adding the account menu to the layout broke tests that I had not touched.** `vitest related` pulled in
+   `Settings.test.tsx`, which renders the whole `Layout`; with no auth provider the menu threw. `Layout.test.tsx` had the
+   same need. (This is the targeted-testing policy working: no full run was needed to find it.)
+2. **The sign-in pages sit outside the layout, and the layout is what applies the theme.** Left alone, `/login` would
+   have ignored dark mode on a fresh page load. I noticed it while writing the pages, but no test covered it.
+3. **An open redirect was possible by design**: `?next=` sends the user somewhere after signing in. A value such as
+   `//evil.example` or `https://evil.example` would turn a login link into a redirect to another site.
+4. A lint rule rejected my first `safeNext` (control characters in a regular expression), and the provider test's probe
+   reassigned a variable during render.
+5. **Visible in the live check, not a bug:** a visitor's page load makes one `GET /api/auth/me` that answers `401`, so
+   the browser console shows a red "401 Unauthorized". It is how the app learns nobody is signed in.
+6. Still open (recorded, not hidden): there is no "forgot my password"; if a session ends while someone is using the app
+   (a different tab signed out, or 14 days passed), the next request fails like any other and nothing sends them to the
+   sign-in page; that comes with the locked routes in `0.20.0`. The routes are still public in this step.
+
+### Solutions
+1. `Layout.test.tsx` and `Settings.test.tsx` now wrap the layout in the provider and mock `getMe` as "not signed in".
+2. `AuthShell` brings its own `ThemeProvider`; a test sets the saved theme to dark, renders `/login`, and checks the page
+   is dark. With the provider removed that test fails (checked by hand).
+3. `safeNext` accepts only a path that starts with `/` and not `//` or `/\`, and has no control characters; 11 inputs
+   (`//evil.example`, `/\evil`, `https://...`, `javascript:...`, a line break, ...) are tested and two injected bugs on
+   it are caught. The register link carries the destination across, also through `safeNext`.
+4. Used a character-code check instead of a control-character pattern; the probe now stores the latest value in an
+   object from an effect.
+5. Left as it is; if it bothers, the app could check a flag first (needs the server to say "signed in" some other way).
+6. Planned: `0.19.2` (change password; the forgot-password flow needs an email sender, which needs approval) and `0.20.0`.
+
+**What was checked.** `tsc`, lint, build; **67 new tests** (61 in seven new files, 2 in `App.test`, 4 in the
+accessibility sweep for the two new pages); 187 related tests passing (12 files); **16 injected bugs, all caught** (baseline
+first), and a 17th for the theme test. **Live in the browser against the real API** (SQLite): the register page, a new
+account (the hash takes about a second), landing on Home with the avatar, a full reload that kept the session, the account
+menu, sign out, a wrong password (the server's message in an alert), the right password landing on the `?next=` page,
+`document.cookie` unable to see the session cookie, a signed-in visitor sent away from `/register`, phone width with no
+horizontal overflow. **Not done:** the sign-in page itself was not looked at in dark mode in the browser (the test
+covers the theme, the contrast guard covers the colours); no full-suite run (policy: `0.20.0`).
+
+### Next steps
+`0.19.2`: a Profile page (name, avatar colour, change password, sign out everywhere).
 
 ---
 

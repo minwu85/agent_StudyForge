@@ -66,6 +66,8 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
                               Load more (stage 13)
 /mistakes       Mistakes     Questions you last got wrong, with your answer, the right one and the explanation;
                               topic chips; "Practice N questions" builds a quiz from them (stage 14)
+/login          Login        Sign in (0.19.1): its own screen, outside the sidebar layout; `?next=` is followed only for paths inside the app
+/register       Register     Create an account (0.19.1); the same frame as Login
 /settings       Settings     Theme (light, dark, or follow the system live), daily goal, keyboard shortcuts, and a
                               confirmed reset of those two preferences (stage 15)
 /topics         Topics       What each topic holds: counts by difficulty, weeks, sample questions, your accuracy,
@@ -101,6 +103,7 @@ frontend/src/
 │   ├── History/History.tsx
 │   ├── Mistakes/Mistakes.tsx
 │   ├── Settings/Settings.tsx
+│   ├── Auth/Login.tsx, Register.tsx   (0.19.1; session state lives in src/auth/)
 │   ├── Topics/Topics.tsx
 │   ├── NotFound/NotFound.tsx
 │   ├── Documents/Documents.tsx

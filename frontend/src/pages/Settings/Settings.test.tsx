@@ -2,11 +2,15 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthProvider } from '../../auth/AuthProvider'
 import { Layout } from '../../components/layout/Layout'
 import { ThemeProvider } from '../../components/layout/ThemeProvider'
 import { GOAL_KEY } from '../../lib/dailyGoal'
 import { THEME_KEY } from '../../lib/theme'
 import { Settings } from './Settings'
+
+// The layout's account menu asks who is signed in; here nobody is.
+vi.mock('../../services/authApi', () => ({ getMe: vi.fn(async () => Promise.reject(new Error('401'))) }))
 
 /** A matchMedia that reports a system theme and lets the test change it, as an operating system would. */
 function fakeSystem(initialDark: boolean) {
@@ -182,11 +186,13 @@ describe('Settings inside the app shell', () => {
     fakeSystem(false)
     render(
       <MemoryRouter initialEntries={['/settings']}>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route path="/settings" element={<Settings />} />
-          </Route>
-        </Routes>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/settings" element={<Settings />} />
+            </Route>
+          </Routes>
+        </AuthProvider>
       </MemoryRouter>,
     )
     expect(radio('Match my system')).toBeChecked()
