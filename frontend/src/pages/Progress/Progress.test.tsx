@@ -108,4 +108,21 @@ describe('Progress page', () => {
 
     expect(await screen.findByText('Could not load progress. Is the backend running?')).toBeInTheDocument()
   })
+
+  // Found in 0.17.2: while loading, and after a failure, the page used to have no level-1 heading at all.
+  it('keeps its level-1 heading while the data is loading', () => {
+    getProgress.mockReturnValue(new Promise(() => undefined))
+    renderPage()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Progress' })).toBeInTheDocument()
+    expect(screen.getByText('Loading progress…')).toBeInTheDocument()
+  })
+
+  it('keeps its level-1 heading when the data cannot be loaded', async () => {
+    getProgress.mockRejectedValue(new Error('offline'))
+    renderPage()
+
+    await screen.findByText('Could not load progress. Is the backend running?')
+    expect(screen.getByRole('heading', { level: 1, name: 'Progress' })).toBeInTheDocument()
+  })
 })

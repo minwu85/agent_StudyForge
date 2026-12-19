@@ -4,6 +4,7 @@ import { createTutorSession, getTutorHint, submitTutorAnswer } from '../../servi
 import type { CoursePublic, WeekSummary } from '../../types/Course'
 import type { AnswerOption } from '../../types/Question'
 import type { TutorAnswerResponse, TutorSessionPublic } from '../../types/Tutor'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 const DIFFICULTY_LABEL: Record<string, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 const DIFFICULTY_RANK: Record<string, number> = { easy: 0, medium: 1, hard: 2 }
@@ -109,7 +110,7 @@ export function Tutor() {
   if (!session) {
     return (
       <div className="max-w-lg mx-auto">
-        <h1 className="text-2xl font-bold text-stone-900 mb-1">Tutor</h1>
+        <PageHeader path="/tutor" title="Tutor" />
         {course && <p className="text-sm text-stone-500 mb-6">{course.name}</p>}
         {errorBanner}
         <p className="text-sm text-stone-600 mb-6">

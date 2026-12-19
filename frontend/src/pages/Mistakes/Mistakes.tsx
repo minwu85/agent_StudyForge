@@ -4,6 +4,7 @@ import { formatDate } from '../../lib/format'
 import { getMistakes, practiceMistakes } from '../../services/mistakesApi'
 import type { AnswerOption } from '../../types/Question'
 import type { OpenMistake, OpenMistakesResponse } from '../../types/Mistakes'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 const PRACTICE_SIZE = 10
 
@@ -69,7 +70,7 @@ export function Mistakes() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-stone-900 mb-1">Mistakes</h1>
+      <PageHeader path="/mistakes" title="Mistakes" />
       <p className="text-sm text-stone-500 mb-6">
         Questions you last got wrong. Answer one correctly in a later quiz and it leaves this list.
       </p>

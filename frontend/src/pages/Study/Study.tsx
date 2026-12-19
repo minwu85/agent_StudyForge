@@ -3,6 +3,7 @@ import { getCourses } from '../../services/courseApi'
 import { askStudy } from '../../services/studyApi'
 import type { CoursePublic } from '../../types/Course'
 import type { StudyChatResponse } from '../../types/Study'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 export function Study() {
   const [course, setCourse] = useState<CoursePublic | null>(null)
@@ -38,7 +39,7 @@ export function Study() {
 
   return (
     <div className="max-w-2xl mx-auto">
-      <h1 className="text-2xl font-bold text-stone-900 mb-1">Study</h1>
+      <PageHeader path="/study" title="Study" />
       {course && <p className="text-sm text-stone-500 mb-6">{course.name}</p>}
 
       {error && <p className="mb-4 text-red-600 text-sm">{error}</p>}

@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from './App'
 import { COMMANDS, NAV_ITEMS } from './components/layout/navigation'
+import { ACCENTS } from './components/ui/accents'
 
 // Pages ask the backend for their data; here nothing ever answers, so each page stays on its first screen.
 vi.mock('./services/api', () => {
@@ -33,6 +34,18 @@ describe('the route table', () => {
     (_label, to) => {
       renderAt(to)
       expect(screen.getByRole('main').textContent?.trim()).not.toBe('')
+    },
+  )
+
+  // Each page opens with the colour of its own sidebar entry; a page that names another section's path would not.
+  it.each(NAV_ITEMS.filter((item) => item.to !== '/').map((item) => [item.label, item.to, item.accent] as const))(
+    'the %s page (%s) opens with its own section colour',
+    (_label, to, accent) => {
+      renderAt(to)
+      const heading = screen.getByRole('heading', { level: 1 })
+      const chip = heading.previousElementSibling as HTMLElement | null
+      expect(chip, `no icon square before the heading of ${to}`).not.toBeNull()
+      expect(chip!.className).toContain(ACCENTS[accent].chip)
     },
   )
 

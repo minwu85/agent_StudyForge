@@ -9,6 +9,7 @@ import { getTopics } from '../../services/quizApi'
 import type { QuizHistoryItem } from '../../types/Dashboard'
 import type { TopicSummary } from '../../types/Question'
 import type { QuizStatus } from '../../types/Quiz'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 const PAGE_SIZE = 10
 const EXPORT_PAGE_SIZE = 100 // the largest page the backend allows
@@ -120,7 +121,7 @@ export function History() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-stone-900 mb-1">History</h1>
+      <PageHeader path="/history" title="History" />
       <p className="text-sm text-stone-500 mb-6">Every quiz you have started, newest first.</p>
 
       <div className="mb-5 flex flex-wrap items-end gap-4">

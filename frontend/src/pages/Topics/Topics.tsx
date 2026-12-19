@@ -7,6 +7,7 @@ import { getTopicOverview } from '../../services/quizApi'
 import type { Difficulty } from '../../types/Question'
 import type { TopicAccuracy } from '../../types/Progress'
 import type { TopicOverview } from '../../types/Topics'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 const LEVELS: { level: Difficulty; label: string }[] = [
   { level: 'easy', label: 'Easy' },
@@ -112,7 +113,7 @@ export function Topics() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="mb-1 text-2xl font-bold text-stone-900">Topics</h1>
+      <PageHeader path="/topics" title="Topics" />
       <p className="mb-6 text-sm text-stone-600">
         What the question bank covers, topic by topic: how many questions, how hard, which week teaches it and what it
         asks. Pick one to practise it.

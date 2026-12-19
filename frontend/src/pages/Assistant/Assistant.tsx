@@ -4,6 +4,7 @@ import { getCourses } from '../../services/courseApi'
 import { sendAgentMessage } from '../../services/agentApi'
 import type { CoursePublic } from '../../types/Course'
 import type { AgentChatResponse } from '../../types/Agent'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 const EXAMPLES = [
   'Explain how a binary heap works',
@@ -186,7 +187,7 @@ export function Assistant() {
 
   return (
     <div className="max-w-2xl mx-auto">
-      <h1 className="text-2xl font-bold text-stone-900 mb-1">Assistant</h1>
+      <PageHeader path="/assistant" title="Assistant" />
       {course && <p className="text-sm text-stone-500 mb-6">{course.name}</p>}
       <p className="text-sm text-stone-600 mb-6">
         Ask in plain words. The orchestrator works out whether you want an explanation, a quiz, a tutoring

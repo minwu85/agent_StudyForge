@@ -3,6 +3,7 @@ import { getCourses, getWeeks } from '../../services/courseApi'
 import { deleteDocument, getDocuments, searchDocuments, uploadDocument } from '../../services/documentApi'
 import type { CoursePublic, WeekSummary } from '../../types/Course'
 import type { ChunkSearchResult, DocumentPublic } from '../../types/Document'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 const STATUS_STYLES: Record<DocumentPublic['status'], string> = {
   pending: 'bg-stone-100 text-stone-600',
@@ -85,7 +86,7 @@ export function Documents() {
   return (
     <div className="max-w-2xl mx-auto space-y-10">
       <div>
-        <h1 className="text-2xl font-bold text-stone-900 mb-1">Documents</h1>
+        <PageHeader path="/documents" title="Documents" />
         {course && <p className="text-sm text-stone-500 mb-6">{course.name}</p>}
 
         {error && <p className="mb-4 text-red-600 text-sm">{error}</p>}

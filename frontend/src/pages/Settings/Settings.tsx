@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useTheme } from '../../hooks/useTheme'
 import { clampGoal, clearGoal, DEFAULT_GOAL, MAX_GOAL, MIN_GOAL, readGoal, writeGoal } from '../../lib/dailyGoal'
 import type { ThemeChoice } from '../../lib/theme'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 const THEME_OPTIONS: { value: ThemeChoice; label: string; hint: string }[] = [
   { value: 'light', label: 'Light', hint: 'Always light' },
@@ -38,7 +39,7 @@ export function Settings() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="mb-1 text-2xl font-bold text-stone-900">Settings</h1>
+      <PageHeader path="/settings" title="Settings" />
       <p className="mb-6 text-sm text-stone-500">Kept in this browser only. There are no accounts yet, so nothing is sent anywhere.</p>
 
       <div className="space-y-6">

@@ -6,6 +6,7 @@ import { getMemoryProfile } from '../../services/memoryApi'
 import { getProgress } from '../../services/progressApi'
 import type { MemoryProfileResponse } from '../../types/Memory'
 import type { ProgressSummary } from '../../types/Progress'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 export function Progress() {
   const [summary, setSummary] = useState<ProgressSummary | null>(null)
@@ -21,12 +22,19 @@ export function Progress() {
       .catch(() => undefined)
   }, [])
 
-  if (error) return <p className="text-red-600">{error}</p>
-  if (!summary) return <p className="text-stone-500">Loading progress…</p>
+  // The heading stays in every state, so a screen reader always has a level-1 heading to land on.
+  if (error || !summary) {
+    return (
+      <div>
+        <PageHeader path="/progress" title="Progress" className="mb-6" />
+        {error ? <p className="text-red-600">{error}</p> : <p className="text-stone-500">Loading progress…</p>}
+      </div>
+    )
+  }
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-stone-900 mb-6">Progress</h1>
+      <PageHeader path="/progress" title="Progress" className="mb-6" />
 
       <div className="grid grid-cols-2 gap-4 mb-6">
         <div className="rounded-xl border border-stone-200 bg-white p-5">

@@ -153,7 +153,7 @@ in light and dark, and at 375 px with no horizontal overflow; the reduce-motion 
 
 ## 0.17.2 Look and feel v2: one page header for every page
 
-**Date:** 2026-12-20 | **Status:** planned (not coded yet)
+**Date:** 2026-12-20 | **Status:** done, tested, committed locally (not pushed) as `v0.17.2`
 
 ### Plan
 After `0.17.1` the shell and Home look new, but every other page still opens with a plain bold title, so the app
@@ -175,8 +175,32 @@ so every existing page test and the accessibility sweep pass unchanged.
 **How it will be tested.** Targeted: new `PageHeader.test.tsx` (about 4 tests); the tests of the eleven pages
 (related run), App, contrast and accessibility. A look at two or three pages in the browser (light, dark, 375 px).
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+1. **Nothing checked that a page wore *its own* section colour.** The injected-bug run made `Topics` ask for the
+   `/history` header and every test still passed.
+2. **A bug older than this step:** the new route-level test found that the **Progress** page had **no level-1
+   heading while it was loading or after a failed request** (it returned a bare paragraph). `0.15.4` claimed a heading
+   on every page, but its sweep did not include Progress and only looked at pages once loaded.
+3. Two injected bugs were not caught, and both turned out to be *equivalent* (the program behaves the same):
+   removing the icon's explicit `aria-hidden` (the icon library already adds it) and a `true &&` replacing
+   `item && Icon` (when `item` is missing, `Icon` is missing too).
+
+### Solutions
+1. `App.test.tsx` gained one test per page (11): render the route, take the level-1 heading, and require the square
+   before it to carry the accent of that route's sidebar entry. The mutation is now caught.
+2. Progress keeps its `PageHeader` in the loading and the error state (two new tests); a mutation that drops the
+   header while loading, and one that skips the loading branch, are both caught.
+3. Recorded here as equivalent mutants, not as gaps; nothing to fix.
+
+**What was checked.** `tsc`, lint, build; 222 related tests passing, including **28 new** (`PageHeader.test.tsx` 15,
+`App.test.tsx` 11, `Progress.test.tsx` 2); injected bugs: 7 on the header and the pages first (4 caught, 2 equivalent,
+1 real gap, closed as in 1), then the gap again plus 2 on the Progress fix, all 3 caught; browser: Mistakes shows the
+rose square matching the sidebar. **Not done:** every page was
+not looked at in the browser (only Mistakes, Topics and Home); a full-suite run (policy: `0.20.0`).
+
+### Next steps
+Stage 17 is complete. The roadmap order continues with `0.18.0` (Docker, needs one command from the owner) and
+`0.19.0` (accounts). Because `0.18.0` is blocked, `0.19.0` starts next and `0.18.0` stays open.
 
 ---
 

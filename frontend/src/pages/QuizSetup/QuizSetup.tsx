@@ -6,6 +6,7 @@ import { createQuiz, generateQuestions, getTopics } from '../../services/quizApi
 import type { CoursePublic, WeekSummary } from '../../types/Course'
 import type { Difficulty, TopicSummary } from '../../types/Question'
 import type { QuestionGenerationResponse } from '../../types/Quiz'
+import { PageHeader } from '../../components/ui/PageHeader'
 
 const DIFFICULTIES: (Difficulty | 'any')[] = ['any', 'easy', 'medium', 'hard']
 const GENERATE_DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard']
@@ -124,7 +125,7 @@ export function QuizSetup() {
 
   return (
     <div className="max-w-lg mx-auto">
-      <h1 className="text-2xl font-bold text-stone-900 mb-1">Quiz Setup</h1>
+      <PageHeader path="/quiz/setup" title="Quiz Setup" />
       {course && <p className="text-sm text-stone-500 mb-6">{course.name}</p>}
 
       {error && <p className="mb-4 text-red-600 text-sm">{error}</p>}

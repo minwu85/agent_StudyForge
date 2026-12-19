@@ -1,6 +1,7 @@
 import { isAxiosError } from 'axios'
 import { useEffect, useRef, useState } from 'react'
 import { formatDate } from '../../lib/format'
+import { PageHeader } from '../../components/ui/PageHeader'
 import {
   getCodingQuestion,
   getCodingQuestions,
@@ -165,7 +166,7 @@ export function Coding() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-stone-900 mb-1">Coding</h1>
+      <PageHeader path="/coding" title="Coding" />
       <p className="text-sm text-stone-600 mb-6">
         Write a Python function, run it against tests, and get feedback. Two tests are shown as examples; the
         rest are hidden so you can't just special-case them.
