@@ -298,6 +298,49 @@ targeted run is 83 passing. Live over real HTTP against the SQLite-backed API: r
 
 ---
 
+## 0.19.1 Sign in and out in the app
+
+**Date:** 2026-12-20 | **Status:** planned (not coded yet)
+
+### Plan
+The accounts API (`0.19.0`) gets a face. The rest of the app stays open to visitors in this step (the lock comes in
+`0.20.0`), so this step adds the way in and out without taking anything away.
+
+- **Session state:** `auth/AuthProvider.tsx` and `useAuth()`. On load it asks `GET /api/auth/me`; `401` means signed
+  out, any other failure means "could not tell" and is treated as signed out without an error banner. It offers
+  `login`, `register` and `logout`; each changes the state only after the server says yes.
+- **API calls:** `services/authApi.ts` (register, login, logout, logout-all, me, change-password) and `types/Auth.ts`.
+  The browser sends the cookie by itself (same origin through the dev proxy); the token is never in JavaScript.
+- **Pages** (outside the sidebar layout, a split screen: a brand panel with the app's gradient on the left, the form on
+  the right, a single column on a phone): `/login` and `/register`, with linked labels, a show/hide password button,
+  the server's message in an `role="alert"` (a wrong password and an unknown email read the same), a disabled button
+  while waiting, and a link between the two. A signed-in visitor who opens them is sent to Home. After signing in the
+  user goes to the page they were trying to reach (`?next=`, only if it is a path inside the app) or Home.
+- **User menu** in the top bar (desktop and phone): signed out, a "Sign in" link; signed in, a round button with the
+  first letter of the name on the user's avatar colour that opens a small menu with the name and email and "Sign out".
+  ("Profile" is added in `0.19.2`.)
+- **Client-side checks** mirror the server's (valid-looking email, 8 or more characters) only to save a round trip; the
+  server stays the authority.
+
+**Files affected.** New: `types/Auth.ts`, `services/authApi.ts`, `auth/AuthProvider.tsx`, `auth/useAuth.ts`,
+`components/layout/UserMenu.tsx`, `components/auth/AuthShell.tsx`, `pages/Auth/Login.tsx`, `pages/Auth/Register.tsx`,
+tests. Changed: `App.tsx` (routes and provider), `Layout.tsx` (the menu), `test/accessibility.test.tsx` (two pages).
+No backend change.
+
+**Expected outcome.** In the browser against the real API: register, land on Home signed in with the menu showing the
+name, reload and stay signed in, sign out, sign in again; wrong password shows the server's message; a stranger can still
+use the rest of the app.
+
+**How it will be tested.** Targeted: new tests for the API module, the provider (loading, signed in, signed out, login,
+register, logout, a server error that is not 401), both pages (labels, validation, submit, server error, redirect, the
+`next` rule that rejects `//evil.example` and `https://...`), the menu; the Layout, App, contrast and accessibility tests;
+about 8 injected bugs; a live check in the browser pane.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## 0.18.0 Docker and PostgreSQL (planned, blocked on one command from the owner)
 
 **Date:** 2026-12-20 | **Status:** open, written down so it is not forgotten
