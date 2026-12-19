@@ -14,12 +14,15 @@ import {
   Upload,
   type LucideIcon,
 } from 'lucide-react'
+import type { Accent } from '../ui/accents'
 
 export interface NavItem {
   to: string
   label: string
   icon: LucideIcon
   end: boolean
+  /** The colour this section wears in the sidebar and on its tiles. */
+  accent: Accent
 }
 
 export interface NavGroup {
@@ -29,36 +32,40 @@ export interface NavGroup {
 
 /** The sidebar, in reading order. The mobile bar shows the same links flat. */
 export const NAV_GROUPS: NavGroup[] = [
-  { title: null, items: [{ to: '/', label: 'Home', icon: HomeIcon, end: true }] },
+  { title: null, items: [{ to: '/', label: 'Home', icon: HomeIcon, accent: 'leaf', end: true }] },
   {
     title: 'Learn',
     items: [
-      { to: '/assistant', label: 'Assistant', icon: Bot, end: false },
-      { to: '/documents', label: 'Documents', icon: FileText, end: false },
-      { to: '/study', label: 'Study', icon: Sparkles, end: false },
-      { to: '/tutor', label: 'Tutor', icon: GraduationCap, end: false },
+      { to: '/assistant', label: 'Assistant', icon: Bot, accent: 'sky', end: false },
+      { to: '/documents', label: 'Documents', icon: FileText, accent: 'amber', end: false },
+      { to: '/study', label: 'Study', icon: Sparkles, accent: 'violet', end: false },
+      { to: '/tutor', label: 'Tutor', icon: GraduationCap, accent: 'rose', end: false },
     ],
   },
   {
     title: 'Practice',
     items: [
-      { to: '/topics', label: 'Topics', icon: Layers, end: false },
-      { to: '/quiz/setup', label: 'Quiz', icon: ClipboardList, end: false },
-      { to: '/mistakes', label: 'Mistakes', icon: NotebookPen, end: false },
-      { to: '/coding', label: 'Coding', icon: Code, end: false },
+      { to: '/topics', label: 'Topics', icon: Layers, accent: 'teal', end: false },
+      { to: '/quiz/setup', label: 'Quiz', icon: ClipboardList, accent: 'leaf', end: false },
+      { to: '/mistakes', label: 'Mistakes', icon: NotebookPen, accent: 'rose', end: false },
+      { to: '/coding', label: 'Coding', icon: Code, accent: 'sky', end: false },
     ],
   },
   {
     title: 'Track',
     items: [
-      { to: '/history', label: 'History', icon: History, end: false },
-      { to: '/progress', label: 'Progress', icon: BarChart3, end: false },
+      { to: '/history', label: 'History', icon: History, accent: 'violet', end: false },
+      { to: '/progress', label: 'Progress', icon: BarChart3, accent: 'teal', end: false },
     ],
   },
-  { title: 'Preferences', items: [{ to: '/settings', label: 'Settings', icon: SettingsIcon, end: false }] },
+  { title: 'Preferences', items: [{ to: '/settings', label: 'Settings', icon: SettingsIcon, accent: 'stone', end: false }] },
 ]
 
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items)
+
+/** The places the phone's bottom bar shows; everything else is behind its "More" button. */
+export const MOBILE_TAB_PATHS = ['/', '/topics', '/quiz/setup', '/progress']
+export const MOBILE_TABS: NavItem[] = MOBILE_TAB_PATHS.map((path) => NAV_ITEMS.find((item) => item.to === path) as NavItem)
 
 export interface Command {
   label: string

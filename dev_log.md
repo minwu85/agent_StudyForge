@@ -23,7 +23,7 @@ problems: nothing has run on PostgreSQL (Docker will not start; section "0.18.0"
 
 ## 0.17.0 Look and feel v2: design tokens and the new shell
 
-**Date:** 2026-12-20 | **Status:** planned (not coded yet)
+**Date:** 2026-12-20 | **Status:** done, tested, committed locally (not pushed) as `v0.17.0`
 
 ### Plan
 The owner finds the app "really boring" and wants a more active, inviting design with more reasons to click. From
@@ -54,13 +54,37 @@ shortcuts as before, every page still has one level-1 heading, contrast passes i
 tests for the mobile bar and the active indicator; a look in the browser (desktop, 375 px, dark, reduced motion).
 
 ### Problems
-_To fill in after implementation._
+1. **The contrast guard could not see the new colours.** It only read `.tsx` files, and the accent class strings live in
+   `components/ui/accents.ts`, so a bad colour pair there would have passed unnoticed.
+2. **The Layout tests were tied to the markup**, not to behaviour: "active" meant the class `bg-leaf-100`, and the
+   mobile navigation was found with `.md:hidden nav`. A restyle would have broken them for no real reason.
+3. **Phone navigation.** The old strip of twelve links scrolled sideways at the top; the new bottom bar shows only
+   four places, so every other page needs a way in that works with a thumb and with a screen reader.
+4. A browser check at first showed "Could not load the topics" and 502 errors. This was not a bug in the app: the
+   SQLite-backed API for the check had not finished starting. The scratch script that starts it had also been lost
+   with the old scratchpad and was rebuilt from `tests/integration/conftest.py`.
 
 ### Solutions
-_To fill in after implementation._
+1. The guard now reads `.ts` as well as `.tsx` (tests and test helpers still excluded). Proof it is not vacuous: I
+   changed `text-sky-800` to `text-sky-300` in `accents.ts` and it failed with `text-sky-300 on bg-sky-100: 1.45:1`;
+   the file was restored byte for byte. All accents pass in both themes (the dark theme redefines the sky, violet,
+   rose and teal scales in `index.css`).
+2. "Active" is now `aria-current="page"`, which is what a screen reader reads, and the mobile bar is found by its
+   accessible name. Five new tests cover the bottom bar (its four places, the current one marked, the More button).
+3. **More** opens a menu dialog (`MobileMenu`) of every page in the same groups as the sidebar, with the section
+   colours, a focus trap, Escape and outside-tap to close, and focus handed back to the More button. Tests cover
+   opening, listing every page in order, choosing a page, and closing three ways.
+4. Waited for the API ("seeded; serving on 8000") and re-checked: Topics showed real data.
+
+**What was checked.** `tsc`, lint, build; the 139 tests related to the changed files plus the contrast and
+accessibility guards, all passing; in the browser at desktop (light and dark) and at 375 px: coloured icon chips,
+the active bar, the date, the bottom bar and the More menu. **Not run:** the full suite (policy: next at `0.20.0`);
+reduced-motion was checked by reading the CSS, not by emulating the setting (nothing animated is on a page yet; the
+animation classes are first used in `0.17.1`).
 
 ### Next steps
-`0.17.1`: the Home page (hero, goal ring, colour-coded section tiles).
+`0.17.1`: the Home page (hero with the next step and goal ring, colour-coded section tiles, first use of the motion
+classes), then `0.17.2` a shared page header for every page.
 
 ---
 

@@ -32,15 +32,11 @@ function renderAt(path: string) {
 }
 
 describe('Layout navigation', () => {
-  it('links every page, in order, in both the desktop sidebar and the mobile top bar', () => {
+  it('links every page, in order, in the desktop sidebar', () => {
     const { container } = renderAt('/')
     const sidebar = container.querySelector('aside nav') as HTMLElement
-    const topBar = container.querySelector('.md\\:hidden nav') as HTMLElement
-
-    for (const area of [sidebar, topBar]) {
-      const links = within(area).getAllByRole('link')
-      expect(links.map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual(EXPECTED)
-    }
+    const links = within(sidebar).getAllByRole('link')
+    expect(links.map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual(EXPECTED)
   })
 
   it('renders the page inside the shell', () => {
@@ -52,7 +48,7 @@ describe('Layout navigation', () => {
     const { container } = renderAt(href)
     const sidebar = container.querySelector('aside nav') as HTMLElement
 
-    const active = within(sidebar).getAllByRole('link').filter((a) => a.className.includes('bg-leaf-100'))
+    const active = within(sidebar).getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
 
     expect(active.map((a) => a.textContent?.trim())).toEqual([label])
   })
@@ -62,7 +58,7 @@ describe('Layout navigation', () => {
     const sidebar = container.querySelector('aside nav') as HTMLElement
     const home = within(sidebar).getByRole('link', { name: 'Home' })
 
-    expect(home.className).not.toContain('bg-leaf-100')
+    expect(home).not.toHaveAttribute('aria-current')
   })
 
   it('groups the sidebar under Learn, Practice, Track and Preferences headings that are not links', () => {
@@ -86,6 +82,60 @@ describe('Layout navigation', () => {
   ])('shows the title for %s in the top bar', (path, title) => {
     const { container } = renderAt(path)
     expect(container.querySelector('header p')).toHaveTextContent(title)
+  })
+})
+
+describe('Layout on a phone', () => {
+  it('has a bottom bar with the four main places and a More button', () => {
+    renderAt('/')
+    const bar = screen.getByRole('navigation', { name: 'Main (mobile)' })
+    expect(within(bar).getAllByRole('link').map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
+      ['Home', '/'],
+      ['Topics', '/topics'],
+      ['Quiz', '/quiz/setup'],
+      ['Progress', '/progress'],
+    ])
+    expect(within(bar).getByRole('button', { name: 'More' })).toBeInTheDocument()
+  })
+
+  it('marks the current place in the bottom bar', () => {
+    renderAt('/topics')
+    const bar = screen.getByRole('navigation', { name: 'Main (mobile)' })
+    expect(within(bar).getByRole('link', { name: 'Topics' })).toHaveAttribute('aria-current', 'page')
+    expect(within(bar).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('opens a menu of every page from More, and closes it with Escape', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'More' }))
+    const menu = screen.getByRole('dialog', { name: 'Menu' })
+    expect(within(menu).getAllByRole('link').map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual(EXPECTED)
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'More' })).toHaveFocus()
+  })
+
+  it('goes to the page you pick in the menu and closes it', async () => {
+    const user = userEvent.setup()
+    const { container } = renderAt('/')
+
+    await user.click(screen.getByRole('button', { name: 'More' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('link', { name: 'History' }))
+
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument()
+    expect(container.querySelector('header p')).toHaveTextContent('History')
+  })
+
+  it('closes the menu from its close button', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+    await user.click(screen.getByRole('button', { name: 'More' }))
+    await user.click(screen.getByRole('button', { name: 'Close menu' }))
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument()
   })
 })
 

@@ -67,6 +67,83 @@ body {
   --color-emerald-50: #0f2a1f;
   --color-emerald-100: #123a2a;
   --color-emerald-200: #1f5c43;
+
+  /* The accent hues of components/ui/accents.ts: dark tints for the soft backgrounds, light tones for the text. */
+  --color-sky-50: #0c2231;
+  --color-sky-100: #0f3047;
+  --color-sky-200: #174a6b;
+  --color-sky-600: #7dd3fc;
+  --color-sky-700: #bae6fd;
+  --color-sky-800: #e0f2fe;
+  --color-sky-900: #f0f9ff;
+
+  --color-violet-50: #1e1533;
+  --color-violet-100: #2a1d47;
+  --color-violet-200: #3f2d6b;
+  --color-violet-600: #c4b5fd;
+  --color-violet-700: #ddd6fe;
+  --color-violet-800: #ede9fe;
+  --color-violet-900: #f5f3ff;
+
+  --color-rose-50: #2a1218;
+  --color-rose-100: #3b1822;
+  --color-rose-200: #5c2434;
+  --color-rose-600: #fda4af;
+  --color-rose-700: #fecdd3;
+  --color-rose-800: #ffe4e6;
+  --color-rose-900: #fff1f2;
+
+  --color-teal-50: #0c2422;
+  --color-teal-100: #103431;
+  --color-teal-200: #1b524d;
+  --color-teal-600: #5eead4;
+  --color-teal-700: #99f6e4;
+  --color-teal-800: #ccfbf1;
+  --color-teal-900: #f0fdfa;
+
+  --color-amber-900: #fef3c7;
+}
+
+/* Depth and motion (0.17.0). Everything that moves is switched off below for people who ask for less motion. */
+:root {
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 28px -14px rgb(0 0 0 / 0.18);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-rise {
+  animation: rise 0.4s ease-out both;
+}
+
+.lift {
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+.lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise {
+    animation: none;
+  }
+  .lift,
+  .lift:hover {
+    transform: none;
+    transition: none;
+  }
 }
 
 [data-theme='dark'] body {

@@ -8,8 +8,9 @@ import { classColour, contrast, parseColour, tokenColour, type Rgb, type Theme }
  * two surfaces it can land on: a white card and the page.
  */
 
-// Every component's source text, without the tests and the test helpers.
-const SOURCES = import.meta.glob<string>(['../**/*.tsx', '!../**/*.test.tsx', '!../test/**'], {
+// Every source file's text (components and the .ts files that hold class strings, like ui/accents.ts), without the
+// tests and the test helpers.
+const SOURCES = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!../test/**'], {
   query: '?raw',
   import: 'default',
   eager: true,

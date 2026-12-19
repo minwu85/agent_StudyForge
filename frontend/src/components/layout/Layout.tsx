@@ -1,24 +1,62 @@
-import { Leaf, Moon, Search, Sun } from 'lucide-react'
+import { Menu, Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTheme } from '../../hooks/useTheme'
 import type { Theme } from '../../lib/theme'
 import { LeafDecoration } from '../common/LeafDecoration'
+import { ACCENTS } from '../ui/accents'
+import { BrandMark } from '../ui/BrandMark'
 import { CommandPalette } from './CommandPalette'
+import { MobileMenu } from './MobileMenu'
 import { ThemeProvider } from './ThemeProvider'
-import { NAV_GROUPS, NAV_ITEMS, titleFor, type NavItem } from './navigation'
+import { MOBILE_TABS, NAV_GROUPS, titleFor, type NavItem } from './navigation'
 
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
-    isActive ? 'bg-leaf-100 text-leaf-800' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
-  }`
-
-function NavItemLink({ to, label, icon: Icon, end }: NavItem) {
+/** One sidebar link: a tinted icon in the section's colour, and a bar beside it while it is the current page. */
+function NavItemLink({ to, label, icon: Icon, end, accent }: NavItem) {
+  const colours = ACCENTS[accent]
   return (
-    <NavLink to={to} end={end} className={linkClass}>
-      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      {label}
+    <NavLink
+      to={to}
+      end={end}
+      className={({ isActive }) =>
+        `group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+          isActive ? colours.active : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+        }`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          {isActive && <span aria-hidden="true" className={`absolute inset-y-2 -left-3 w-1 rounded-r-full ${colours.bar}`} />}
+          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${colours.chip}`}>
+            <Icon className="h-4 w-4" aria-hidden="true" />
+          </span>
+          {label}
+        </>
+      )}
     </NavLink>
+  )
+}
+
+/** The phone's bottom bar: four main places and a button for everything else. */
+function BottomBar({ onMore }: { onMore: () => void }) {
+  const tab =
+    'flex flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1.5 text-[11px] font-medium text-stone-600 aria-[current=page]:text-leaf-800'
+  return (
+    <nav
+      aria-label="Main (mobile)"
+      className="md:hidden fixed bottom-0 inset-x-0 z-20 flex items-stretch gap-1 border-t border-stone-200 bg-white px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1"
+    >
+      {MOBILE_TABS.map(({ to, label, icon: Icon, end }) => (
+        <NavLink key={to} to={to} end={end} className={tab}>
+          <Icon className="h-5 w-5" aria-hidden="true" />
+          {label}
+        </NavLink>
+      ))}
+      <button onClick={onMore} className={tab}>
+        <Menu className="h-5 w-5" aria-hidden="true" />
+        More
+      </button>
+    </nav>
   )
 }
 
@@ -59,6 +97,7 @@ function Shell() {
   const { pathname } = useLocation()
   const { theme, toggle: toggleTheme } = useTheme()
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -73,12 +112,15 @@ function Shell() {
 
   return (
     <div className="min-h-screen flex bg-stone-50">
-      <aside className="hidden md:flex md:w-60 md:shrink-0 md:flex-col md:sticky md:top-0 md:h-screen border-r border-leaf-100 bg-white">
-        <NavLink to="/" className="flex items-center gap-2 px-6 py-5">
-          <Leaf className="h-6 w-6 text-leaf-600" aria-hidden="true" />
-          <span className="font-semibold text-lg text-stone-900">StudyForge</span>
+      <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:sticky md:top-0 md:h-screen border-r border-stone-200 bg-white">
+        <NavLink to="/" className="flex items-center gap-3 px-6 py-5">
+          <BrandMark />
+          <span>
+            <span className="block text-lg font-bold leading-tight text-stone-900">StudyForge</span>
+            <span className="block text-[11px] text-stone-500">Learn, practise, improve</span>
+          </span>
         </NavLink>
-        <nav aria-label="Main" className="flex-1 px-3 space-y-4 overflow-y-auto">
+        <nav aria-label="Main" className="flex-1 px-6 space-y-4 overflow-y-auto">
           {NAV_GROUPS.map((group) => (
             <div key={group.title ?? 'home'} className="space-y-1">
               {group.title && (
@@ -97,40 +139,42 @@ function Shell() {
         </div>
       </aside>
 
-      <div className="md:hidden fixed top-0 inset-x-0 z-20 bg-white border-b border-leaf-100">
-        <div className="flex items-center justify-between gap-2 px-4 py-3">
+      <div className="md:hidden fixed top-0 inset-x-0 z-20 bg-white border-b border-stone-200">
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <Leaf className="h-5 w-5 text-leaf-600" aria-hidden="true" />
-            <span className="font-semibold text-stone-900">StudyForge</span>
+            <BrandMark className="h-8 w-8" />
+            <span className="font-bold text-stone-900">StudyForge</span>
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <SearchButton onClick={() => setPaletteOpen(true)} />
           </div>
         </div>
-        <nav aria-label="Main (mobile)" className="flex gap-1 px-3 pb-2 overflow-x-auto">
-          {NAV_ITEMS.map((item) => (
-            <NavItemLink key={item.to} {...item} />
-          ))}
-        </nav>
       </div>
 
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="hidden md:flex sticky top-0 z-10 items-center justify-between border-b border-stone-200 bg-stone-50/90 px-10 py-3 backdrop-blur">
-          <p className="text-sm font-medium text-stone-500">{titleFor(pathname)}</p>
+          <div className="flex items-baseline gap-3">
+            <p className="text-sm font-semibold text-stone-800">{titleFor(pathname)}</p>
+            <time dateTime={new Date().toISOString().slice(0, 10)} className="hidden lg:block text-xs text-stone-500">
+              {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+            </time>
+          </div>
           <div className="flex items-center gap-2">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <SearchButton onClick={() => setPaletteOpen(true)} />
           </div>
         </header>
 
-        <main className="flex-1 pt-28 md:pt-8 px-4 py-8 md:px-10">
+        <main className="flex-1 pt-20 pb-24 md:pt-8 md:pb-8 px-4 py-8 md:px-10">
           <div className="max-w-5xl mx-auto w-full">
             <Outlet />
           </div>
         </main>
       </div>
 
+      <BottomBar onMore={() => setMenuOpen(true)} />
+      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} />}
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </div>
   )
