@@ -4,7 +4,14 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user, get_db, get_session_context
 from app.config import settings
 from app.models.user import User, UserSession
-from app.schemas.auth import ChangePasswordRequest, LoginRequest, LogoutAllResponse, RegisterRequest, UserPublic
+from app.schemas.auth import (
+    ChangePasswordRequest,
+    LoginRequest,
+    LogoutAllResponse,
+    RegisterRequest,
+    UpdateProfileRequest,
+    UserPublic,
+)
 from app.services import auth_service
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -64,6 +71,11 @@ def logout_all(
 @router.get("/me", response_model=UserPublic)
 def me(user: User = Depends(get_current_user)):
     return user
+
+
+@router.patch("/me", response_model=UserPublic)
+def update_me(request: UpdateProfileRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return auth_service.update_profile(db, user, request)
 
 
 @router.post("/change-password", status_code=204)

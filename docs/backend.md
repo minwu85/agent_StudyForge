@@ -752,6 +752,7 @@ frontend never computes or trusts a score itself.
 | POST   | `/api/auth/logout`            | 204; ends this session and clears the cookie |
 | POST   | `/api/auth/logout-all`        | `{ended}`; ends every session of the user |
 | GET    | `/api/auth/me`                | the signed-in user, or 401 |
+| PATCH  | `/api/auth/me`                | `{display_name?, avatar_colour?}` → the updated user; nothing else can be changed here (0.19.2) |
 | POST   | `/api/auth/change-password`   | `{current_password, new_password}` → 204; ends the user's other sessions |
 | GET    | `/api/memory/profile`         | Weak/strong topics, a practice recommendation, and recent mistakes — updated on every quiz submit |
 | POST   | `/api/evaluation/run`         | `{course_id, sample_size?}` → runs retrieval / quiz-agent / tutor-agent evaluation on stored material and stores the metrics |

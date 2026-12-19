@@ -272,3 +272,52 @@ def test_the_rest_of_the_app_is_still_public_in_this_version(client, course):
     # Changes in 0.20.0, when every private route requires a user. Written down so the change is deliberate.
     assert client.get("/api/health").status_code == 200
     assert client.get("/api/questions/topics").status_code == 200
+
+
+# --- 0.19.2: the profile ---------------------------------------------------------------------------------------------
+
+
+def test_a_user_can_change_their_name_and_avatar_colour(client):
+    register(client)
+    response = client.patch("/api/auth/me", json={"display_name": "  Ana   Maria ", "avatar_colour": "rose"})
+    assert response.status_code == 200
+    assert response.json()["display_name"] == "Ana Maria"  # trimmed and the gaps collapsed, as at registration
+    assert response.json()["avatar_colour"] == "rose"
+    assert client.get("/api/auth/me").json()["avatar_colour"] == "rose"  # and it stuck
+
+
+def test_changing_one_field_leaves_the_other_alone(client):
+    register(client)
+    client.patch("/api/auth/me", json={"avatar_colour": "teal"})
+    after = client.patch("/api/auth/me", json={"display_name": "Anna"}).json()
+    assert (after["display_name"], after["avatar_colour"]) == ("Anna", "teal")
+
+
+@pytest.mark.parametrize(
+    "body", [{"display_name": "   "}, {"display_name": ""}, {"display_name": "x" * 81}, {"avatar_colour": "chartreuse"}, {"avatar_colour": ""}]
+)
+def test_a_bad_name_or_colour_is_refused_and_changes_nothing(client, body):
+    register(client)
+    assert client.patch("/api/auth/me", json=body).status_code == 422
+    me = client.get("/api/auth/me").json()
+    assert (me["display_name"], me["avatar_colour"]) == ("Ana", "leaf")
+
+
+def test_the_profile_cannot_be_used_to_raise_a_role_or_change_the_email(client, db):
+    register(client)
+    bo = another_browser()
+    register(bo, email="bo@example.com", name="Bo")
+    assert bo.get("/api/auth/me").json()["role"] == "user"
+
+    changed = bo.patch("/api/auth/me", json={"display_name": "Bo B", "role": "admin", "email": "x@example.com", "id": 1})
+    assert changed.status_code == 200
+    assert (changed.json()["role"], changed.json()["email"], changed.json()["id"]) == ("user", "bo@example.com", 2)
+
+
+def test_only_a_signed_in_user_can_change_a_profile_and_only_their_own(client):
+    assert client.patch("/api/auth/me", json={"display_name": "Nobody"}).status_code == 401
+    register(client)
+    bo = another_browser()
+    register(bo, email="bo@example.com", name="Bo")
+    bo.patch("/api/auth/me", json={"display_name": "Bo Changed"})
+    assert client.get("/api/auth/me").json()["display_name"] == "Ana"

@@ -27,6 +27,11 @@ export async function getMe(): Promise<User> {
   return data
 }
 
+export async function updateProfile(changes: { display_name?: string; avatar_colour?: string }): Promise<User> {
+  const { data } = await api.patch<User>('/auth/me', changes)
+  return data
+}
+
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   await api.post('/auth/change-password', { current_password: currentPassword, new_password: newPassword })
 }

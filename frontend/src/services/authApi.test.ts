@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from './api'
-import { changePassword, getMe, login, logout, logoutAll, register } from './authApi'
+import { changePassword, getMe, login, logout, logoutAll, register, updateProfile } from './authApi'
 
-vi.mock('./api', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('./api', () => ({ api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }))
 const get = vi.mocked(api.get)
 const post = vi.mocked(api.post)
+const patch = vi.mocked(api.patch)
 const USER = { id: 1, email: 'a@b.co', display_name: 'Ana', role: 'admin', avatar_colour: 'leaf', created_at: '2026-12-20T00:00:00' }
 
 beforeEach(() => {
   get.mockReset().mockResolvedValue({ data: USER })
   post.mockReset().mockResolvedValue({ data: USER })
+  patch.mockReset().mockResolvedValue({ data: USER })
 })
 
 describe('authApi', () => {
@@ -33,6 +35,11 @@ describe('authApi', () => {
     post.mockResolvedValue({ data: { ended: 3 } })
     await expect(logoutAll()).resolves.toBe(3)
     expect(post).toHaveBeenCalledWith('/auth/logout-all')
+  })
+
+  it('changes the profile with a PATCH of only the fields given', async () => {
+    await expect(updateProfile({ avatar_colour: 'rose' })).resolves.toEqual(USER)
+    expect(patch).toHaveBeenCalledWith('/auth/me', { avatar_colour: 'rose' })
   })
 
   it('sends the password change with the field names the server expects', async () => {

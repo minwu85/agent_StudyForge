@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { UserRound } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 import { NAV_ITEMS } from '../layout/navigation'
 import { ACCENTS } from './accents'
@@ -26,6 +27,12 @@ describe('PageHeader', () => {
     const { container } = render(<PageHeader path="/nowhere" title="Somewhere" />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Somewhere')
     expect(container.querySelector('svg')).toBeNull()
+  })
+
+  it('draws a page\'s own icon and colour when it is not in the sidebar', () => {
+    const { container } = render(<PageHeader path="/profile" title="Profile" icon={UserRound} accent="rose" />)
+    expect(container.querySelector('svg')).not.toBeNull()
+    expect((container.querySelector('span') as HTMLElement).className).toContain(ACCENTS.rose.chip)
   })
 
   it('takes its spacing from the page, with a default', () => {

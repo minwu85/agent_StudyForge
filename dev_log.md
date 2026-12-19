@@ -380,7 +380,7 @@ covers the theme, the contrast guard covers the colours); no full-suite run (pol
 
 ## 0.19.2 Profile
 
-**Date:** 2026-12-20 | **Status:** planned (not coded yet)
+**Date:** 2026-12-20 | **Status:** done, tested, committed locally (not pushed) as `v0.19.2`
 
 ### Plan
 The last of the three account steps the owner asked for: a page where a signed-in user manages their own account.
@@ -410,8 +410,45 @@ second browser signed in, "sign out everywhere" ends both.
 frontend tests for the page, the API call and the menu item; the App, Layout and palette tests; about 8 injected bugs; a
 live check in the browser.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+1. **The contrast guard caught a button that would have been unreadable in dark mode:** my red "Yes, sign out everywhere"
+   used `bg-red-600`, but the dark theme redefines `red-600` as a light colour for text, so the button turned pale with
+   white text (2.77:1). Same family of trap as the Home banner in `0.17.1`.
+2. **A palette test assumed every command is a sidebar page** (`every command points at a real page`), so the new
+   "Open my profile" command, which opens a page that is reached from the account menu, failed it.
+3. **My first injected bug for "a role cannot be set through the profile" was an equivalent mutant** (adding an unused
+   field changes nothing), so "not caught" meant nothing. The realistic way this goes wrong is a generic "apply every
+   submitted field" update on a schema that accepts extra fields.
+4. **No test checked that saving the profile updates the avatar and name in the top bar**; the page showed "Saved."
+   whether or not the shared state changed.
+5. Not built, on purpose (recorded): changing the email address (it would need verifying, which needs an email sender),
+   deleting the account, and "forgot my password". Also: until `0.20.0` the profile route itself is public, so a visitor
+   sees a short "you are not signed in" note.
+
+### Solutions
+1. The button uses `red-800` / `red-900`, which neither theme redefines; the guard passes in both.
+2. The palette test now allows pages reached from elsewhere (`/profile`); `App.test.tsx` already opens every command's
+   page, which is the stronger check.
+3. Tried the realistic version by hand: schema with `extra="allow"` plus a service that `setattr`s every submitted
+   field. The stack-level test (`test_the_profile_cannot_be_used_to_raise_a_role_or_change_the_email`) failed, so it
+   is caught. Without that, 4 of the 5 backend mutants were caught and the fifth is recorded as equivalent.
+4. A test renders the account menu beside the page, saves a new name and colour, and requires the menu button to
+   change to the new name, letter and colour; an injected bug that drops the shared-state update is caught.
+5. Left as listed; they are on the roadmap (`1.x`) or need approval (email).
+
+**What was checked.** Backend: `PATCH /api/auth/me` with **9 new tests** (41 in the auth file), the unit and schema tests
+re-run (63 passing), 5 injected bugs plus the realistic escalation (all caught except the one equivalent). Frontend:
+**20 new tests** (the Profile page 17, the API call 1, the menu item 1, the header's own icon 1); `tsc`, lint, build;
+342 related tests passing; **12 injected bugs, all caught**. **Live in the browser against the real API (SQLite):** sign in
+with `?next=/profile`, save a new name and colour (the top-bar avatar and its label changed at once), a wrong current
+password (the server's message), the right one (success note; a second session made with curl was ended, the old
+password stopped working, the new one worked), "sign out everywhere" (asks first; a second session made with curl was
+ended; the browser landed on the sign-in page). **Not done:** the full suite (policy: `0.20.0`); light mode and a phone
+width for the Profile page were not looked at in the browser (dark desktop only).
+
+### Next steps
+`0.20.0`: put `get_current_user` on every private route, give quizzes, mistakes, memory, tutor and coding data an owner,
+redirect visitors to the sign-in page, and run the **full** test suite.
 
 ---
 

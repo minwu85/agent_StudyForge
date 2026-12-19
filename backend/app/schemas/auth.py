@@ -9,6 +9,17 @@ from app.models.user import UserRole
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
+# The colours the interface has an accent for (frontend components/ui/accents.ts); an avatar can wear any of them.
+AVATAR_COLOURS = ("leaf", "sky", "violet", "rose", "amber", "teal", "stone")
+
+
+def clean_name(value: str) -> str:
+    name = " ".join(value.split())
+    if not name:
+        raise ValueError("Enter a name.")
+    return name
+
+
 def clean_email(value: str) -> str:
     email = value.strip().lower()
     if len(email) > 254 or not EMAIL_PATTERN.match(email):
@@ -29,10 +40,26 @@ class RegisterRequest(BaseModel):
     @field_validator("display_name")
     @classmethod
     def _name(cls, value: str) -> str:
-        name = " ".join(value.split())
-        if not name:
-            raise ValueError("Enter a name.")
-        return name
+        return clean_name(value)
+
+
+class UpdateProfileRequest(BaseModel):
+    """The only things a user may change about themselves here. Any other field in the body (role, email) is ignored."""
+
+    display_name: str | None = Field(default=None, min_length=1, max_length=80)
+    avatar_colour: str | None = None
+
+    @field_validator("display_name")
+    @classmethod
+    def _name(cls, value: str | None) -> str | None:
+        return None if value is None else clean_name(value)
+
+    @field_validator("avatar_colour")
+    @classmethod
+    def _colour(cls, value: str | None) -> str | None:
+        if value is not None and value not in AVATAR_COLOURS:
+            raise ValueError(f"Pick one of: {', '.join(AVATAR_COLOURS)}.")
+        return value
 
 
 class LoginRequest(BaseModel):

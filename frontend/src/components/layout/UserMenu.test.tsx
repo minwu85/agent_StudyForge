@@ -74,6 +74,16 @@ describe('UserMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
+  it('links to the profile page and closes when it is chosen', async () => {
+    const user = userEvent.setup()
+    renderMenu()
+    await user.click(await accountButton())
+    const link = screen.getByRole('menuitem', { name: /Profile/ })
+    expect(link).toHaveAttribute('href', '/profile')
+    await user.click(link)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
   it('signs out through the server and then shows "Sign in"', async () => {
     const user = userEvent.setup()
     renderMenu()

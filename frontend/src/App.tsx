@@ -10,6 +10,7 @@ import { History } from './pages/History/History'
 import { Home } from './pages/Home/Home'
 import { Mistakes } from './pages/Mistakes/Mistakes'
 import { NotFound } from './pages/NotFound/NotFound'
+import { Profile } from './pages/Profile/Profile'
 import { Progress } from './pages/Progress/Progress'
 import { Quiz } from './pages/Quiz/Quiz'
 import { QuizSetup } from './pages/QuizSetup/QuizSetup'
@@ -37,6 +38,7 @@ export function AppRoutes() {
           <Route path="/progress" element={<Progress />} />
           <Route path="/coding" element={<Coding />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/profile" element={<Profile />} />
           <Route path="/topics" element={<Topics />} />
           <Route path="/quiz/setup" element={<QuizSetup />} />
           <Route path="/quiz/:quizId" element={<Quiz />} />

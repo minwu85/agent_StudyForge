@@ -12,6 +12,7 @@ import {
   Settings as SettingsIcon,
   Sparkles,
   Upload,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react'
 import type { Accent } from '../ui/accents'
@@ -85,11 +86,13 @@ export const COMMANDS: Command[] = [
   { label: 'See my weak topics', to: '/progress', icon: BarChart3, keywords: 'memory mistakes recommendation' },
   { label: 'Change the theme or daily goal', to: '/settings', icon: SettingsIcon, keywords: 'dark light appearance goal preferences reset shortcuts' },
   { label: 'Browse what each topic covers', to: '/topics', icon: Layers, keywords: 'subjects content questions breakdown difficulty weeks' },
+  { label: 'Open my profile', to: '/profile', icon: UserRound, keywords: 'account password name avatar colour sign out' },
   { label: 'Run code against tests', to: '/coding', icon: Code, keywords: 'python programming sandbox' },
 ]
 
 const TITLES: [prefix: string, title: string][] = [
   ['/quiz/setup', 'Quiz'],
+  ['/profile', 'Profile'],
   ['/results/', 'Results'],
   ['/quiz/', 'Exam'],
 ]

@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models.user import User, UserRole, UserSession
 from app.repositories import user_repository
-from app.schemas.auth import RegisterRequest
+from app.schemas.auth import RegisterRequest, UpdateProfileRequest
 from app.services import password_service
 
 INVALID_LOGIN = "Incorrect email or password."
@@ -142,6 +142,15 @@ def end_all_sessions(db: Session, user: User) -> int:
     ended = user_repository.delete_sessions_of(db, user.id)
     db.commit()
     return ended
+
+
+def update_profile(db: Session, user: User, request: UpdateProfileRequest) -> User:
+    if request.display_name is not None:
+        user.display_name = request.display_name
+    if request.avatar_colour is not None:
+        user.avatar_colour = request.avatar_colour
+    db.commit()
+    return user
 
 
 def change_password(db: Session, user: User, session: UserSession, current: str, new: str) -> None:

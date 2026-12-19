@@ -154,7 +154,8 @@ describe('CommandPalette', () => {
 
 describe('navigation helpers', () => {
   it('every command points at a real page', () => {
-    const pages = new Set(NAV_ITEMS.map((i) => i.to))
+    // Pages in the sidebar, plus pages reached from elsewhere (the account menu). App.test.tsx opens every one of them.
+    const pages = new Set([...NAV_ITEMS.map((i) => i.to), '/profile'])
     for (const command of COMMANDS) expect(pages.has(command.to), command.label).toBe(true)
   })
 
