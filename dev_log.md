@@ -204,6 +204,63 @@ Stage 17 is complete. The roadmap order continues with `0.18.0` (Docker, needs o
 
 ---
 
+## 0.19.0 Accounts API
+
+**Date:** 2026-12-20 | **Status:** planned (not coded yet)
+
+`0.18.0` (Docker) is still blocked on the owner, so the roadmap continues with `0.19.0`. Everything here runs on
+SQLite in the tests, as before; nothing is claimed about PostgreSQL.
+
+### Plan
+Backend only. Routes other than the new ones stay public in this step, so the app keeps working unchanged; they are
+locked in `0.20.0`.
+
+**Endpoints** (all under `/api/auth`):
+
+| Method and path | Does | Notes |
+| --- | --- | --- |
+| `POST /register` | creates an account and signs in | first account becomes `admin` (used from `1.1.0`); duplicate email is `409` |
+| `POST /login` | signs in | the same message for an unknown email and a wrong password; 5 failures lock the account for 15 minutes |
+| `POST /logout` | ends this session | clears the cookie |
+| `POST /logout-all` | ends every session of the user | for "sign out everywhere" (the button comes in `0.19.2`) |
+| `GET /me` | the signed-in user, or `401` | never returns the hash |
+| `POST /change-password` | needs the current password; sets a new one | ends the user's other sessions, keeps this one |
+
+**Decisions** (each follows the research in [dev_roadmap.md](dev_roadmap.md) section 3, and none adds a dependency):
+- Passwords: `hashlib.scrypt`, a 16-byte random salt per user, `N=2^17, r=8, p=1` in production. The parameters are
+  stored inside the hash string (`scrypt$N$r$p$salt$hash`), so they can be raised later and an old hash is upgraded
+  when its owner next signs in. Tests use a small `N` through a setting.
+- Rules for a new password: 8 to 128 characters, and not the same as the email. No composition rules (they mostly make
+  people pick predictable passwords). A list of common passwords is **not** included yet; recorded as a limitation.
+- Email: trimmed, lower-cased, checked with a simple pattern (pydantic's `EmailStr` needs a new package), at most 254
+  characters.
+- Sessions: a random 256-bit token, **only its SHA-256 is stored**; sent as an `HttpOnly`, `SameSite=Lax` cookie
+  (`Secure` when a setting says the site is served over HTTPS); fixed 14-day life, no sliding. The cookie cannot be read
+  by script, and `SameSite=Lax` plus JSON-only bodies stop a cross-site form from using it.
+- Timing: an unknown email still runs one hash, so response time does not reveal whether an account exists.
+  (Registering with a taken email does reveal it; accepted for a local app, noted as a limitation.)
+- A `current_user` dependency (`get_current_user`) is added now and used by `/me`, `/logout*` and
+  `/change-password`; `0.20.0` puts it on every private route.
+
+**Files affected.** New: `models/user.py`, `schemas/auth.py`, `repositories/user_repository.py`,
+`services/password_service.py`, `services/auth_service.py`, `api/routes/auth.py`, tests. Changed: `models/__init__.py`
+(register the tables), `config.py` (settings), `main.py` (router), `api/dependencies.py`.
+
+**Expected outcome.** An account can be created, used and closed through the API with the behaviour in the table; a
+wrong password never reveals whether the email exists; a password and a token never appear in any response or in the
+database in readable form.
+
+**How it will be tested.** Targeted backend tests: unit tests for hashing (round trip, wrong password, salt differs,
+parameters inside the string, upgrade needed, rejects junk) and token hashing; integration tests for the whole flow with
+cookies (register, `me`, logout, login, throttle and lock, change password revokes others, logout-all, duplicate,
+validation, nothing sensitive in responses, tokens stored hashed), plus the schema and Postgres-DDL tests re-run because
+tables and models changed. Injected bugs on the rules that matter.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## 0.18.0 Docker and PostgreSQL (planned, blocked on one command from the owner)
 
 **Date:** 2026-12-20 | **Status:** open, written down so it is not forgotten
