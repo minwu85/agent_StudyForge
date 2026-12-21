@@ -6,6 +6,7 @@ from sqlalchemy import Enum, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.connection import Base
+from app.models.ownership import Owned
 
 if TYPE_CHECKING:
     from app.models.course import Course, Week
@@ -25,7 +26,7 @@ class AnswerOption(str, enum.Enum):
     D = "D"
 
 
-class Question(Base):
+class Question(Owned, Base):
     __tablename__ = "questions"
 
     id: Mapped[int] = mapped_column(primary_key=True)

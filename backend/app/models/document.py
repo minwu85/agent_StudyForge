@@ -7,6 +7,7 @@ from sqlalchemy import Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.connection import Base
+from app.models.ownership import Owned
 
 if TYPE_CHECKING:
     from app.models.course import Course, Week
@@ -21,7 +22,7 @@ class DocumentStatus(str, enum.Enum):
     FAILED = "failed"
 
 
-class Document(Base):
+class Document(Owned, Base):
     __tablename__ = "documents"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -44,7 +45,7 @@ class Document(Base):
     )
 
 
-class DocumentChunk(Base):
+class DocumentChunk(Owned, Base):
     __tablename__ = "document_chunks"
 
     id: Mapped[int] = mapped_column(primary_key=True)

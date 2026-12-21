@@ -6,6 +6,7 @@ from sqlalchemy import JSON, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.connection import Base
+from app.models.ownership import Owned
 from app.models.question import AnswerOption, Difficulty
 
 if TYPE_CHECKING:
@@ -17,7 +18,7 @@ class TutorSessionStatus(str, enum.Enum):
     ENDED = "ended"
 
 
-class TutorSession(Base):
+class TutorSession(Owned, Base):
     """One adaptive tutoring loop (roadmap section 5.3): explain -> question -> evaluate ->
     hint -> next question, with difficulty adjusted by the student's recent accuracy."""
 

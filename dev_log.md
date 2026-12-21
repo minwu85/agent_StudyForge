@@ -607,7 +607,7 @@ given to the first account, and test the upgrade on a database that already hold
 
 ## 0.20.1 Ownership columns
 
-**Date:** 2026-12-21 | **Status:** planned (not coded yet)
+**Date:** 2026-12-21 | **Status:** done, tested, committed locally (not pushed) as `v0.20.1`
 
 ### Plan
 The first real migration (`0002`). Nothing in the app reads the new columns yet (that is `0.20.2`), so this step changes
@@ -640,8 +640,46 @@ everything has the first user's id, the library questions are still NULL, and th
 tests, the claim-on-first-registration test, a run of the integration tests for quizzes, mistakes, topics and documents
 to prove nothing else moved, injected bugs.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+1. **The 0.20.0 "adopt an old database" test became false**: `create_all` now builds the new schema, so stamping that as
+   `0001` and upgrading tried to create `user_id` twice. The test had been written for a world that no longer exists.
+2. **SQLite batch rebuilds fail with foreign keys on.** Adding a column and a constraint makes Alembic copy the table, drop
+   the old one and rename; with enforcement on, the drop fails when another table points at it (`FOREIGN KEY constraint
+   failed`). It showed up only when the tests moved to data.
+3. **Offline mode (`--sql`) cannot read data.** My first backfill asked the database for the first user id, which returns
+   nothing when the script is only printed, so the PostgreSQL script test crashed.
+4. **Unnamed constraints cannot be dropped portably.** Autogenerate warned that the downgrade would fail.
+5. **The test for "topic is unique in PostgreSQL" encoded the old rule** and failed, correctly, when the rule changed.
+6. My own test data inserted a mistake before the quiz it pointed to (a test bug, not a product one).
+7. **Two of 13 injected bugs were not caught.** Both ("claim and migration also touch the shared library") turned out to be
+   equivalent: without a source document the subquery returns NULL, so the row is unchanged.
+
+### Solutions
+1. The adoption test now builds a database as the old tooling left it (the `0001` tables, no version table), stamps and
+   upgrades it, and checks nothing is lost; a second test adopts a current `create_all` database by stamping `head`.
+2. `env.py` switches foreign-key enforcement off for the rebuild and runs `PRAGMA foreign_key_check` afterwards, failing
+   if a row is now orphaned (the procedure in Alembic's own documentation). Not needed on PostgreSQL.
+3. The backfill is one statement per table with `(SELECT MIN(id) FROM users)` inside, which works printed or run; the
+   downgrade's clash check is skipped when printed.
+4. A naming convention on `Base.metadata` (`fk_`, `uq_`, `pk_`, `ix_`) and explicit names in the migration. The `0001` names
+   were left as the databases gave them.
+5. Rewrote the test for the new rule (`UNIQUE (user_id, topic)`), and added a PostgreSQL DDL test that every owned table
+   cascades from `users`.
+6. Fixed the test.
+7. Tried the realistic variants (give the library to the first user directly); both are caught.
+
+**Decision recorded:** `user_id` stays nullable. Making it required would need an owner for the shared library and for
+rows from before accounts. The risk (a row created without an owner) is handled in `0.20.2`, where every repository
+function takes the user.
+
+**What was checked.** 19 new tests (schema 12, data migration 4, adoption by the first account 3), the guard from
+`0.20.0` (now 10), and the PostgreSQL DDL tests (26); the **whole integration folder plus the model and schema unit tests:
+220 passing**. 13 injected bugs plus 2 realistic variants: all caught except the 2 equivalent ones. Upgrade, downgrade and
+upgrade again keeps the data. **Not done:** a run on a real PostgreSQL (Docker); the full suite (`0.20.4`).
+
+### Next steps
+`0.20.2`: put the user on every private route and into every repository call, redirect the app to sign-in, and prove with
+two users that nothing leaks.
 
 ---
 

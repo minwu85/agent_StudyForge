@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.user import User, UserRole, UserSession
-from app.repositories import user_repository
+from app.repositories import ownership_repository, user_repository
 from app.schemas.auth import RegisterRequest, UpdateProfileRequest
 from app.services import password_service
 
@@ -61,6 +61,9 @@ def register(db: Session, request: RegisterRequest) -> User:
         avatar_colour="leaf",
     )
     user_repository.add_user(db, user)
+    if role == UserRole.ADMIN:
+        db.flush()  # the new account needs its id before it can adopt the rows that existed before accounts
+        ownership_repository.claim_unowned(db, user.id)
     try:
         db.commit()
     except IntegrityError:  # two people registering the same email at the same moment

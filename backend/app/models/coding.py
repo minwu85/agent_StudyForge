@@ -5,6 +5,7 @@ from sqlalchemy import JSON, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.connection import Base
+from app.models.ownership import Owned
 from app.models.question import Difficulty
 
 if TYPE_CHECKING:
@@ -29,7 +30,7 @@ class CodingQuestion(Base):
     course: Mapped["Course"] = relationship()
 
 
-class CodeSubmission(Base):
+class CodeSubmission(Owned, Base):
     __tablename__ = "code_submissions"
 
     id: Mapped[int] = mapped_column(primary_key=True)

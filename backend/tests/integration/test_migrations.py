@@ -80,15 +80,25 @@ def test_downgrading_to_nothing_removes_every_table(fresh_engine):
     assert set(inspect(fresh_engine).get_table_names()) <= {"alembic_version"}
 
 
-def test_an_old_database_made_by_create_all_is_adopted_by_stamping_not_recreated(fresh_engine):
-    Base.metadata.create_all(fresh_engine)
+def test_a_database_from_before_migrations_is_adopted_by_stamping_then_upgraded_without_losing_data(fresh_engine):
+    # What a database made by the old `create_all` looked like: the 0001 tables, but no alembic_version table.
+    migrate(fresh_engine, "upgrade", "0001")
     with fresh_engine.begin() as connection:
+        connection.execute(text("DROP TABLE alembic_version"))
         connection.execute(text("INSERT INTO courses (name) VALUES ('kept')"))
     with fresh_engine.begin() as connection:
         command.stamp(make_config(connection), "0001")
-    migrate(fresh_engine, "upgrade", "head")  # must not try to create the tables again
+    migrate(fresh_engine, "upgrade", "head")
     with fresh_engine.connect() as connection:
         assert connection.execute(text("SELECT name FROM courses")).scalar_one() == "kept"
+    assert differences(fresh_engine) == []
+
+
+def test_a_database_made_by_create_all_today_is_adopted_by_stamping_head(fresh_engine):
+    Base.metadata.create_all(fresh_engine)
+    with fresh_engine.begin() as connection:
+        command.stamp(make_config(connection), "head")
+    migrate(fresh_engine, "upgrade", "head")  # nothing to do, and must not try to create anything again
     assert differences(fresh_engine) == []
 
 

@@ -4,9 +4,10 @@ from sqlalchemy import ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.connection import Base
+from app.models.ownership import Owned
 
 
-class AgentRun(Base):
+class AgentRun(Owned, Base):
     """One request handled by the orchestrator (roadmap section 26, "Agent Run")."""
 
     __tablename__ = "agent_runs"

@@ -711,6 +711,21 @@ a random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`sf_session`, 14
 Settings (env): `PASSWORD_SCRYPT_N`, `SESSION_DAYS`, `SESSION_COOKIE_SECURE` (set to true behind HTTPS),
 `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES`. Known limits are listed in [dev_log.md](../dev_log.md) under `0.19.0`.
 
+## Who owns what (0.20.1)
+
+Private data carries a nullable `user_id` (foreign key to `users`, `ON DELETE CASCADE`, indexed), declared once by the
+`Owned` mixin in `models/ownership.py`: `quizzes`, `mistakes`, `learning_profiles`, `tutor_sessions`, `code_submissions`,
+`agent_runs`, `documents`, `document_chunks` (copied from the document so retrieval can filter without a join) and
+`questions`. On `questions`, NULL means the shared library (seeded content); a question made from a user's document has
+that user. Courses, weeks, coding questions and evaluation runs stay shared. A learning profile is unique per
+`(user_id, topic)`, so two people can each practise "Sorting".
+
+The column is nullable because rows from before accounts have no owner; the migration gives them to the first account if
+one exists, and otherwise `auth_service.register` hands them to the first account that registers
+(`ownership_repository.claim_unowned`). A row created without an owner is **not** rejected by the database, so from
+0.20.2 every repository takes the user. Chosen over row-level security and schema-per-user after the comparison in
+`dev_roadmap.md` section 3; RLS is planned as a second layer once PostgreSQL runs here.
+
 ## Why answers are never sent to the client mid-quiz
 
 `QuestionPublic` (used while a quiz is `in_progress`) omits `correct_answer` and `explanation`.

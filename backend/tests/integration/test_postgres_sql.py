@@ -34,9 +34,17 @@ def test_the_generated_question_link_keeps_questions_when_a_document_is_deleted(
     assert "REFERENCES documents (id) ON DELETE SET NULL" in ddl("questions")
 
 
-def test_the_profile_topic_is_unique_in_postgres_too():
-    sql = ddl("learning_profiles") + "".join(str(i.name) for i in Base.metadata.tables["learning_profiles"].indexes)
-    assert any(i.unique and [c.name for c in i.columns] == ["topic"] for i in Base.metadata.tables["learning_profiles"].indexes), sql
+def test_the_profile_topic_is_unique_per_user_in_postgres_not_globally():
+    # Changed in 0.20.1: it used to be unique across everyone; now each user has their own profile per topic.
+    sql = ddl("learning_profiles")
+    assert "CONSTRAINT uq_learning_profiles_user_topic UNIQUE (user_id, topic)" in sql
+    indexes = Base.metadata.tables["learning_profiles"].indexes
+    assert not any(i.unique and [c.name for c in i.columns] == ["topic"] for i in indexes)
+
+
+def test_every_owned_table_cascades_from_the_user_in_postgres():
+    for name in ("quizzes", "mistakes", "learning_profiles", "tutor_sessions", "code_submissions", "agent_runs", "documents", "document_chunks", "questions"):
+        assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in ddl(name), name
 
 
 def test_json_columns_are_postgres_json():

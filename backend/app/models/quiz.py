@@ -5,6 +5,7 @@ from sqlalchemy import JSON, Enum, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.connection import Base
+from app.models.ownership import Owned
 from app.models.question import AnswerOption
 
 
@@ -13,7 +14,7 @@ class QuizStatus(str, enum.Enum):
     COMPLETED = "completed"
 
 
-class Quiz(Base):
+class Quiz(Owned, Base):
     __tablename__ = "quizzes"
 
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -110,7 +110,7 @@ that every private route depends on (stages 19 and 20); preferences and messages
 | `0.19.1` | Sign in and out in the app | login and register pages, `AuthProvider`, user menu in the top bar | **done** |
 | `0.19.2` | Profile | display name, avatar colour, change password, sign out everywhere | **done** |
 | `0.20.0` | Migrations | Alembic: a baseline that equals today's tables, a test that migrations and the models agree, an upgrade path for existing databases | **done** |
-| `0.20.1` | Ownership columns | `user_id` on quizzes, mistakes, learning memory, tutor, coding, agent runs, documents and chunks; unique `(user_id, topic)` for memory; existing rows go to the first account | planned |
+| `0.20.1` | Ownership columns | `user_id` on quizzes, mistakes, learning memory, tutor, coding, agent runs, documents and chunks; unique `(user_id, topic)` for memory; existing rows go to the first account | **done** |
 | `0.20.2` | Private routes | every private route requires a user and filters by it; the app redirects to sign-in and handles an expired session; two-user leak tests on every route | planned |
 | `0.20.3` | Manage my quizzes | quiz title, list with search and filters, rename, archive, delete, retake; API and a "My quizzes" page | planned |
 | `0.20.4` | Manage users | owner can list, disable and enable accounts and change roles (never the last owner); **full test run** (milestone, moved here from `0.20.0`) | planned |
