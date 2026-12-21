@@ -43,7 +43,7 @@ beforeEach(() => {
 
 describe('Login page', () => {
   it('shows the server’s message for an account an owner has turned off', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     const off = 'This account has been turned off. Ask the owner to turn it back on.'
     login.mockRejectedValueOnce(new AxiosError('x', 'E', undefined, undefined, { status: 403, data: { detail: off } } as AxiosResponse))
     renderAt('/login')
@@ -61,7 +61,7 @@ describe('Login page', () => {
   })
 
   it('shows and hides the password on request', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     renderAt('/login')
     await user.click(screen.getByRole('button', { name: 'Show password' }))
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text')
@@ -70,7 +70,7 @@ describe('Login page', () => {
   })
 
   it('says what is wrong before asking the server: a bad email, then a missing password', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     renderAt('/login')
 
     await fillAndSubmit(user, 'not-an-email', 'secret words')
@@ -85,7 +85,7 @@ describe('Login page', () => {
   })
 
   it('signs in with what was typed and goes Home', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     renderAt('/login')
     await fillAndSubmit(user, 'ana@example.com', 'secret words')
 
@@ -94,21 +94,21 @@ describe('Login page', () => {
   })
 
   it('goes to the page the user was trying to reach', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     renderAt('/login?next=/topics')
     await fillAndSubmit(user, 'ana@example.com', 'secret words')
     expect(await screen.findByText('topics page')).toBeInTheDocument()
   })
 
   it('does not follow a "next" that leaves the app', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     renderAt('/login?next=//evil.example')
     await fillAndSubmit(user, 'ana@example.com', 'secret words')
     expect(await screen.findByText('home page')).toBeInTheDocument()
   })
 
   it("shows the server's refusal in an alert and lets the user try again", async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     login.mockRejectedValueOnce(refused('Incorrect email or password.'))
     renderAt('/login')
     await fillAndSubmit(user, 'ana@example.com', 'wrong words')
@@ -118,7 +118,7 @@ describe('Login page', () => {
   })
 
   it('says the backend may be down when there was no answer at all', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     login.mockRejectedValueOnce(new Error('Network Error'))
     renderAt('/login')
     await fillAndSubmit(user, 'ana@example.com', 'secret words')
@@ -126,7 +126,7 @@ describe('Login page', () => {
   })
 
   it('disables the button and says so while waiting', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     login.mockReturnValue(new Promise(() => undefined))
     renderAt('/login')
     await fillAndSubmit(user, 'ana@example.com', 'secret words')

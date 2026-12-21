@@ -55,7 +55,7 @@ describe('Register page', () => {
     ['a short password', 'Ana', 'ana@example.com', 'short', 'Use at least 8 characters for the password.'],
     ['a very long password', 'Ana', 'ana@example.com', 'x'.repeat(129), 'Use at most 128 characters for the password.'],
   ])('checks %s before asking the server', async (_label, name, email, password, message) => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     renderPage()
     await fill(user, name, email, password)
     expect(screen.getByRole('alert')).toHaveTextContent(message)
@@ -63,7 +63,7 @@ describe('Register page', () => {
   })
 
   it('creates the account with the three fields and goes Home signed in', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     renderPage()
     await fill(user, 'Ana', 'ana@example.com', 'long enough')
 
@@ -72,7 +72,7 @@ describe('Register page', () => {
   })
 
   it("shows the server's refusal, for example an email that is taken", async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     register.mockRejectedValueOnce(
       new AxiosError('x', 'E', undefined, undefined, { status: 409, data: { detail: 'An account with that email already exists.' } } as AxiosResponse),
     )
