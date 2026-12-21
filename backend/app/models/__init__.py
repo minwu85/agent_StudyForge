@@ -12,6 +12,7 @@ from app.models.evaluation import EvaluationMetric, EvaluationRun
 from app.models.memory import LearningProfile, Mistake
 from app.models.question import AnswerOption, Difficulty, Question
 from app.models.quiz import Quiz, QuizQuestion, QuizStatus
+from app.models.skill import PlacementRun, SkillEvent, SkillLevel, SkillProfile
 from app.models.tutor import TutorSession, TutorSessionStatus, TutorTurn
 from app.models.user import User, UserRole, UserSession
 
@@ -30,10 +31,14 @@ __all__ = [
     "EvaluationRun",
     "LearningProfile",
     "Mistake",
+    "PlacementRun",
     "Question",
     "Quiz",
     "QuizQuestion",
     "QuizStatus",
+    "SkillEvent",
+    "SkillLevel",
+    "SkillProfile",
     "TutorSession",
     "TutorSessionStatus",
     "TutorTurn",

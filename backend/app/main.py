@@ -16,6 +16,7 @@ from app.api.routes import (
     questions,
     quizzes,
     results,
+    skills,
     study,
     tutor,
 )
@@ -45,6 +46,7 @@ app.include_router(progress.router)
 app.include_router(questions.router)
 app.include_router(quizzes.router)
 app.include_router(results.router)
+app.include_router(skills.router)
 app.include_router(study.router)
 app.include_router(tutor.router)
 

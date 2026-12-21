@@ -12,6 +12,16 @@ def visible_to(user_id: int) -> ColumnElement[bool]:
     return or_(Question.user_id.is_(None), Question.user_id == user_id)
 
 
+def placement_pool(db: Session, user_id: int) -> list[tuple[int, str, Difficulty]]:
+    """(id, topic, difficulty) of every question the user may see: what the placement quiz chooses from."""
+    rows = db.execute(select(Question.id, Question.topic, Question.difficulty).where(visible_to(user_id)).order_by(Question.id)).all()
+    return [(row[0], row[1], row[2]) for row in rows]
+
+
+def get_visible(db: Session, user_id: int, question_id: int) -> Question | None:
+    return db.scalar(select(Question).where(Question.id == question_id, visible_to(user_id)))
+
+
 def list_topics(db: Session, user_id: int) -> list[tuple[str, int, list[Difficulty]]]:
     rows = db.execute(
         select(Question.topic, Question.difficulty).where(visible_to(user_id)).order_by(Question.topic)

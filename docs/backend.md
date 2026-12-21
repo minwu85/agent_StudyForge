@@ -55,6 +55,7 @@ backend/
 │   │       ├── questions.py     GET /api/questions/topics
 │   │       ├── quizzes.py       POST/GET /api/quizzes, POST /api/quizzes/{id}/submit, POST /api/quizzes/generate-questions
 │   │       ├── results.py       GET /api/results/{id}, GET /api/results/{id}/review
+│   │       ├── skills.py        GET /api/skills, PUT /api/skills/topics/{topic}|overall, POST /api/skills/events/seen, POST /api/skills/placement(/skip|/{id}/answer) (0.21.0)
 │   │       ├── study.py         POST /api/study/chat
 │   │       └── tutor.py         POST /api/tutor/sessions, GET /api/tutor/sessions/{id}, POST .../answer, POST .../hint
 │   ├── sandbox/
@@ -122,6 +123,7 @@ backend/
 │   │   ├── document.py          Document, DocumentStatus, DocumentChunk (with a pgvector column)
 │   │   ├── evaluation.py        EvaluationRun, EvaluationMetric
 │   │   ├── memory.py            LearningProfile (per topic), Mistake
+│   │   ├── skill.py             SkillLevel, SkillProfile, SkillEvent, PlacementRun (0.21.0)
 │   │   ├── question.py          Question (incl. nullable source_document_id), Difficulty, AnswerOption
 │   │   ├── quiz.py              Quiz, QuizQuestion, QuizStatus
 │   │   └── tutor.py             TutorSession, TutorSessionStatus, TutorTurn
@@ -734,6 +736,45 @@ cascade to all of that person's data).
 - The evaluation run history (`GET /api/evaluation/runs`) is owner-only; starting a run stays open to any signed-in user and
   uses their own documents.
 
+## Skill levels (0.21.0)
+
+An Elo-style rating per person and topic, shown as five levels: Beginner, Developing, Competent, Advanced, Expert. The maths is
+pure and lives in `services/skill_rating.py` (no database); `services/skill_service.py` applies it.
+
+| | |
+| --- | --- |
+| Question ratings | by label: easy 900, medium 1050, hard 1200 (an estimate, not calibrated from data) |
+| A person starts at | 1000; expected score `1 / (1 + 10^((item - person) / 400))`; `rating += K (result - expected)`; K 32 for a topic's first 20 answers, then 16; kept within 600 to 1600 |
+| Levels (lowest rating) | Beginner 0, Developing 1050, Competent 1150, Advanced 1250, Expert 1350; a level chosen by hand or placed starts at 1000 / 1100 / 1200 / 1300 / 1400 |
+
+**Every answered quiz question** moves its topic's rating (`quiz_service.submit_quiz` calls `skill_service.record_quiz` in the same
+transaction as the quiz, so a failure leaves the quiz unfinished).
+
+**Going up** is automatic: the rating must be in a higher band, at least 5 answers must have been given at the current level, and
+Advanced or Expert also need 3 correct *hard* answers on that topic. One step at a time; each rise writes a `skill_events` row that
+the app shows once (`POST /api/skills/events/seen` marks them). **Going down is never automatic**: after 10 answers at a level with
+the rating more than 50 below its lower edge, the topic reports a `suggested_level`, and only the person can accept it. A level chosen
+by hand (`PUT /api/skills/topics/{topic}`, the topic must exist in the person's question bank) is never lowered by the app, and can
+still rise by the same rule.
+
+**Starting level** (`PUT /api/skills/overall`): used for topics that have no answers yet. The **overall level** shown is the mean of
+the topic levels shown (rounded half up), or the starting level when nothing is rated.
+
+**Placement quiz** (`POST /api/skills/placement`, then `.../{id}/answer`, or `.../skip`): up to 8 questions, one at a time, each the
+nearest in difficulty to the running estimate (start 1050; step 48, 40, 32, 28, 24, 20, 16, 16), a topic not yet asked winning a
+tie. The state lives in `placement_runs`: a refresh resumes it, the question on screen is remembered (so questions added or removed
+meanwhile do not invalidate it), only that question can be answered, and finishing can happen once. Answers are never sent with a
+question. At the end the starting level is set from the estimate, **capped at Advanced**, topics with no rating get one from it
+(`source = placement`), and ratings earned by practice are left alone. Skipping is remembered (`placement_status = skipped`) and the
+quiz can still be taken later. Placement answers are not a quiz: they make no mistakes and no learning-memory rows.
+
+**Tables** (migration `0005`; all owned by a user and in the ownership guard): `skill_levels` (unique per user and topic),
+`skill_profiles` (one per user), `skill_events`, `placement_runs`. One person's rows are never read or changed through another's
+session; another person's run id is 404.
+
+**Known limits:** question ratings come from labels, so a rating is an estimate; the hard-answer gate and the one-step rule exist to
+keep it honest. Placement picks the lowest-numbered question among equals, so two people see the same first question.
+
 ## Who owns what (0.20.1)
 
 Private data carries a nullable `user_id` (foreign key to `users`, `ON DELETE CASCADE`, indexed), declared once by the
@@ -810,6 +851,13 @@ frontend never computes or trusts a score itself.
 | PATCH  | `/api/auth/me`                | `{display_name?, avatar_colour?}` → the updated user; nothing else can be changed here (0.19.2) |
 | POST   | `/api/auth/change-password`   | `{current_password, new_password}` → 204; ends the user's other sessions |
 | GET    | `/api/memory/profile`         | Weak/strong topics, a practice recommendation, and recent mistakes — updated on every quiz submit |
+| GET    | `/api/skills`                 | overall level, placement state, every topic with level / rating / progress / suggestion, unseen level-up events, the level legend (0.21.0) |
+| PUT    | `/api/skills/topics/{topic}`  | `{level: 1-5}` choose a topic's level by hand; 404 for a topic not in the bank, 422 outside 1-5 |
+| PUT    | `/api/skills/overall`         | `{level: 1-5}` the starting level for topics with no answers yet |
+| POST   | `/api/skills/events/seen`     | `{marked}`; the caller's unseen level-ups are marked seen |
+| POST   | `/api/skills/placement`       | start the placement quiz, or resume the unfinished one → `{id, status, answered, total, question, result}` |
+| POST   | `/api/skills/placement/{id}/answer` | `{question_id, selected_answer}` → the next question, or the result when finished; 409 if it is not the current question |
+| POST   | `/api/skills/placement/skip`  | remember that the person chose not to take it |
 | POST   | `/api/evaluation/run`         | `{course_id, sample_size?}` → runs retrieval / quiz-agent / tutor-agent evaluation on stored material and stores the metrics |
 | GET    | `/api/evaluation/runs`        | Recent evaluation runs with their metrics (`?limit=`, default 10); owners only (0.20.5) |
 | POST   | `/api/agent/chat`             | Orchestrator: `{message (1-1000 chars), course_id}` → routes to an agent, returns `{run_id, intent, agent, status, reply, data, steps[]}` and stores the run |

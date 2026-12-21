@@ -12,6 +12,10 @@ PRIVATE_TABLES = (
     "code_submissions",
     "agent_runs",
     "documents",
+    "skill_levels",
+    "skill_profiles",
+    "skill_events",
+    "placement_runs",
 )
 
 
