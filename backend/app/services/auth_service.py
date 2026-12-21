@@ -60,6 +60,7 @@ def register(db: Session, request: RegisterRequest) -> User:
         password_hash=password_service.hash_password(request.password),
         role=role,
         avatar_colour="leaf",
+        last_login_at=utcnow(),  # registering signs the person in, so this is their first sign-in (the owner's list shows it)
     )
     user_repository.add_user(db, user)
     if role == UserRole.ADMIN:

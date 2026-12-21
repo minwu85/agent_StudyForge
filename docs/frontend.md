@@ -73,6 +73,9 @@ server does not answer; a 401 from any page signs the app out via the intercepto
 /login          Login        Sign in (0.19.1): its own screen, outside the sidebar layout; `?next=` is followed only for paths inside the app
 /register       Register     Create an account (0.19.1); the same frame as Login
 /profile        Profile      Your details (name, avatar colour), change password, sign out everywhere (0.19.2); reached from the account menu
+/admin/users    Accounts     Owners only (0.20.6): everyone with an account; Make owner / Make member, Turn off / Turn on;
+                              reached from the account menu ("Manage accounts", shown only to owners). A member who opens
+                              the address is told it is for owners and no request is sent
 /settings       Settings     Theme (light, dark, or follow the system live), daily goal, keyboard shortcuts, and a
                               confirmed reset of those two preferences (stage 15)
 /topics         Topics       What each topic holds: counts by difficulty, weeks, sample questions, your accuracy,
@@ -133,6 +136,7 @@ frontend/src/
 │   ├── progressApi.ts        typed wrapper for /api/progress
 │   ├── quizApi.ts (getTopicOverview, stage 16)
 │   ├── dashboardApi.ts       typed wrapper for /api/dashboard and /api/history (empty filters are not sent)
+│   ├── adminApi.ts           listAccounts, changeAccount: /api/admin/users (owners only, 0.20.6)
 │   └── mistakesApi.ts        typed wrapper for /api/mistakes and /api/mistakes/practice (an empty topic is not sent)
 ├── types/
 │   ├── Question.ts
@@ -196,6 +200,19 @@ Home
   → getDashboard()            GET /api/dashboard → the next-step card, four stat tiles, recent quizzes,
                                the 14-day strip, material counts. If it fails the hero keeps "Start a New
                                Quiz" and the "Jump to" grid, and an amber alert appears (the page is never blank).
+
+Accounts (0.20.6, owners only)
+  → listAccounts(50, offset)  GET /api/admin/users          → changeAccount(id, {role?, is_active?})  PATCH /api/admin/users/{id}
+  → The page decides on `user.role` first: a member gets one sentence and makes no request.
+    Rules that keep actions from crossing over (the same ones as History):
+     - one change at a time: `apply()` refuses a second call and every button in every row is disabled while one runs;
+     - taking the owner role away and turning an account off ask first, in words that say what happens (and what you lose,
+       on your own row); making an owner and turning on need no question;
+     - the safeguards live on the server (last active owner, unknown id); the page shows the server's own words and
+       does not pretend a change happened, reload, or ask "who am I" again after a refusal;
+     - after changing YOUR OWN account the app asks `/api/auth/me` again (you may have lost the role or been signed out);
+       after changing someone else's only the list is fetched again;
+     - a "load more" still in flight when the list is fetched again is ignored (a token per load); "Load more" never repeats a person.
 
 History
   → getTopics()               fills the Topic filter (hidden if it fails; the list still works)

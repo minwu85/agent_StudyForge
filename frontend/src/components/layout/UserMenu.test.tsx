@@ -84,6 +84,21 @@ describe('UserMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
+  it('shows an owner a link to manage accounts, and nobody else', async () => {
+    const user = userEvent.setup()
+    getMe.mockResolvedValue({ ...ANA, role: 'admin' })
+    renderMenu()
+    await user.click(await accountButton())
+    expect(screen.getByRole('menuitem', { name: /Manage accounts/ })).toHaveAttribute('href', '/admin/users')
+  })
+
+  it('does not show an ordinary member that link', async () => {
+    const user = userEvent.setup()
+    renderMenu()
+    await user.click(await accountButton())
+    expect(screen.queryByRole('menuitem', { name: /Manage accounts/ })).not.toBeInTheDocument()
+  })
+
   it('signs out through the server and then shows "Sign in"', async () => {
     const user = userEvent.setup()
     renderMenu()

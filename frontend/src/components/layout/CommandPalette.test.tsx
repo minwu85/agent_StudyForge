@@ -177,6 +177,7 @@ describe('navigation helpers', () => {
     ['/history', 'History'],
     ['/unknown', 'StudyForge'],
     ['/settings', 'Settings'],
+    ['/admin/users', 'Accounts'],
     // Only a whole path segment counts: a longer word that merely starts the same is not the page.
     ['/historyx', 'StudyForge'],
     ['/settingsfoo', 'StudyForge'],

@@ -126,8 +126,16 @@ def test_paging_limits_are_enforced(owner_client, params):
     assert owner_client.get("/api/admin/users", params=params).status_code == 422
 
 
-def test_last_sign_in_shows_once_somebody_has_signed_in(owner_client, db):
+def test_registering_counts_as_the_first_sign_in(owner_client, db):
     ana = real_account(db)
+    item = next(u for u in owner_client.get("/api/admin/users").json()["items"] if u["id"] == ana.id)
+    assert item["last_login_at"] is not None
+
+
+def test_last_sign_in_moves_forward_when_somebody_signs_in_again(owner_client, db):
+    ana = real_account(db)
+    ana.last_login_at = None  # as an account made before this rule would be
+    db.commit()
     assert login().status_code == 200
     item = next(u for u in owner_client.get("/api/admin/users").json()["items"] if u["id"] == ana.id)
     assert item["last_login_at"] is not None
@@ -195,11 +203,12 @@ def test_a_switched_off_account_cannot_sign_in_but_a_stranger_cannot_tell(owner_
 
 def test_a_refused_sign_in_leaves_no_session_and_no_sign_in_time(owner_client, db):
     ana = real_account(db)
+    first_seen = ana.last_login_at
     patch(owner_client, ana.id, is_active=False)
     login()
     db.expire_all()
     assert db.query(UserSession).filter_by(user_id=ana.id).count() == 0
-    assert db.get(User, ana.id).last_login_at is None
+    assert db.get(User, ana.id).last_login_at == first_seen  # the refused attempt did not count as a sign-in
 
 
 def test_switching_it_back_on_lets_the_person_sign_in_again(owner_client, db):

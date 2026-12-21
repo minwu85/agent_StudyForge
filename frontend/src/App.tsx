@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
 import { RequireAuth } from "./auth/RequireAuth";
 import { Layout } from "./components/layout/Layout";
+import { Accounts } from "./pages/Admin/Accounts";
 import { Assistant } from "./pages/Assistant/Assistant";
 import { Login } from "./pages/Auth/Login";
 import { Register } from "./pages/Auth/Register";
@@ -41,6 +42,7 @@ export function AppRoutes() {
             <Route path="/coding" element={<Coding />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/admin/users" element={<Accounts />} />
             <Route path="/topics" element={<Topics />} />
             <Route path="/quiz/setup" element={<QuizSetup />} />
             <Route path="/quiz/:quizId" element={<Quiz />} />

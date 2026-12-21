@@ -1,4 +1,4 @@
-import { LogOut, UserRound } from 'lucide-react'
+import { LogOut, UserRound, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/useAuth'
@@ -87,6 +87,16 @@ export function UserMenu() {
           >
             <UserRound className="h-4 w-4" aria-hidden="true" /> Profile
           </Link>
+          {user.role === 'admin' && (
+            <Link
+              to="/admin/users"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-stone-700 hover:bg-stone-100"
+            >
+              <Users className="h-4 w-4" aria-hidden="true" /> Manage accounts
+            </Link>
+          )}
           <button
             role="menuitem"
             onClick={signOut}

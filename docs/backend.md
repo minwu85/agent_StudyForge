@@ -730,6 +730,7 @@ cascade to all of that person's data).
   owner may hand over by demoting or switching off themselves when another active owner exists. An owner who is switched off does not
   count. Known limit: two owners acting on each other in the same few milliseconds could both pass the check (no row lock;
   SQLite has no `FOR UPDATE`); revisit with PostgreSQL.
+- Registering signs a person in, so it also sets their last sign-in time (the owner's list would otherwise say "Never signed in" for someone who is using the app).
 - The evaluation run history (`GET /api/evaluation/runs`) is owner-only; starting a run stays open to any signed-in user and
   uses their own documents.
 

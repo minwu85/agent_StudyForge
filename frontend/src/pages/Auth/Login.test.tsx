@@ -42,6 +42,16 @@ beforeEach(() => {
 })
 
 describe('Login page', () => {
+  it('shows the server’s message for an account an owner has turned off', async () => {
+    const user = userEvent.setup()
+    const off = 'This account has been turned off. Ask the owner to turn it back on.'
+    login.mockRejectedValueOnce(new AxiosError('x', 'E', undefined, undefined, { status: 403, data: { detail: off } } as AxiosResponse))
+    renderAt('/login')
+    await fillAndSubmit(user, 'ana@example.com', 'a long enough passphrase')
+    expect(await screen.findByRole('alert')).toHaveTextContent(off)
+    expect(screen.queryByText('home page')).not.toBeInTheDocument()
+  })
+
   it('has one level-1 heading, labelled fields, and a way to the register page', async () => {
     renderAt('/login')
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument()

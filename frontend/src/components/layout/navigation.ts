@@ -93,6 +93,7 @@ export const COMMANDS: Command[] = [
 const TITLES: [prefix: string, title: string][] = [
   ['/quiz/setup', 'Quiz'],
   ['/profile', 'Profile'],
+  ['/admin/users', 'Accounts'],
   ['/results/', 'Results'],
   ['/quiz/', 'Exam'],
 ]

@@ -101,6 +101,13 @@ describe('the route table', () => {
     },
   )
 
+  it('has an Accounts page at /admin/users, and a member who opens it is told it is for owners', async () => {
+    await renderPage('/admin/users')
+    expect(screen.getByRole('heading', { level: 1, name: 'Accounts' })).toBeInTheDocument()
+    expect(screen.getByText('Only an owner can manage accounts.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument()
+  })
+
   it('does not show "Page not found" for a real page', async () => {
     await renderPage('/settings')
     expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument()
