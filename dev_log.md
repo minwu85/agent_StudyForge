@@ -1074,6 +1074,68 @@ repository style in its own commit; the 0.18.0 Docker and PostgreSQL live test o
 
 ---
 
+## 0.21.0 Skill levels (backend)
+
+**Date:** 2026-12-22 | **Status:** planned (not coded yet)
+
+### Plan
+Decision 10 (roadmap): an Elo-style rating per topic, shown as five levels, a short skippable placement quiz, and a level the
+person can also choose by hand. This step is the backend; the app is `0.21.1`. Nothing outside the skill code changes
+behaviour yet (the tutor and question generation start using the level in `0.22.1`).
+
+**The rating (pure functions, no database).**
+- Items are rated by their label: easy 900, medium 1050, hard 1200. A person starts at 1000. Expected score
+  `1 / (1 + 10^((item - person) / 400))`; update `rating += K * (result - expected)`, K = 32 for the first 20 answers on a
+  topic, then 16; the rating stays between 600 and 1600.
+- Five levels by rating: Beginner (below 1050), Developing (1050), Competent (1150), Advanced (1250), Expert (1350).
+  Starting rating when a level is chosen by hand or placed: 1000, 1100, 1200, 1300, 1400.
+- **Honest limit:** item ratings come from the easy / medium / hard label, not from data, so a rating is an estimate. Two rules
+  keep it from being silly: Advanced and Expert also need at least 3 correct *hard* answers on that topic, and the level
+  never moves by more than one step at a time.
+
+**When the level changes.**
+- **Up, automatically:** when the rating is in a higher band, at least 5 answers have been given at the current level, and the
+  hard-question rule above holds. One step, then the 5-answer count starts again. Each step writes an event (topic, from, to)
+  that the app can show as a level-up moment once.
+- **Down, never automatically.** When the rating has been more than 50 below the level's lower edge for 10 or more answers, the
+  topic reports a *suggested* lower level; only the person can accept it (by choosing a level).
+- **By hand:** the person can set any topic to any level (the topic must exist in the question bank, so junk names cannot create
+  rows), and set an overall starting level used for topics with no answers yet. A hand-chosen level is never lowered by the
+  app; it can still rise by the up rule, and that is reported as an event, not done silently.
+
+**Placement quiz.** About 8 questions chosen one at a time to be near the current estimate (start 1050; K 48, 40, 32, 28,
+24, 20, 16, 16), preferring topics not yet asked. Server-side state (`placement_runs`) so a refresh resumes it and finishing
+cannot be applied twice. Answers are never sent with a question. At the end: the overall starting level is set from the
+estimate (**capped at Advanced**: Expert has to be earned by practice), topics that had no rating get one from it, ratings that
+already exist from practice are left alone. It can be skipped (the choice is remembered, so the app does not ask again), and
+done again later.
+
+**Data (migration `0005`, four tables, all owned by a user, all in the ownership guard):** `skill_levels` (user, topic, rating,
+answers, hard_correct, level, answers_at_level, source = practice / placement / manual; unique per user and topic),
+`skill_profiles` (one row per user: starting level, placement status), `skill_events`, `placement_runs`.
+
+**Routes (all private, scoped to the caller; someone else's run is 404):** `GET /api/skills` (overall, placement state, every
+topic with level, progress to the next, suggestion, unseen events), `PUT /api/skills/topics/{topic}`, `PUT /api/skills/overall`,
+`POST /api/skills/placement` (start or resume), `POST /api/skills/placement/{id}/answer`, `POST /api/skills/placement/skip`,
+`POST /api/skills/events/seen`. Submitting a quiz records every answered question into the ratings inside the same
+transaction as the quiz.
+
+**Files affected.** New: `services/skill_rating.py`, `services/skill_service.py`, `repositories/skill_repository.py`,
+`models/skill.py`, `schemas/skill.py`, `api/routes/skills.py`, migration `0005`. Changed: `services/quiz_service.py`,
+`repositories/ownership_repository.py` (the owned-table list), `main.py`, `models/__init__.py`, docs.
+
+**How it will be tested.** Unit tests for the maths (expected score, K, bounds, level edges, promotion and suggestion rules);
+integration tests for each route, a two-user leak test, the quiz-to-rating link, placement (adaptive choice, resume, finish once,
+cap, skip, no answers leaked), the migration guard and a `0004 -> 0005` test; then injected bugs.
+
+**Not in this step:** any screen (`0.21.1`), using the level in answers or questions (`0.22.1`), notifications about level-ups
+(`0.25.0`), calibrating item ratings from real answers (noted for later: needs data).
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
