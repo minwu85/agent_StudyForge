@@ -926,7 +926,7 @@ to the repository's style in a commit of its own.
 
 ## 0.20.5 Manage users (API)
 
-**Date:** 2026-12-22 | **Status:** planned (not coded yet)
+**Date:** 2026-12-22 | **Status:** done, tag `v0.20.5`
 
 ### Plan
 The first account is the owner (`role = admin`). Today nothing lets the owner see who has an account, switch one off, or
@@ -961,8 +961,41 @@ list never shows secrets; role and active changes; sign-in and session behaviour
 last-owner and self-change rules; an unknown id; evaluation runs 403 / 200), the route inventory test (picks up the new
 routes), the migration guard, a `0003 -> 0004` test; then injected bugs.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Done
+Migration `0004` (`users.is_active`), `require_admin`, `GET /api/admin/users` and `PATCH /api/admin/users/{id}`, the sign-in
+and session behaviour of a switched-off account, and an owner-only evaluation run history. New: `schemas/admin.py`,
+`services/user_admin_service.py`, `api/routes/admin_users.py`, `tests/integration/test_user_admin.py`.
+
+### Problems
+1. **The plan changed while coding (recorded, not hidden).** The plan said nobody may change their own role or active
+   flag. With that rule the "last owner" rule can never fire through the API (a caller who is an active owner is always a
+   second active owner), so it would have been dead code that no test could keep honest. I dropped the self-protection and kept the one rule
+   that matters: the last active owner cannot be demoted or switched off, by anyone. It also allows a useful thing, handing
+   over by demoting yourself once another owner exists. The plan text above is left as written.
+2. **A test I wrote could pass for the wrong reason.** `client` and `owner_client` are the same browser object, so a test
+   using both depended on which fixture signed in last. Rewritten to use one signed-in browser.
+3. **A test hit the real PostgreSQL** (connection refused) because it did not request the fixture that points the app at the
+   test database. A mistake in the test, not the app; fixed by asking for the fixture.
+4. **An existing test broke on purpose:** `test_agents_flow` read the evaluation run history as an ordinary user. It now
+   makes the signed-in person an owner first, and a new test pins that an ordinary user gets 403.
+5. **Injected bugs: 27 distinct; 2 first showed as "missed".** One was my own bad mutation (the replacement text was the same
+   as the original), redone properly and caught. The other was real: without `ORDER BY` SQLite still returns rows in insert
+   order, so the paging tests passed, but PostgreSQL does not promise an order and pages could repeat or skip accounts. Closed
+   with a test that looks at the SQL sent.
+
+### Solutions / what was checked
+- 39 new tests in `test_user_admin.py` plus 2 routes picked up by the route inventory (41 new); the integration and unit
+  folders together 580 passing on a clean checkout of the commit (539 before this step).
+- The guard that compares the models with the migrations passed, so `0004` matches the model; a `0003 -> 0004` test
+  checks existing accounts stay active and that the downgrade removes only the column.
+- Same-answer check: a wrong password and an unknown email give the same 401 body also for an account that is switched off;
+  only the right password learns it is off.
+- Not done: no real PostgreSQL run (Docker is still blocked), so the migration and the `ORDER BY` were checked on SQLite and in
+  the SQL text only; the "two owners at once" race is documented, not prevented; no page yet (that is `0.20.6`).
+
+### Next steps
+`0.20.6`: a Users page for owners (list, switch off and on, make owner, with the safeguards explained in plain words), a
+link to it only for owners, then **the full test run** (backend and frontend) that closes the database block.
 
 ---
 

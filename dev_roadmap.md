@@ -114,7 +114,7 @@ that every private route depends on (stages 19 and 20); preferences and messages
 | `0.20.2` | Private routes | every private route requires a user and filters by it; the app redirects to sign-in and handles an expired session; two-user leak tests on every route | **done** |
 | `0.20.3` | Manage my quizzes (API) | quiz title, search and archive filter on the history list, rename, archive, delete, retake, bulk actions | **done** |
 | `0.20.4` | Manage my quizzes (app) | the History page gains search, archived view, row actions and bulk select | **done** |
-| `0.20.5` | Manage users (API) | owner can list, disable and enable accounts and change roles (never the last owner); evaluation run history is owner-only | planned |
+| `0.20.5` | Manage users (API) | owner can list, disable and enable accounts and change roles (never the last owner); evaluation run history is owner-only | **done** |
 | `0.20.6` | Manage users (app) | a Users page for owners; **full test run** (milestone, moved here from `0.20.0`, then from `0.20.5` when this step was split) | planned |
 | `0.21.0` | Skill levels (backend) | Elo rating per topic, five levels, placement quiz API (skippable), choose a level by hand, level up rules | planned |
 | `0.21.1` | Skill levels (app) | first-time prompt, placement quiz flow with a skip, level picker, level badge, level-up moment | planned |

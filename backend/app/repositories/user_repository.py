@@ -3,11 +3,20 @@ from datetime import datetime
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.models.user import User, UserSession
+from app.models.user import User, UserRole, UserSession
 
 
 def count_users(db: Session) -> int:
     return db.scalar(select(func.count()).select_from(User)) or 0
+
+
+def list_users(db: Session, limit: int, offset: int) -> list[User]:
+    return list(db.scalars(select(User).order_by(User.id).limit(limit).offset(offset)))
+
+
+def count_active_owners(db: Session) -> int:
+    statement = select(func.count()).select_from(User).where(User.role == UserRole.ADMIN, User.is_active.is_(True))
+    return db.scalar(statement) or 0
 
 
 def get_by_email(db: Session, email: str) -> User | None:

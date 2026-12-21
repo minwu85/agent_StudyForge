@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime, timezone
 
-from sqlalchemy import Enum, ForeignKey, Integer, String
+from sqlalchemy import Boolean, Enum, ForeignKey, Integer, String, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.connection import Base
@@ -23,6 +23,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))  # "scrypt$N$r$p$salt$hash", never the password
     role: Mapped[UserRole] = mapped_column(Enum(UserRole), default=UserRole.USER)
     avatar_colour: Mapped[str] = mapped_column(String(20), default="leaf")
+    # An owner can switch an account off: it cannot sign in and its sessions end (0.20.5).
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     failed_login_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc))

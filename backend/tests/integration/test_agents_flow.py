@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models.question import Question
+from app.models.user import UserRole
 from app.rag import retriever
 
 
@@ -136,7 +137,7 @@ def test_the_tool_list_and_request_validation(client, course):
 # ---- Automatic evaluation --------------------------------------------------------------------
 
 
-def test_an_evaluation_run_stores_every_metric_and_can_be_listed(client, course, material, monkeypatch):
+def test_an_evaluation_run_stores_every_metric_and_can_be_listed(client, db, user, course, material, monkeypatch):
     chunks = [c for c in material.chunks]
 
     def perfect(db, query, user_id, course_id=None, top_k=5):  # stands in for the pgvector search only
@@ -153,6 +154,8 @@ def test_an_evaluation_run_stores_every_metric_and_can_be_listed(client, course,
     assert metrics["retrieval.hit_at_1"] == 1.0 and metrics["quiz.validity_rate"] == 1.0
     assert metrics["quiz.grounding_rate"] == 1.0 and metrics["tutor.chunk_coverage"] == 1.0
 
+    user.role = UserRole.ADMIN  # the run history is for owners (0.20.5); starting a run above needed no such role
+    db.commit()
     (stored,) = client.get("/api/evaluation/runs").json()
     assert stored["id"] == response.json()["id"] and len(stored["metrics"]) == 9
 

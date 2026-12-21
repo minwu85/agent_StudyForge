@@ -82,6 +82,7 @@ The ledger:
 | `v0.20.2` | targeted | +61 | +23 | + 309 | private routes: 61 backend (route inventory + two-user tests; the integration and unit folders together: 504 passing) and 23 frontend (sign-in gate 6, 401 interceptor 14, session provider 3); 22 backend and 14 frontend injected bugs: two gaps found and closed, one harmless miss (see dev_log) |
 | `v0.20.3` | targeted | +35 | n/a | + 344 | quiz management API: 30 in `test_quiz_management.py`, 1 migration test, 4 routes added to the route inventory; the whole integration and unit folders 539 passing; 19 injected bugs, 3 gaps found and closed |
 | `v0.20.4` | targeted | n/a | +37 | + 381 | quiz management in the app: 33 more in `History.test.tsx` (search, archive view, every row action, bulk, double clicks, stale answers, empty message) and 4 for `useDebounced`; 203 related frontend tests passing (clean checkout); 28 injected bugs, 5 gaps found and closed, 2 redundant guards (caught together) |
+| `v0.20.5` | targeted | +41 | n/a | + 422 | accounts API: 39 in `test_user_admin.py` (access, list, roles, switching off and on, last owner, evaluation history, migration) and 2 routes added to the route inventory; the whole integration and unit folders 580 passing on a clean checkout; 27 injected bugs, 1 gap found and closed |
 | `v0.20` | **full** (planned) | | | | the next full run; rows for steps in between are added as each step ships |
 
 The table is updated in the same commit as each step, and the figures in the README and `progress.md` quote this

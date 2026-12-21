@@ -21,6 +21,7 @@ from app.schemas.auth import RegisterRequest, UpdateProfileRequest
 from app.services import password_service
 
 INVALID_LOGIN = "Incorrect email or password."
+ACCOUNT_OFF = "This account has been turned off. Ask the owner to turn it back on."
 _dummy_hash: str | None = None
 
 
@@ -102,6 +103,9 @@ def authenticate(db: Session, email: str, password: str) -> User:
         raise HTTPException(status_code=401, detail=INVALID_LOGIN)
     if password_service.needs_rehash(user.password_hash):
         user.password_hash = password_service.hash_password(password)
+    if not user.is_active:
+        # Said only after the right password, so a stranger cannot use this to find out which accounts exist.
+        raise HTTPException(status_code=403, detail=ACCOUNT_OFF)
     user.failed_login_attempts = 0
     user.locked_until = None
     user.last_login_at = utcnow()
@@ -132,6 +136,8 @@ def resolve_session(db: Session, token: str | None) -> tuple[User, UserSession] 
     if as_utc(session.expires_at) <= utcnow():
         user_repository.delete_session(db, session)
         db.commit()
+        return None
+    if not session.user.is_active:  # a switched-off account's sessions end when it is switched off; this is the second lock
         return None
     return session.user, session
 

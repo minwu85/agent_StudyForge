@@ -42,13 +42,14 @@ backend/
 │   ├── main.py                  FastAPI app, CORS, router registration
 │   ├── config.py                Settings (reads backend/.env)
 │   ├── api/
-│   │   ├── dependencies.py      re-exports get_db for routes
+│   │   ├── dependencies.py      get_db, get_current_user (makes a route private), require_admin (owner only, 0.20.5)
 │   │   └── routes/
+│   │       ├── admin_users.py   GET /api/admin/users, PATCH /api/admin/users/{id} (owners only, 0.20.5)
 │   │       ├── agent.py         POST /api/agent/chat, GET /api/agent/runs, GET /api/agent/tools
 │   │       ├── coding.py        GET /api/coding/status|questions(/{id}|/{id}/submissions), POST /api/coding/questions/{id}/submit
 │   │       ├── courses.py       GET /api/courses, GET /api/courses/{id}/weeks
 │   │       ├── documents.py     POST /api/documents/upload, GET/DELETE /api/documents(/{id}), POST /api/documents/search
-│   │       ├── evaluation.py    POST /api/evaluation/run, GET /api/evaluation/runs
+│   │       ├── evaluation.py    POST /api/evaluation/run, GET /api/evaluation/runs (owners only since 0.20.5)
 │   │       ├── memory.py        GET /api/memory/profile
 │   │       ├── progress.py      GET /api/progress
 │   │       ├── questions.py     GET /api/questions/topics
@@ -713,6 +714,25 @@ the real route table so a new route without it fails the build.
 Settings (env): `PASSWORD_SCRYPT_N`, `SESSION_DAYS`, `SESSION_COOKIE_SECURE` (set to true behind HTTPS),
 `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES`. Known limits are listed in [dev_log.md](../dev_log.md) under `0.19.0`.
 
+### Managing accounts (0.20.5)
+
+The first account is the owner (`role = admin`); an owner can make others owners. `require_admin` answers 401 to a visitor and
+403 to anyone who is not an owner. Owners can list accounts (id, email, name, role, active, created, last sign-in; never the
+hash, the failure count or the lock) and change `role` and `is_active` (`PATCH`, a missing or null field is left alone, the
+same value twice is fine). They never see another person's quizzes, documents or answers, and there is no delete (it would
+cascade to all of that person's data).
+
+- **Switching an account off** (`users.is_active = false`, migration `0004`) ends all its sessions at once and refuses sign-in.
+  The refusal is 403 "This account has been turned off…" and is given only after the right password; a wrong password or an
+  unknown email still answers the same 401 as ever, so a stranger cannot find out which accounts exist. A session that is
+  somehow still there is refused as well, in `resolve_session` (a second lock).
+- **There must always be an active owner.** Demoting or switching off the last active owner is 409, for the caller too: an
+  owner may hand over by demoting or switching off themselves when another active owner exists. An owner who is switched off does not
+  count. Known limit: two owners acting on each other in the same few milliseconds could both pass the check (no row lock;
+  SQLite has no `FOR UPDATE`); revisit with PostgreSQL.
+- The evaluation run history (`GET /api/evaluation/runs`) is owner-only; starting a run stays open to any signed-in user and
+  uses their own documents.
+
 ## Who owns what (0.20.1)
 
 Private data carries a nullable `user_id` (foreign key to `users`, `ON DELETE CASCADE`, indexed), declared once by the
@@ -784,11 +804,13 @@ frontend never computes or trusts a score itself.
 | POST   | `/api/auth/logout`            | 204; ends this session and clears the cookie |
 | POST   | `/api/auth/logout-all`        | `{ended}`; ends every session of the user |
 | GET    | `/api/auth/me`                | the signed-in user, or 401 |
+| GET    | `/api/admin/users`            | owners only: `{total, items[]}` of accounts (`?limit=` 1-200, default 50, `?offset=`), ordered by id (0.20.5) |
+| PATCH  | `/api/admin/users/{id}`       | owners only: `{role?, is_active?}` → the account; 404 unknown, 409 for the last active owner; switching off ends its sessions (0.20.5) |
 | PATCH  | `/api/auth/me`                | `{display_name?, avatar_colour?}` → the updated user; nothing else can be changed here (0.19.2) |
 | POST   | `/api/auth/change-password`   | `{current_password, new_password}` → 204; ends the user's other sessions |
 | GET    | `/api/memory/profile`         | Weak/strong topics, a practice recommendation, and recent mistakes — updated on every quiz submit |
 | POST   | `/api/evaluation/run`         | `{course_id, sample_size?}` → runs retrieval / quiz-agent / tutor-agent evaluation on stored material and stores the metrics |
-| GET    | `/api/evaluation/runs`        | Recent evaluation runs with their metrics (`?limit=`, default 10) |
+| GET    | `/api/evaluation/runs`        | Recent evaluation runs with their metrics (`?limit=`, default 10); owners only (0.20.5) |
 | POST   | `/api/agent/chat`             | Orchestrator: `{message (1-1000 chars), course_id}` → routes to an agent, returns `{run_id, intent, agent, status, reply, data, steps[]}` and stores the run |
 | GET    | `/api/agent/runs`             | Recent orchestrator runs with their steps (`?limit=`, default 10) |
 | GET    | `/api/agent/tools`            | The tool registry: name and description of each tool |
