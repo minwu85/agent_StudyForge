@@ -126,29 +126,29 @@ def _history_item(quiz: Quiz) -> QuizHistoryItem:
 
 
 def list_history(
-    db: Session, status: QuizStatus | None = None, topic: str | None = None, limit: int = 20, offset: int = 0
+    db: Session, user_id: int, status: QuizStatus | None = None, topic: str | None = None, limit: int = 20, offset: int = 0
 ) -> QuizHistoryResponse:
-    total, quizzes = dashboard_repository.list_quizzes(db, status, topic, limit, offset)
+    total, quizzes = dashboard_repository.list_quizzes(db, user_id, status, topic, limit, offset)
     return QuizHistoryResponse(total=total, items=[_history_item(q) for q in quizzes])
 
 
-def get_dashboard(db: Session, today: date | None = None) -> DashboardResponse:
+def get_dashboard(db: Session, user_id: int, today: date | None = None) -> DashboardResponse:
     today = today or datetime.now(timezone.utc).date()
 
-    progress = progress_service.get_progress(db)
-    memory = memory_service.get_memory_profile(db)
+    progress = progress_service.get_progress(db, user_id)
+    memory = memory_service.get_memory_profile(db, user_id)
 
-    day_counts = Counter(t.date() for t in dashboard_repository.completion_times(db) if t is not None)
+    day_counts = Counter(t.date() for t in dashboard_repository.completion_times(db, user_id) if t is not None)
     week_start = today - timedelta(days=6)
     this_week = sum(count for day, count in day_counts.items() if week_start <= day <= today)
 
-    in_progress_quiz = dashboard_repository.latest_in_progress(db)
+    in_progress_quiz = dashboard_repository.latest_in_progress(db, user_id)
     in_progress = _history_item(in_progress_quiz) if in_progress_quiz else None
 
-    _, recent = dashboard_repository.list_quizzes(db, QuizStatus.COMPLETED, None, RECENT_COUNT, 0)
-    documents_ready = dashboard_repository.count_ready_documents(db)
+    _, recent = dashboard_repository.list_quizzes(db, user_id, QuizStatus.COMPLETED, None, RECENT_COUNT, 0)
+    documents_ready = dashboard_repository.count_ready_documents(db, user_id)
     weakest = memory.weak_topics[0] if memory.weak_topics else None
-    open_mistakes = mistake_service.count_open_mistakes(db)
+    open_mistakes = mistake_service.count_open_mistakes(db, user_id)
 
     return DashboardResponse(
         total_quizzes=progress.total_quizzes,
@@ -156,7 +156,7 @@ def get_dashboard(db: Session, today: date | None = None) -> DashboardResponse:
         best_score_percentage=max((p.score_percentage for p in progress.score_trend), default=None),
         streak_days=compute_streak(set(day_counts), today),
         quizzes_this_week=this_week,
-        questions_in_bank=dashboard_repository.count_questions(db),
+        questions_in_bank=dashboard_repository.count_questions(db, user_id),
         documents_ready=documents_ready,
         open_mistakes=open_mistakes,
         in_progress=in_progress,

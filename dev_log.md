@@ -685,7 +685,7 @@ two users that nothing leaks.
 
 ## 0.20.2 Private routes and scoped queries
 
-**Date:** 2026-12-21 | **Status:** planned (not coded yet)
+**Date:** 2026-12-21 | **Status:** done, tested, committed locally (not pushed) as `v0.20.2`
 
 ### Plan
 **Rule:** every route except sign-in/register and the health check requires a signed-in user, and every query for private
@@ -725,8 +725,59 @@ tab, 14 days passed) signs the app out and sends the user to sign-in instead of 
 all route files, `main.py`, `tests/integration/conftest.py` and the tests that build data; frontend `App.tsx`, `services/api.ts`,
 a `RequireAuth` component and their tests.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+1. **The existing tests assumed an open app.** 27 failed at the first run: a shared `client` with no session, fakes with the
+   old `retrieve` signature, documents created without an owner, and a test that said "the rest of the app is still public".
+2. **The first leak tests could not catch two real bugs** (found by injecting them): a dashboard that offers *someone else's*
+   unfinished quiz, and an upload that forgets the owner. No test had an unfinished quiz or a real upload from two people.
+3. **The vector query cannot run on SQLite** (`<=>` is pgvector's), so the owner filter on retrieval could only be inspected
+   as text, never run against rows.
+4. **`POST /api/auth/logout` is not public**: it answers 401 to a visitor. My first public list had it as a harmless 204.
+5. **A `beforeEach` that returned the mock** (`beforeEach(() => getMe.mockReset()...)`) made vitest treat the mock as a
+   teardown function and call it, which hung for 10 s and threw. An arrow body with braces fixed it.
+6. **"The server did not answer" looked like "you are signed out".** Before this step any failure of `/me` left a visitor
+   signed out, which was harmless when everything was public; with a gate it would have sent a person to a sign-in page
+   that cannot work either.
+7. **A 401 from the sign-in calls is a normal answer** ("wrong password"), not an ended session; a naive interceptor would
+   sign the user out in the middle of typing their password.
+8. **My live-check helper script** (outside the repository) seeded quizzes through the API without signing in and crashed.
+9. **Still open, recorded:** the first account adopts the old data; the evaluation run *history* is shared diagnostics;
+   a deliberately unauthenticated `GET /api/health` is the only open data route; row-level security is not in place (needs
+   PostgreSQL); an injected bug "handler left behind after unmount" is not caught because it has no visible effect.
+
+### Solutions
+1. The shared `client` fixture is now **signed in as a real default user with a real session cookie**; `bare_client` is an
+   anonymous browser, and the auth and ownership test files use it. Fakes and fixtures got the new signatures and owners.
+2. Added a test with an unfinished quiz and one with a real PDF upload by one user and a read by another; both bugs are now
+   caught, and a third ("chunks do not inherit the owner") too.
+3. `owned_chunks(user_id, course_id)` holds the owner filter alone and the similarity query is built on top of it; tests
+   run `owned_chunks` against real rows, and the compiled PostgreSQL text is checked to contain the same filter.
+4. The list is now exactly register, login and health; a test requires every name on it to exist and not answer 401.
+5. Fixed; the lesson is in the testing notes.
+6. A new state, `unavailable`, for no answer or a 5xx: `RequireAuth` shows "Can’t reach StudyForge" with **Try again** and does
+   not redirect. Only a 401 means signed out. This also showed up for real in the browser while the API was starting.
+7. The interceptor ignores `/auth/*`, passes the original error on so each page still shows its own message, and does nothing
+   when no handler is registered.
+8. The script registers a demo account first and the quizzes belong to it.
+
+**What was checked.** Backend: the integration and unit folders, **504 passing**, including **61 new tests**: a route-by-route
+inventory (every route is private unless on a 3-item list) and two-user tests for quizzes, results, review, practice,
+history, dashboard, progress, mistakes, memory (same topic, two people), documents, retrieval, study chat, agent chat and
+runs, generated questions (library shared, own questions private), tutor, coding, and "the owner comes from the session,
+never from the request body". **22 injected bugs**; 2 were missed at first, the tests above were added, and all are caught.
+Frontend: `tsc`, lint, **23 new tests** (the gate 6, the interceptor 14, the provider 3) and the updated route table
+tests; 14 injected bugs, 13 caught, the 14th is the harmless one above.
+
+**Live in the browser against the real API (SQLite):** the unreachable-server screen appeared by itself while the API was
+still starting, and **Try again** then sent the visitor to `/login?next=%2Fprogress`; a new account (a second person) landed on
+Progress showing 0 quizzes, and direct requests for the first account's quiz, result and review answered 404 while its
+history, mistakes and dashboard were empty; after the session was ended from outside (`logout-all`), clicking *Topics* sent
+the page to `/login?next=%2Ftopics`; signing in as the first account brought back its 3 quizzes and quiz 1 answered 200.
+**Not done:** a check in dark mode or at desktop width of the new "Can’t reach" screen (seen only at phone width); the full
+suite (`0.20.4`); PostgreSQL.
+
+### Next steps
+`0.20.3`: quiz titles, a "My quizzes" list with search and filters, rename, archive, delete, retake.
 
 ---
 
@@ -739,3 +790,5 @@ _To fill in after implementation._
   Earlier commits used the `vX.Y.Z: ...` style the owner asked for in the first stages; they are not rewritten.
 - **`dev_roadmap.md` decision 7** says the whole suite runs at `0.20.0`. Per the plan of 2026-12-21 it runs at `0.20.4`
   (end of the database block). `0.20.0` only adds the migration tooling and had no new feature to justify a full run.
+- **`0.20.1`:** the entry says "220 passing" for the integration folder plus model unit tests; the clean checkout of the tagged commit
+  showed **221** (two PostgreSQL DDL tests were added after I had counted once). `docs/testing.md` for `v0.20.1` says 220.

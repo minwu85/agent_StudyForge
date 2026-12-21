@@ -88,12 +88,12 @@ def _build_cloze_question(chunk: DocumentChunk, term_pool: list[str]) -> tuple[s
     return None
 
 
-def _select_chunks(db: Session, course_id: int, week_ids: list[int] | None) -> list[DocumentChunk]:
+def _select_chunks(db: Session, user_id: int, course_id: int, week_ids: list[int] | None) -> list[DocumentChunk]:
     query = (
         select(DocumentChunk)
         .join(Document, DocumentChunk.document_id == Document.id)
         .options(joinedload(DocumentChunk.document))
-        .where(Document.course_id == course_id, Document.status == DocumentStatus.READY)
+        .where(Document.user_id == user_id, Document.course_id == course_id, Document.status == DocumentStatus.READY)
     )
     if week_ids:
         query = query.where(Document.week_id.in_(week_ids))
@@ -104,13 +104,14 @@ def _select_chunks(db: Session, course_id: int, week_ids: list[int] | None) -> l
 
 def generate_questions(
     db: Session,
+    user_id: int,
     course_id: int,
     week_ids: list[int] | None,
     topic: str | None,
     difficulty: Difficulty,
     question_count: int,
 ) -> QuizGenerationResult:
-    chunks = _select_chunks(db, course_id, week_ids)
+    chunks = _select_chunks(db, user_id, course_id, week_ids)
     term_pool = list(dict.fromkeys(term for chunk in chunks for term in _candidate_terms(chunk.content)))
 
     result = QuizGenerationResult(requested=question_count)
@@ -146,6 +147,7 @@ def generate_questions(
         page_note = f", page {chunk.page_number}" if chunk.page_number else ""
         result.questions.append(
             Question(
+                user_id=user_id,
                 course_id=course_id,
                 week_id=week_id,
                 topic=topic or "Generated",

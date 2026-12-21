@@ -19,11 +19,11 @@ def save_submission(db: Session, submission: CodeSubmission) -> CodeSubmission:
     return submission
 
 
-def list_submissions(db: Session, question_id: int, limit: int = 10) -> list[CodeSubmission]:
+def list_submissions(db: Session, user_id: int, question_id: int, limit: int = 10) -> list[CodeSubmission]:
     return (
         db.execute(
             select(CodeSubmission)
-            .where(CodeSubmission.coding_question_id == question_id)
+            .where(CodeSubmission.user_id == user_id, CodeSubmission.coding_question_id == question_id)
             .order_by(CodeSubmission.created_at.desc(), CodeSubmission.id.desc())
             .limit(limit)
         )

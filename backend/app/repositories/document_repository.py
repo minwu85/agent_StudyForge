@@ -11,12 +11,14 @@ def save(db: Session, document: Document) -> Document:
     return document
 
 
-def get_by_id(db: Session, document_id: int) -> Document | None:
-    return db.get(Document, document_id)
+def get_by_id(db: Session, document_id: int, user_id: int) -> Document | None:
+    return db.execute(select(Document).where(Document.id == document_id, Document.user_id == user_id)).scalar_one_or_none()
 
 
-def list_documents(db: Session, course_id: int | None = None) -> list[Document]:
-    query = select(Document).options(joinedload(Document.week)).order_by(Document.created_at.desc())
+def list_documents(db: Session, user_id: int, course_id: int | None = None) -> list[Document]:
+    query = (
+        select(Document).options(joinedload(Document.week)).where(Document.user_id == user_id).order_by(Document.created_at.desc())
+    )
     if course_id is not None:
         query = query.where(Document.course_id == course_id)
     return db.execute(query).unique().scalars().all()

@@ -27,7 +27,7 @@ def record_quiz_result(db: Session, quiz: Quiz) -> None:
             continue
 
         topic = quiz_question.question.topic
-        profile = memory_repository.get_or_create_profile(db, topic)
+        profile = memory_repository.get_or_create_profile(db, quiz.user_id, topic)
         profile.attempts += 1
         if quiz_question.is_correct:
             profile.correct += 1
@@ -35,6 +35,7 @@ def record_quiz_result(db: Session, quiz: Quiz) -> None:
             memory_repository.add_mistake(
                 db,
                 Mistake(
+                    user_id=quiz.user_id,
                     question_id=quiz_question.question_id,
                     quiz_id=quiz.id,
                     topic=topic,
@@ -44,7 +45,7 @@ def record_quiz_result(db: Session, quiz: Quiz) -> None:
         profile.recommended_difficulty = _difficulty_for_accuracy(profile.correct / profile.attempts)
 
 
-def get_memory_profile(db: Session) -> MemoryProfileResponse:
+def get_memory_profile(db: Session, user_id: int) -> MemoryProfileResponse:
     topics = [
         TopicMemory(
             topic=profile.topic,
@@ -52,7 +53,7 @@ def get_memory_profile(db: Session) -> MemoryProfileResponse:
             accuracy_percentage=round(100 * profile.correct / profile.attempts, 1),
             recommended_difficulty=profile.recommended_difficulty,
         )
-        for profile in memory_repository.list_profiles(db)
+        for profile in memory_repository.list_profiles(db, user_id)
     ]
 
     weak_topics = sorted((t for t in topics if t.accuracy_percentage < WEAK_THRESHOLD * 100), key=lambda t: t.accuracy_percentage)
@@ -78,7 +79,7 @@ def get_memory_profile(db: Session) -> MemoryProfileResponse:
             correct_answer=mistake.question.correct_answer,
             created_at=mistake.created_at,
         )
-        for mistake in memory_repository.list_recent_mistakes(db)
+        for mistake in memory_repository.list_recent_mistakes(db, user_id)
     ]
 
     return MemoryProfileResponse(

@@ -45,10 +45,10 @@ def test_cloze_needs_a_long_enough_sentence():
 
 
 def test_generate_questions_maps_correct_letter_to_the_right_option(chunks, monkeypatch):
-    monkeypatch.setattr(quiz_agent, "_select_chunks", lambda db, course_id, week_ids: list(chunks))
+    monkeypatch.setattr(quiz_agent, "_select_chunks", lambda db, user_id, course_id, week_ids: list(chunks))
     random.seed(1)
 
-    result = quiz_agent.generate_questions(None, 1, None, None, Difficulty.HARD, 3)
+    result = quiz_agent.generate_questions(None, 9, 1, None, None, Difficulty.HARD, 3)
 
     assert len(result.questions) == 3 and result.rejected == []
     for question in result.questions:
@@ -61,8 +61,8 @@ def test_generate_questions_maps_correct_letter_to_the_right_option(chunks, monk
 
 
 def test_generate_questions_stops_at_requested_count_and_uses_topic_label(chunks, monkeypatch):
-    monkeypatch.setattr(quiz_agent, "_select_chunks", lambda db, course_id, week_ids: list(chunks))
-    result = quiz_agent.generate_questions(None, 1, None, "Data Structures", Difficulty.EASY, 1)
+    monkeypatch.setattr(quiz_agent, "_select_chunks", lambda db, user_id, course_id, week_ids: list(chunks))
+    result = quiz_agent.generate_questions(None, 9, 1, None, "Data Structures", Difficulty.EASY, 1)
     assert len(result.questions) == 1
     assert result.questions[0].topic == "Data Structures"
 
@@ -70,9 +70,9 @@ def test_generate_questions_stops_at_requested_count_and_uses_topic_label(chunks
 def test_chunk_without_a_week_is_rejected_with_a_reason(chunks, monkeypatch):
     for chunk in chunks:
         chunk.document.week_id = None
-    monkeypatch.setattr(quiz_agent, "_select_chunks", lambda db, course_id, week_ids: list(chunks))
+    monkeypatch.setattr(quiz_agent, "_select_chunks", lambda db, user_id, course_id, week_ids: list(chunks))
 
-    result = quiz_agent.generate_questions(None, 1, None, None, Difficulty.MEDIUM, 2)
+    result = quiz_agent.generate_questions(None, 9, 1, None, None, Difficulty.MEDIUM, 2)
 
     assert result.questions == []
     assert {r.reason for r in result.rejected} == {"Document has no associated week"}
@@ -81,8 +81,8 @@ def test_chunk_without_a_week_is_rejected_with_a_reason(chunks, monkeypatch):
 def test_requested_week_is_the_fallback_for_a_document_without_one(chunks, monkeypatch):
     for chunk in chunks:
         chunk.document.week_id = None
-    monkeypatch.setattr(quiz_agent, "_select_chunks", lambda db, course_id, week_ids: list(chunks))
+    monkeypatch.setattr(quiz_agent, "_select_chunks", lambda db, user_id, course_id, week_ids: list(chunks))
 
-    result = quiz_agent.generate_questions(None, 1, [7], None, Difficulty.MEDIUM, 1)
+    result = quiz_agent.generate_questions(None, 9, 1, [7], None, Difficulty.MEDIUM, 1)
 
     assert result.questions[0].week_id == 7

@@ -32,9 +32,9 @@ def test_build_hint_masks_the_middle(answer, hint):
 
 
 def test_generate_turn_returns_unused_chunk_with_its_text_as_the_explanation(chunks, monkeypatch):
-    monkeypatch.setattr(tutor_agent, "_select_chunks", lambda db, course_id, week_ids: list(chunks))
+    monkeypatch.setattr(tutor_agent, "_select_chunks", lambda db, user_id, course_id, week_ids: list(chunks))
 
-    turn = tutor_agent.generate_turn(None, 1, None, exclude_chunk_ids=[1])
+    turn = tutor_agent.generate_turn(None, 9, 1, None, exclude_chunk_ids=[1])
 
     assert turn is not None and turn.chunk_id != 1
     by_id = {c.id: c for c in chunks}
@@ -44,8 +44,8 @@ def test_generate_turn_returns_unused_chunk_with_its_text_as_the_explanation(chu
 
 
 def test_generate_turn_returns_none_when_material_is_exhausted(chunks, monkeypatch):
-    monkeypatch.setattr(tutor_agent, "_select_chunks", lambda db, course_id, week_ids: list(chunks))
-    assert tutor_agent.generate_turn(None, 1, None, exclude_chunk_ids=[1, 2, 3]) is None
+    monkeypatch.setattr(tutor_agent, "_select_chunks", lambda db, user_id, course_id, week_ids: list(chunks))
+    assert tutor_agent.generate_turn(None, 9, 1, None, exclude_chunk_ids=[1, 2, 3]) is None
 
 
 def test_turn_from_generated_stores_the_correct_letter_and_difficulty():

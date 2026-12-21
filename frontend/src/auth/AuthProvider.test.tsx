@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { useEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../services/api'
 import * as authApi from '../services/authApi'
 import type { User } from '../types/Auth'
 import { AuthProvider } from './AuthProvider'
@@ -41,15 +42,31 @@ describe('AuthProvider', () => {
     expect(await screen.findByText('signed-in:Ana')).toBeInTheDocument()
   })
 
-  it('is signed out on 401, and also when the server cannot be reached', async () => {
+  it('is signed out on 401, but only "unavailable" when the server cannot be reached or fails', async () => {
     getMe.mockRejectedValue(httpError(401))
     const first = renderProvider()
     expect(await screen.findByText('signed-out:nobody')).toBeInTheDocument()
     first.unmount()
 
     getMe.mockRejectedValue(new Error('Network Error'))
+    const second = renderProvider()
+    expect(await screen.findByText('unavailable:nobody')).toBeInTheDocument()
+    second.unmount()
+
+    getMe.mockRejectedValue(httpError(503))
     renderProvider()
-    expect(await screen.findByText('signed-out:nobody')).toBeInTheDocument()
+    expect(await screen.findByText('unavailable:nobody')).toBeInTheDocument()
+  })
+
+  it('asks again when told to refresh, and goes through loading on the way', async () => {
+    getMe.mockRejectedValueOnce(new Error('Network Error'))
+    renderProvider()
+    await screen.findByText('unavailable:nobody')
+
+    act(() => latest().refresh())
+    expect(screen.getByText('loading:nobody')).toBeInTheDocument()
+    expect(await screen.findByText('signed-in:Ana')).toBeInTheDocument()
+    expect(getMe).toHaveBeenCalledTimes(2)
   })
 
   it('signs in only after the server says yes, and passes the refusal on', async () => {
@@ -98,5 +115,30 @@ describe('AuthProvider', () => {
     logout.mockRejectedValueOnce(httpError(401))
     await act(async () => latest().logout())
     await waitFor(() => expect(screen.getByText('signed-out:nobody')).toBeInTheDocument())
+  })
+})
+
+describe('an ended session', () => {
+  it('signs the app out when any other request is answered 401, e.g. the session ended in another tab', async () => {
+    api.defaults.adapter = async (config) => {
+      throw new AxiosError('x', 'E', config, undefined, { status: 401, data: {}, statusText: '', headers: {}, config } as AxiosResponse)
+    }
+    renderProvider()
+    expect(await screen.findByText('signed-in:Ana')).toBeInTheDocument()
+
+    await act(async () => {
+      await api.get('/quizzes/1').catch(() => undefined)
+    })
+    expect(screen.getByText('signed-out:nobody')).toBeInTheDocument()
+  })
+
+  it('stops listening when the provider goes away', async () => {
+    const view = renderProvider()
+    await screen.findByText('signed-in:Ana')
+    view.unmount()
+    api.defaults.adapter = async (config) => {
+      throw new AxiosError('x', 'E', config, undefined, { status: 401, data: {}, statusText: '', headers: {}, config } as AxiosResponse)
+    }
+    await expect(api.get('/quizzes/1')).rejects.toBeDefined() // no handler left to call, and nothing blows up
   })
 })

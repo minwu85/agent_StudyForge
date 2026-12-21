@@ -14,7 +14,7 @@ from app.schemas.document import ChunkSearchRequest, ChunkSearchResult
 ALLOWED_EXTENSIONS = {".pdf"}
 
 
-async def upload_document(db: Session, course_id: int, week_id: int | None, file: UploadFile) -> Document:
+async def upload_document(db: Session, user_id: int, course_id: int, week_id: int | None, file: UploadFile) -> Document:
     extension = os.path.splitext(file.filename or "")[1].lower()
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported file type '{extension}'. Only PDF is supported today.")
@@ -26,6 +26,7 @@ async def upload_document(db: Session, course_id: int, week_id: int | None, file
         out.write(await file.read())
 
     document = Document(
+        user_id=user_id,
         course_id=course_id,
         week_id=week_id,
         filename=file.filename or stored_name,
@@ -50,27 +51,27 @@ async def upload_document(db: Session, course_id: int, week_id: int | None, file
     return document
 
 
-def list_documents(db: Session, course_id: int | None = None) -> list[Document]:
-    return document_repository.list_documents(db, course_id=course_id)
+def list_documents(db: Session, user_id: int, course_id: int | None = None) -> list[Document]:
+    return document_repository.list_documents(db, user_id, course_id=course_id)
 
 
-def get_document(db: Session, document_id: int) -> Document:
-    document = document_repository.get_by_id(db, document_id)
+def get_document(db: Session, user_id: int, document_id: int) -> Document:
+    document = document_repository.get_by_id(db, document_id, user_id)
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
     return document
 
 
-def delete_document(db: Session, document_id: int) -> None:
-    document = get_document(db, document_id)
+def delete_document(db: Session, user_id: int, document_id: int) -> None:
+    document = get_document(db, user_id, document_id)
     storage_path = document.storage_path
     document_repository.delete(db, document)
     if os.path.exists(storage_path):
         os.remove(storage_path)
 
 
-def search_chunks(db: Session, request: ChunkSearchRequest) -> list[ChunkSearchResult]:
-    chunks = retrieve(db, request.query, course_id=request.course_id, top_k=request.top_k)
+def search_chunks(db: Session, user_id: int, request: ChunkSearchRequest) -> list[ChunkSearchResult]:
+    chunks = retrieve(db, request.query, user_id=user_id, course_id=request.course_id, top_k=request.top_k)
     return [
         ChunkSearchResult(
             document_id=c.document_id,

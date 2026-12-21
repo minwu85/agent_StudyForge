@@ -4,8 +4,8 @@ from app.repositories import progress_repository
 from app.schemas.progress import ProgressSummary, ScoreTrendPoint, TopicAccuracy
 
 
-def get_progress(db: Session) -> ProgressSummary:
-    quizzes = progress_repository.completed_quizzes(db)
+def get_progress(db: Session, user_id: int) -> ProgressSummary:
+    quizzes = progress_repository.completed_quizzes(db, user_id)
     trend = [
         ScoreTrendPoint(
             quiz_id=quiz.id,
@@ -17,7 +17,7 @@ def get_progress(db: Session) -> ProgressSummary:
     average = round(sum(point.score_percentage for point in trend) / len(trend), 1) if trend else 0.0
 
     by_topic: dict[str, dict[str, int]] = {}
-    for topic, is_correct in progress_repository.topic_correctness_rows(db):
+    for topic, is_correct in progress_repository.topic_correctness_rows(db, user_id):
         if is_correct is None:
             continue
         entry = by_topic.setdefault(topic, {"correct": 0, "total": 0})

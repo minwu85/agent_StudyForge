@@ -16,6 +16,12 @@ PASSWORD = "correct horse battery"
 PUBLIC_FIELDS = {"id", "email", "display_name", "role", "avatar_colour", "created_at"}
 
 
+@pytest.fixture
+def client(bare_client):
+    """These tests start from a browser nobody is signed in on (the shared `client` is signed in)."""
+    return bare_client
+
+
 @pytest.fixture(autouse=True)
 def cheap_hashing(monkeypatch):
     monkeypatch.setattr(settings, "password_scrypt_n", 2**10)
@@ -268,9 +274,11 @@ def test_the_private_account_routes_refuse_a_visitor(client):
     assert client.post("/api/auth/change-password", json={"current_password": "a", "new_password": "b"}).status_code == 401
 
 
-def test_the_rest_of_the_app_is_still_public_in_this_version(client, course):
-    # Changes in 0.20.0, when every private route requires a user. Written down so the change is deliberate.
+def test_the_health_check_is_public_and_the_app_is_private(client, course):
+    # Changed in 0.20.2, when every private route started to require a user. Written down so the change is deliberate.
     assert client.get("/api/health").status_code == 200
+    assert client.get("/api/questions/topics").status_code == 401
+    register(client)
     assert client.get("/api/questions/topics").status_code == 200
 
 

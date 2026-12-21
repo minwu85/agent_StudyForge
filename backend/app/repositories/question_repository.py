@@ -1,15 +1,20 @@
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.course import Week
 from app.models.question import Difficulty, Question
 
 
-def list_topics(db: Session) -> list[tuple[str, int, list[Difficulty]]]:
+def visible_to(user_id: int) -> ColumnElement[bool]:
+    """Questions a user may see: the shared library (no owner) and the ones made from their own documents."""
+    return or_(Question.user_id.is_(None), Question.user_id == user_id)
+
+
+def list_topics(db: Session, user_id: int) -> list[tuple[str, int, list[Difficulty]]]:
     rows = db.execute(
-        select(Question.topic, Question.difficulty).order_by(Question.topic)
+        select(Question.topic, Question.difficulty).where(visible_to(user_id)).order_by(Question.topic)
     ).all()
 
     topics: dict[str, dict] = {}
@@ -34,10 +39,10 @@ class TopicOverviewData:
     samples: list[str]
 
 
-def topic_overview(db: Session, sample_size: int = 3) -> list[TopicOverviewData]:
+def topic_overview(db: Session, user_id: int, sample_size: int = 3) -> list[TopicOverviewData]:
     """One entry per topic, alphabetical. Samples are the lowest-numbered questions, so they do not change between calls."""
     rows = db.execute(
-        select(Question, Week).join(Week, Question.week_id == Week.id).order_by(Question.topic, Question.id)
+        select(Question, Week).join(Week, Question.week_id == Week.id).where(visible_to(user_id)).order_by(Question.topic, Question.id)
     ).all()
 
     topics: dict[str, TopicOverviewData] = {}
@@ -61,12 +66,13 @@ def topic_overview(db: Session, sample_size: int = 3) -> list[TopicOverviewData]
 
 def random_questions(
     db: Session,
+    user_id: int,
     count: int,
     topic: str | None = None,
     difficulty: Difficulty | None = None,
     week_ids: list[int] | None = None,
 ) -> list[Question]:
-    query = select(Question)
+    query = select(Question).where(visible_to(user_id))
     if topic:
         query = query.where(Question.topic == topic)
     if difficulty:
@@ -77,10 +83,10 @@ def random_questions(
     return db.execute(query).scalars().all()
 
 
-def get_many(db: Session, ids: list[int]) -> list[Question]:
+def get_many(db: Session, user_id: int, ids: list[int]) -> list[Question]:
     if not ids:
         return []
-    return list(db.execute(select(Question).where(Question.id.in_(ids))).scalars().all())
+    return list(db.execute(select(Question).where(Question.id.in_(ids), visible_to(user_id))).scalars().all())
 
 
 def save_all(db: Session, questions: list[Question]) -> list[Question]:

@@ -67,18 +67,18 @@ def open_mistake_states(attempts: list[Attempt]) -> dict[int, MistakeState]:
     }
 
 
-def _states(db: Session) -> dict[int, MistakeState]:
-    rows = mistake_repository.graded_attempts(db)
+def _states(db: Session, user_id: int) -> dict[int, MistakeState]:
+    rows = mistake_repository.graded_attempts(db, user_id)
     return open_mistake_states([Attempt(*row) for row in rows])
 
 
-def count_open_mistakes(db: Session) -> int:
-    return len(_states(db))
+def count_open_mistakes(db: Session, user_id: int) -> int:
+    return len(_states(db, user_id))
 
 
-def list_open_mistakes(db: Session, topic: str | None = None) -> OpenMistakesResponse:
-    states = _states(db)
-    questions = {q.id: q for q in question_repository.get_many(db, list(states))}
+def list_open_mistakes(db: Session, user_id: int, topic: str | None = None) -> OpenMistakesResponse:
+    states = _states(db, user_id)
+    questions = {q.id: q for q in question_repository.get_many(db, user_id, list(states))}
     known = [s for s in states.values() if s.question_id in questions]  # a deleted question can't be shown
 
     by_topic = Counter(questions[s.question_id].topic for s in known)
@@ -100,14 +100,15 @@ def list_open_mistakes(db: Session, topic: str | None = None) -> OpenMistakesRes
     )
 
 
-def create_practice_quiz(db: Session, request: PracticeMistakesRequest) -> Quiz:
-    open_ids = list(_states(db))
-    questions = [q for q in question_repository.get_many(db, open_ids) if not request.topic or q.topic == request.topic]
+def create_practice_quiz(db: Session, user_id: int, request: PracticeMistakesRequest) -> Quiz:
+    open_ids = list(_states(db, user_id))
+    questions = [q for q in question_repository.get_many(db, user_id, open_ids) if not request.topic or q.topic == request.topic]
     if not questions:
         raise HTTPException(status_code=404, detail="No open mistakes to practise")
 
     picked = random.sample(questions, min(request.question_count, len(questions)))
     quiz = Quiz(
+        user_id=user_id,
         topic=request.topic,
         difficulty=None,
         week_ids=None,

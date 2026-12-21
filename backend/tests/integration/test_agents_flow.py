@@ -104,7 +104,7 @@ def test_study_request_retrieves_and_answers(client, course, material, monkeypat
         document_id=material.id, document_filename="notes.pdf", page_number=1, similarity=0.9,
         content="A binary heap stores the smallest element at the root.",
     )
-    monkeypatch.setattr(retriever, "retrieve", lambda db, question, course_id=None, top_k=5: [chunk])
+    monkeypatch.setattr(retriever, "retrieve", lambda db, question, user_id, course_id=None, top_k=5: [chunk])
 
     body = chat(client, course, "Explain how a binary heap works").json()
 
@@ -139,7 +139,7 @@ def test_the_tool_list_and_request_validation(client, course):
 def test_an_evaluation_run_stores_every_metric_and_can_be_listed(client, course, material, monkeypatch):
     chunks = [c for c in material.chunks]
 
-    def perfect(db, query, course_id=None, top_k=5):  # stands in for the pgvector search only
+    def perfect(db, query, user_id, course_id=None, top_k=5):  # stands in for the pgvector search only
         ranked = sorted(chunks, key=lambda c: query not in c.content)
         return [SimpleNamespace(content=c.content) for c in ranked[:top_k]]
 
@@ -158,7 +158,7 @@ def test_an_evaluation_run_stores_every_metric_and_can_be_listed(client, course,
 
 
 def test_an_evaluation_run_does_not_pollute_the_question_bank(client, db, course, material, monkeypatch):
-    monkeypatch.setattr(retriever, "retrieve", lambda db, query, course_id=None, top_k=5: [])
+    monkeypatch.setattr(retriever, "retrieve", lambda db, query, user_id, course_id=None, top_k=5: [])
     before = question_count(db)
     assert client.post("/api/evaluation/run", json={"course_id": course.id}).status_code == 200
     assert question_count(db) == before

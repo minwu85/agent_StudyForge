@@ -26,9 +26,9 @@ def backdate(db, quiz_id, days):
     db.commit()
 
 
-def add_ready_document(db, course):
+def add_ready_document(db, course, user):
     db.add(Document(
-        course_id=course.id, filename="notes.pdf", file_type="pdf", storage_path="notes.pdf",
+        user_id=user.id, course_id=course.id, filename="notes.pdf", file_type="pdf", storage_path="notes.pdf",
         status=DocumentStatus.READY, page_count=1, chunk_count=1,
     ))
     db.commit()
@@ -47,20 +47,20 @@ def test_a_fresh_database_asks_for_an_upload(client, course):
     assert len(data["activity"]) == 14 and all(d["quizzes"] == 0 for d in data["activity"])
 
 
-def test_a_document_that_is_not_ready_does_not_count(client, db, course):
-    db.add(Document(course_id=course.id, filename="x.pdf", file_type="pdf", storage_path="x", status=DocumentStatus.FAILED))
+def test_a_document_that_is_not_ready_does_not_count(client, db, course, user):
+    db.add(Document(user_id=user.id, course_id=course.id, filename="x.pdf", file_type="pdf", storage_path="x", status=DocumentStatus.FAILED))
     db.commit()
     assert client.get("/api/dashboard").json()["documents_ready"] == 0
 
 
-def test_with_material_the_first_suggestion_is_a_quiz(client, db, course):
-    add_ready_document(db, course)
+def test_with_material_the_first_suggestion_is_a_quiz(client, db, course, user):
+    add_ready_document(db, course, user)
     data = client.get("/api/dashboard").json()
     assert data["documents_ready"] == 1 and data["next_step"]["kind"] == "first_quiz"
 
 
-def test_an_unfinished_quiz_is_offered_for_resuming(client, db, course):
-    add_ready_document(db, course)
+def test_an_unfinished_quiz_is_offered_for_resuming(client, db, course, user):
+    add_ready_document(db, course, user)
     quiz = create_quiz(client, topic="Databases", question_count=3)
 
     data = client.get("/api/dashboard").json()
@@ -73,8 +73,8 @@ def test_an_unfinished_quiz_is_offered_for_resuming(client, db, course):
     assert data["recent_quizzes"] == [] and data["total_quizzes"] == 0  # unfinished quizzes are not "completed"
 
 
-def test_completed_quizzes_feed_the_numbers(client, db, course):
-    add_ready_document(db, course)
+def test_completed_quizzes_feed_the_numbers(client, db, course, user):
+    add_ready_document(db, course, user)
     finished_quiz(client, db, ["right", "right", "right", "right"])    # 100%
     finished_quiz(client, db, ["right", "wrong", "wrong", "wrong"])    # 25%
 
@@ -88,8 +88,8 @@ def test_completed_quizzes_feed_the_numbers(client, db, course):
     assert [q["score_percentage"] for q in data["recent_quizzes"]] == [25.0, 100.0]  # newest first
 
 
-def test_a_weak_topic_becomes_the_next_step_with_an_encoded_link(client, db, course):
-    add_ready_document(db, course)
+def test_a_weak_topic_becomes_the_next_step_with_an_encoded_link(client, db, course, user):
+    add_ready_document(db, course, user)
     finished_quiz(client, db, ["wrong"] * 4, topic="Databases")
 
     step = client.get("/api/dashboard").json()["next_step"]
@@ -97,8 +97,8 @@ def test_a_weak_topic_becomes_the_next_step_with_an_encoded_link(client, db, cou
     assert step["link"].startswith("/quiz/setup?topic=Databases&difficulty=")
 
 
-def test_the_streak_counts_back_from_today_and_stops_at_a_gap(client, db, course):
-    add_ready_document(db, course)
+def test_the_streak_counts_back_from_today_and_stops_at_a_gap(client, db, course, user):
+    add_ready_document(db, course, user)
     for days in (0, 1, 2, 4):
         backdate(db, finished_quiz(client, db, ["right", "right"]), days)
 

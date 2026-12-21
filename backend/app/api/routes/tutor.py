@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db
+from app.api.dependencies import get_current_user, get_db
+from app.models.user import User
 from app.schemas.tutor import (
     TutorAnswerRequest,
     TutorAnswerResponse,
@@ -15,20 +16,20 @@ router = APIRouter(prefix="/api/tutor", tags=["tutor"])
 
 
 @router.post("/sessions", response_model=TutorSessionPublic)
-def create_session(request: TutorSessionCreateRequest, db: Session = Depends(get_db)):
-    return tutor_service.create_session(db, request)
+def create_session(request: TutorSessionCreateRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return tutor_service.create_session(db, user.id, request)
 
 
 @router.get("/sessions/{session_id}", response_model=TutorSessionPublic)
-def get_session(session_id: int, db: Session = Depends(get_db)):
-    return tutor_service.get_session(db, session_id)
+def get_session(session_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return tutor_service.get_session(db, user.id, session_id)
 
 
 @router.post("/sessions/{session_id}/answer", response_model=TutorAnswerResponse)
-def submit_answer(session_id: int, request: TutorAnswerRequest, db: Session = Depends(get_db)):
-    return tutor_service.submit_answer(db, session_id, request)
+def submit_answer(session_id: int, request: TutorAnswerRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return tutor_service.submit_answer(db, user.id, session_id, request)
 
 
 @router.post("/sessions/{session_id}/hint", response_model=TutorHintResponse)
-def get_hint(session_id: int, db: Session = Depends(get_db)):
-    return TutorHintResponse(hint=tutor_service.get_hint(db, session_id))
+def get_hint(session_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return TutorHintResponse(hint=tutor_service.get_hint(db, user.id, session_id))

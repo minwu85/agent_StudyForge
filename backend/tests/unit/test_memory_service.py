@@ -28,10 +28,10 @@ def test_profile_splits_weak_and_strong_and_recommends_the_weakest(monkeypatch):
         _profile("Exceptions", 10, 6, E),
         _profile("Inheritance", 10, 7, H),
     ]
-    monkeypatch.setattr(memory_service.memory_repository, "list_profiles", lambda db: profiles)
-    monkeypatch.setattr(memory_service.memory_repository, "list_recent_mistakes", lambda db: [])
+    monkeypatch.setattr(memory_service.memory_repository, "list_profiles", lambda db, user_id: profiles)
+    monkeypatch.setattr(memory_service.memory_repository, "list_recent_mistakes", lambda db, user_id: [])
 
-    result = memory_service.get_memory_profile(None)
+    result = memory_service.get_memory_profile(None, 1)
 
     assert [t.topic for t in result.weak_topics] == ["Generics", "Exceptions"]  # weakest first
     assert [t.topic for t in result.strong_topics] == ["Databases", "Inheritance"]  # strongest first
@@ -39,20 +39,20 @@ def test_profile_splits_weak_and_strong_and_recommends_the_weakest(monkeypatch):
 
 
 def test_seventy_percent_is_strong_not_weak(monkeypatch):
-    monkeypatch.setattr(memory_service.memory_repository, "list_profiles", lambda db: [_profile("Edge", 10, 7, H)])
-    monkeypatch.setattr(memory_service.memory_repository, "list_recent_mistakes", lambda db: [])
+    monkeypatch.setattr(memory_service.memory_repository, "list_profiles", lambda db, user_id: [_profile("Edge", 10, 7, H)])
+    monkeypatch.setattr(memory_service.memory_repository, "list_recent_mistakes", lambda db, user_id: [])
 
-    result = memory_service.get_memory_profile(None)
+    result = memory_service.get_memory_profile(None, 1)
 
     assert result.weak_topics == [] and [t.topic for t in result.strong_topics] == ["Edge"]
     assert result.recommendation is None
 
 
 def test_empty_profile_has_no_recommendation(monkeypatch):
-    monkeypatch.setattr(memory_service.memory_repository, "list_profiles", lambda db: [])
-    monkeypatch.setattr(memory_service.memory_repository, "list_recent_mistakes", lambda db: [])
+    monkeypatch.setattr(memory_service.memory_repository, "list_profiles", lambda db, user_id: [])
+    monkeypatch.setattr(memory_service.memory_repository, "list_recent_mistakes", lambda db, user_id: [])
 
-    result = memory_service.get_memory_profile(None)
+    result = memory_service.get_memory_profile(None, 1)
 
     assert (result.weak_topics, result.strong_topics, result.recommendation, result.recent_mistakes) == ([], [], None, [])
 
@@ -66,10 +66,10 @@ def test_recent_mistakes_carry_the_question_and_correct_answer(monkeypatch):
         selected_answer=AnswerOption.A,
         created_at=datetime.now(timezone.utc),
     )
-    monkeypatch.setattr(memory_service.memory_repository, "list_profiles", lambda db: [])
-    monkeypatch.setattr(memory_service.memory_repository, "list_recent_mistakes", lambda db: [mistake])
+    monkeypatch.setattr(memory_service.memory_repository, "list_profiles", lambda db, user_id: [])
+    monkeypatch.setattr(memory_service.memory_repository, "list_recent_mistakes", lambda db, user_id: [mistake])
 
-    (item,) = memory_service.get_memory_profile(None).recent_mistakes
+    (item,) = memory_service.get_memory_profile(None, 1).recent_mistakes
 
     assert (item.question_id, item.topic, item.selected_answer, item.correct_answer) == (4, "Databases", AnswerOption.A, AnswerOption.C)
 
@@ -78,7 +78,10 @@ def test_record_quiz_result_updates_profiles_and_logs_only_wrong_answers(monkeyp
     profiles: dict[str, SimpleNamespace] = {}
     mistakes: list = []
 
-    def get_or_create(db, topic):
+    owners: list = []
+
+    def get_or_create(db, user_id, topic):
+        owners.append(user_id)
         return profiles.setdefault(topic, _profile(topic, 0, 0))
 
     monkeypatch.setattr(memory_service.memory_repository, "get_or_create_profile", get_or_create)
@@ -89,6 +92,7 @@ def test_record_quiz_result_updates_profiles_and_logs_only_wrong_answers(monkeyp
 
     quiz = SimpleNamespace(
         id=5,
+        user_id=3,
         quiz_questions=[
             answered("Databases", True, 1),
             answered("Databases", False, 2, AnswerOption.D),
@@ -99,6 +103,8 @@ def test_record_quiz_result_updates_profiles_and_logs_only_wrong_answers(monkeyp
     memory_service.record_quiz_result(None, quiz)
 
     assert set(profiles) == {"Databases"}
+    assert set(owners) == {3}  # the profile is the quiz owner's, not anybody's
+    assert [m.user_id for m in mistakes] == [3]  # and so is the logged mistake
     assert (profiles["Databases"].attempts, profiles["Databases"].correct) == (2, 1)
     assert profiles["Databases"].recommended_difficulty == E  # 50% accuracy
     assert len(mistakes) == 1

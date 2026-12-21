@@ -24,14 +24,14 @@ EXPECTED_METRICS = [
 
 
 def _patch_material(monkeypatch, chunks):
-    monkeypatch.setattr(quiz_agent, "_select_chunks", lambda db, course_id, week_ids: list(chunks))
-    monkeypatch.setattr(tutor_agent, "_select_chunks", lambda db, course_id, week_ids: list(chunks))
+    monkeypatch.setattr(quiz_agent, "_select_chunks", lambda db, user_id, course_id, week_ids: list(chunks))
+    monkeypatch.setattr(tutor_agent, "_select_chunks", lambda db, user_id, course_id, week_ids: list(chunks))
 
 
 def _perfect_retriever(chunks):
     """Pretends to be a vector search that always ranks the chunk containing the query first."""
 
-    def retrieve(db, query, course_id=None, top_k=5):
+    def retrieve(db, query, user_id, course_id=None, top_k=5):
         ranked = sorted(chunks, key=lambda c: query not in c.content)
         return [SimpleNamespace(content=c.content) for c in ranked[:top_k]]
 
@@ -43,7 +43,7 @@ def test_runner_reports_every_metric_with_sensible_values(chunks, monkeypatch):
     _patch_material(monkeypatch, chunks)
     monkeypatch.setattr(retriever, "retrieve", _perfect_retriever(chunks))
 
-    rows = {row.name: row for row in runner.run_evaluation(None, course_id=1, sample_size=3)}
+    rows = {row.name: row for row in runner.run_evaluation(None, user_id=1, course_id=1, sample_size=3)}
 
     assert list(rows) == EXPECTED_METRICS
     assert rows["retrieval.hit_at_1"].value == 1.0
@@ -60,9 +60,9 @@ def test_runner_reports_every_metric_with_sensible_values(chunks, monkeypatch):
 def test_runner_surfaces_a_broken_retriever_instead_of_hiding_it(chunks, monkeypatch):
     random.seed(3)
     _patch_material(monkeypatch, chunks)
-    monkeypatch.setattr(retriever, "retrieve", lambda db, query, course_id=None, top_k=5: [])  # finds nothing
+    monkeypatch.setattr(retriever, "retrieve", lambda db, query, user_id, course_id=None, top_k=5: [])  # finds nothing
 
-    rows = {row.name: row.value for row in runner.run_evaluation(None, course_id=1, sample_size=3)}
+    rows = {row.name: row.value for row in runner.run_evaluation(None, user_id=1, course_id=1, sample_size=3)}
 
     assert rows["retrieval.hit_at_1"] == 0.0 and rows["retrieval.mrr"] == 0.0
 
@@ -70,27 +70,27 @@ def test_runner_surfaces_a_broken_retriever_instead_of_hiding_it(chunks, monkeyp
 def test_runner_raises_when_there_is_no_material(monkeypatch):
     _patch_material(monkeypatch, [])
     with pytest.raises(runner.NoMaterialError):
-        runner.run_evaluation(None, course_id=1)
+        runner.run_evaluation(None, user_id=1, course_id=1)
 
 
 def test_service_turns_missing_material_into_a_404(monkeypatch):
-    def no_material(db, course_id, sample_size):
+    def no_material(db, user_id, course_id, sample_size):
         raise runner.NoMaterialError("none")
 
     monkeypatch.setattr(evaluation_service.runner, "run_evaluation", no_material)
 
     with pytest.raises(HTTPException) as error:
-        evaluation_service.run_evaluation(None, EvaluationRunRequest(course_id=1))
+        evaluation_service.run_evaluation(None, 1, EvaluationRunRequest(course_id=1))
 
     assert error.value.status_code == 404
 
 
 def test_service_stores_one_metric_row_per_runner_row(monkeypatch):
     rows = [runner.MetricRow("retrieval.mrr", 0.5, "detail"), runner.MetricRow("quiz.validity_rate", 1.0)]
-    monkeypatch.setattr(evaluation_service.runner, "run_evaluation", lambda db, course_id, sample_size: rows)
+    monkeypatch.setattr(evaluation_service.runner, "run_evaluation", lambda db, user_id, course_id, sample_size: rows)
     monkeypatch.setattr(evaluation_service.evaluation_repository, "save", lambda db, run: run)
 
-    run = evaluation_service.run_evaluation(None, EvaluationRunRequest(course_id=4, sample_size=7))
+    run = evaluation_service.run_evaluation(None, 1, EvaluationRunRequest(course_id=4, sample_size=7))
 
     assert (run.course_id, run.sample_size) == (4, 7)
     assert [(m.name, m.value, m.detail) for m in run.metrics] == [("retrieval.mrr", 0.5, "detail"), ("quiz.validity_rate", 1.0, None)]

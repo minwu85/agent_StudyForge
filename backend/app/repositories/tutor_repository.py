@@ -10,11 +10,11 @@ def save(db: Session, session: TutorSession) -> TutorSession:
     return session
 
 
-def get_by_id(db: Session, session_id: int) -> TutorSession | None:
+def get_by_id(db: Session, session_id: int, user_id: int) -> TutorSession | None:
     return (
         db.query(TutorSession)
         .options(joinedload(TutorSession.turns))
-        .filter(TutorSession.id == session_id)
+        .filter(TutorSession.id == session_id, TutorSession.user_id == user_id)
         .first()
     )
 

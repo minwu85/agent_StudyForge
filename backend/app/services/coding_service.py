@@ -84,7 +84,7 @@ def get_question(db: Session, question_id: int) -> CodingQuestion:
     return question
 
 
-def submit(db: Session, question_id: int, code: str) -> CodeSubmissionPublic:
+def submit(db: Session, user_id: int, question_id: int, code: str) -> CodeSubmissionPublic:
     if not is_enabled():
         raise HTTPException(status_code=403, detail=DISABLED_MESSAGE)
     question = get_question(db, question_id)
@@ -93,7 +93,7 @@ def submit(db: Session, question_id: int, code: str) -> CodeSubmissionPublic:
     saved = coding_repository.save_submission(
         db,
         CodeSubmission(
-            coding_question_id=question.id, code=code, status=graded.status, passed=graded.passed,
+            user_id=user_id, coding_question_id=question.id, code=code, status=graded.status, passed=graded.passed,
             total=graded.total, feedback=graded.feedback, duration_ms=graded.duration_ms,
         ),
     )
@@ -104,6 +104,6 @@ def submit(db: Session, question_id: int, code: str) -> CodeSubmissionPublic:
     )
 
 
-def list_submissions(db: Session, question_id: int, limit: int = 10) -> list[CodeSubmission]:
+def list_submissions(db: Session, user_id: int, question_id: int, limit: int = 10) -> list[CodeSubmission]:
     get_question(db, question_id)
-    return coding_repository.list_submissions(db, question_id, limit)
+    return coding_repository.list_submissions(db, user_id, question_id, limit)

@@ -182,8 +182,8 @@ def test_a_practice_quiz_shows_up_in_the_history_like_any_other(client, db, cour
 
 # --- the dashboard --------------------------------------------------------------------------------------------
 
-def add_ready_document(db, course):
-    db.add(Document(course_id=course.id, filename="n.pdf", file_type="pdf", storage_path="n", status=DocumentStatus.READY))
+def add_ready_document(db, course, user):
+    db.add(Document(user_id=user.id, course_id=course.id, filename="n.pdf", file_type="pdf", storage_path="n", status=DocumentStatus.READY))
     db.commit()
 
 
@@ -193,8 +193,8 @@ def test_the_dashboard_counts_open_mistakes(client, db, course):
     assert client.get("/api/dashboard").json()["open_mistakes"] == 2
 
 
-def test_with_no_weak_topic_the_dashboard_points_at_the_notebook(client, db, course):
-    add_ready_document(db, course)
+def test_with_no_weak_topic_the_dashboard_points_at_the_notebook(client, db, course, user):
+    add_ready_document(db, course, user)
     take(client, db, all_right)                                  # a perfect first quiz
     take(client, db, lambda i: "wrong" if i == 0 else "right")   # one slip, still well above the weak threshold
 

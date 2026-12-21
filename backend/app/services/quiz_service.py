@@ -10,9 +10,10 @@ from app.schemas.quiz import QuestionGenerationRequest, QuestionGenerationRespon
 from app.services import memory_service
 
 
-def create_quiz(db: Session, request: QuizCreateRequest) -> Quiz:
+def create_quiz(db: Session, user_id: int, request: QuizCreateRequest) -> Quiz:
     questions = question_repository.random_questions(
         db,
+        user_id=user_id,
         count=request.question_count,
         topic=request.topic,
         difficulty=request.difficulty,
@@ -22,6 +23,7 @@ def create_quiz(db: Session, request: QuizCreateRequest) -> Quiz:
         raise HTTPException(status_code=404, detail="No questions match the selected filters")
 
     quiz = Quiz(
+        user_id=user_id,
         topic=request.topic,
         difficulty=request.difficulty.value if request.difficulty else None,
         week_ids=request.week_ids,
@@ -36,9 +38,10 @@ def create_quiz(db: Session, request: QuizCreateRequest) -> Quiz:
     return quiz_repository.save(db, quiz)
 
 
-def generate_questions(db: Session, request: QuestionGenerationRequest) -> QuestionGenerationResponse:
+def generate_questions(db: Session, user_id: int, request: QuestionGenerationRequest) -> QuestionGenerationResponse:
     result = quiz_agent.generate_questions(
         db,
+        user_id=user_id,
         course_id=request.course_id,
         week_ids=request.week_ids,
         topic=request.topic,
@@ -53,15 +56,15 @@ def generate_questions(db: Session, request: QuestionGenerationRequest) -> Quest
     )
 
 
-def get_quiz(db: Session, quiz_id: int) -> Quiz:
-    quiz = quiz_repository.get_by_id(db, quiz_id)
+def get_quiz(db: Session, user_id: int, quiz_id: int) -> Quiz:
+    quiz = quiz_repository.get_by_id(db, quiz_id, user_id)
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
     return quiz
 
 
-def submit_quiz(db: Session, quiz_id: int, request: QuizSubmitRequest) -> Quiz:
-    quiz = get_quiz(db, quiz_id)
+def submit_quiz(db: Session, user_id: int, quiz_id: int, request: QuizSubmitRequest) -> Quiz:
+    quiz = get_quiz(db, user_id, quiz_id)
     if quiz.status == QuizStatus.COMPLETED:
         raise HTTPException(status_code=400, detail="Quiz already submitted")
 

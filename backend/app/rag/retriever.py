@@ -15,9 +15,9 @@ class RetrievedChunk:
     similarity: float
 
 
-def retrieve(db: Session, question: str, course_id: int | None = None, top_k: int = 5) -> list[RetrievedChunk]:
+def retrieve(db: Session, question: str, user_id: int, course_id: int | None = None, top_k: int = 5) -> list[RetrievedChunk]:
     query_embedding = embed_query(question)
-    results = vector_store.search_chunks(db, query_embedding, course_id=course_id, top_k=top_k)
+    results = vector_store.search_chunks(db, query_embedding, user_id=user_id, course_id=course_id, top_k=top_k)
     return [
         RetrievedChunk(
             document_id=chunk.document_id,

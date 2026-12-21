@@ -6,8 +6,8 @@ from app.repositories import quiz_repository
 from app.schemas.result import ResultSummary, ReviewItem, ReviewResponse
 
 
-def get_result_summary(db: Session, quiz_id: int) -> ResultSummary:
-    quiz = quiz_repository.get_by_id(db, quiz_id)
+def get_result_summary(db: Session, user_id: int, quiz_id: int) -> ResultSummary:
+    quiz = quiz_repository.get_by_id(db, quiz_id, user_id)
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
     if quiz.status != QuizStatus.COMPLETED:
@@ -28,8 +28,8 @@ def get_result_summary(db: Session, quiz_id: int) -> ResultSummary:
     )
 
 
-def get_review(db: Session, quiz_id: int) -> ReviewResponse:
-    quiz = quiz_repository.get_by_id(db, quiz_id)
+def get_review(db: Session, user_id: int, quiz_id: int) -> ReviewResponse:
+    quiz = quiz_repository.get_by_id(db, quiz_id, user_id)
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
     if quiz.status != QuizStatus.COMPLETED:

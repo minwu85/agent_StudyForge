@@ -6,8 +6,8 @@ from app.rag.retriever import retrieve
 from app.schemas.study import SourceExcerpt, StudyChatRequest, StudyChatResponse
 
 
-def ask(db: Session, request: StudyChatRequest) -> StudyChatResponse:
-    chunks = retrieve(db, request.question, course_id=request.course_id, top_k=request.top_k)
+def ask(db: Session, user_id: int, request: StudyChatRequest) -> StudyChatResponse:
+    chunks = retrieve(db, request.question, user_id=user_id, course_id=request.course_id, top_k=request.top_k)
     prompt = build_study_prompt(request.question, chunks)
     answer = generate_answer(chunks)
 

@@ -10,15 +10,16 @@ from app.tools.default_tools import build_default_registry
 from app.tools.registry import RunTrace
 
 
-def chat(db: Session, request: AgentChatRequest) -> AgentChatResponse:
+def chat(db: Session, user_id: int, request: AgentChatRequest) -> AgentChatResponse:
     trace = RunTrace()
-    registry = build_default_registry(db)
+    registry = build_default_registry(db, user_id)
 
     started = time.perf_counter()
     result = orchestrator.handle(request.message, request.course_id, registry, trace)
     duration_ms = int((time.perf_counter() - started) * 1000)
 
     run = AgentRun(
+        user_id=user_id,
         course_id=request.course_id,
         message=request.message,
         intent=result.intent.value,
@@ -44,9 +45,9 @@ def chat(db: Session, request: AgentChatRequest) -> AgentChatResponse:
     )
 
 
-def list_runs(db: Session, limit: int = 10) -> list[AgentRun]:
-    return agent_repository.list_recent(db, limit)
+def list_runs(db: Session, user_id: int, limit: int = 10) -> list[AgentRun]:
+    return agent_repository.list_recent(db, user_id, limit)
 
 
 def list_tools() -> list[dict[str, str]]:
-    return build_default_registry(None).describe()
+    return build_default_registry(None, 0).describe()

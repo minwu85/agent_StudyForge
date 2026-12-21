@@ -53,13 +53,15 @@ def test_json_columns_are_postgres_json():
 
 
 def test_the_nearest_chunks_query_uses_the_pgvector_cosine_operator():
-    sql = str(build_search_statement([0.0] * EMBEDDING_DIMENSIONS, course_id=7, top_k=5).compile(dialect=PG))
+    sql = str(build_search_statement([0.0] * EMBEDDING_DIMENSIONS, user_id=3, course_id=7, top_k=5).compile(dialect=PG))
 
     assert "<=>" in sql
     assert "ORDER BY" in sql and "LIMIT" in sql
     assert "documents.course_id" in sql  # the course filter is part of the query
+    assert "document_chunks.user_id = " in sql  # and so is the owner filter (0.20.2)
 
 
 def test_without_a_course_the_query_has_no_document_filter():
-    sql = str(build_search_statement([0.0] * EMBEDDING_DIMENSIONS, course_id=None, top_k=3).compile(dialect=PG))
+    sql = str(build_search_statement([0.0] * EMBEDDING_DIMENSIONS, user_id=3, course_id=None, top_k=3).compile(dialect=PG))
     assert "<=>" in sql and "documents.course_id" not in sql
+    assert "document_chunks.user_id = " in sql  # the owner filter does not depend on the course filter

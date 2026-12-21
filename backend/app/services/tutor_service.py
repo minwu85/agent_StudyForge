@@ -27,10 +27,11 @@ def _turn_from_generated(session: TutorSession, generated: tutor_agent.Generated
     )
 
 
-def create_session(db: Session, request: TutorSessionCreateRequest) -> TutorSession:
+def create_session(db: Session, user_id: int, request: TutorSessionCreateRequest) -> TutorSession:
     # Column defaults only apply at flush, but the first turn reads session.difficulty immediately, so the
     # starting state is spelled out here rather than left to the defaults.
     session = TutorSession(
+        user_id=user_id,
         course_id=request.course_id,
         week_ids=request.week_ids,
         topic=request.topic,
@@ -43,7 +44,7 @@ def create_session(db: Session, request: TutorSessionCreateRequest) -> TutorSess
         status=TutorSessionStatus.ACTIVE,
     )
 
-    generated = tutor_agent.generate_turn(db, request.course_id, request.week_ids, exclude_chunk_ids=[])
+    generated = tutor_agent.generate_turn(db, user_id, request.course_id, request.week_ids, exclude_chunk_ids=[])
     if generated is None:
         raise HTTPException(status_code=404, detail="No processed documents found for the selected weeks")
 
@@ -52,15 +53,15 @@ def create_session(db: Session, request: TutorSessionCreateRequest) -> TutorSess
     return tutor_repository.save(db, session)
 
 
-def get_session(db: Session, session_id: int) -> TutorSession:
-    session = tutor_repository.get_by_id(db, session_id)
+def get_session(db: Session, user_id: int, session_id: int) -> TutorSession:
+    session = tutor_repository.get_by_id(db, session_id, user_id)
     if not session:
         raise HTTPException(status_code=404, detail="Tutor session not found")
     return session
 
 
-def submit_answer(db: Session, session_id: int, request: TutorAnswerRequest) -> TutorAnswerResponse:
-    session = get_session(db, session_id)
+def submit_answer(db: Session, user_id: int, session_id: int, request: TutorAnswerRequest) -> TutorAnswerResponse:
+    session = get_session(db, user_id, session_id)
     if session.status != TutorSessionStatus.ACTIVE:
         raise HTTPException(status_code=400, detail="This tutor session has already ended")
 
@@ -89,7 +90,7 @@ def submit_answer(db: Session, session_id: int, request: TutorAnswerRequest) -> 
         session.incorrect_streak = 0
     session.difficulty = new_difficulty
 
-    generated = tutor_agent.generate_turn(db, session.course_id, session.week_ids, exclude_chunk_ids=session.used_chunk_ids)
+    generated = tutor_agent.generate_turn(db, user_id, session.course_id, session.week_ids, exclude_chunk_ids=session.used_chunk_ids)
     if generated is None:
         session.status = TutorSessionStatus.ENDED
     else:
@@ -108,8 +109,8 @@ def submit_answer(db: Session, session_id: int, request: TutorAnswerRequest) -> 
     )
 
 
-def get_hint(db: Session, session_id: int) -> str:
-    session = get_session(db, session_id)
+def get_hint(db: Session, user_id: int, session_id: int) -> str:
+    session = get_session(db, user_id, session_id)
     if session.status != TutorSessionStatus.ACTIVE:
         raise HTTPException(status_code=400, detail="This tutor session has already ended")
 

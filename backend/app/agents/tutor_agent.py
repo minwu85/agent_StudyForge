@@ -34,12 +34,13 @@ class GeneratedTurn:
 
 def generate_turn(
     db: Session,
+    user_id: int,
     course_id: int,
     week_ids: list[int] | None,
     exclude_chunk_ids: list[int],
 ) -> GeneratedTurn | None:
     """Picks the next unused chunk and builds an explanation + check question from it."""
-    chunks = [c for c in _select_chunks(db, course_id, week_ids) if c.id not in exclude_chunk_ids]
+    chunks = [c for c in _select_chunks(db, user_id, course_id, week_ids) if c.id not in exclude_chunk_ids]
     term_pool = list(dict.fromkeys(term for chunk in chunks for term in _candidate_terms(chunk.content)))
 
     for chunk in chunks:

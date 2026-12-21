@@ -7,9 +7,9 @@ from app.repositories import evaluation_repository
 from app.schemas.evaluation import EvaluationRunRequest
 
 
-def run_evaluation(db: Session, request: EvaluationRunRequest) -> EvaluationRun:
+def run_evaluation(db: Session, user_id: int, request: EvaluationRunRequest) -> EvaluationRun:
     try:
-        rows = runner.run_evaluation(db, request.course_id, request.sample_size)
+        rows = runner.run_evaluation(db, user_id, request.course_id, request.sample_size)
     except runner.NoMaterialError:
         raise HTTPException(status_code=404, detail="No processed documents found for this course")
 

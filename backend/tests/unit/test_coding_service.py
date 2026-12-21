@@ -66,7 +66,7 @@ def test_submitting_while_disabled_is_refused_before_anything_runs(monkeypatch):
     monkeypatch.setattr(coding_service, "judge", explode)
 
     with pytest.raises(HTTPException) as error:
-        coding_service.submit(None, 1, DOUBLE)
+        coding_service.submit(None, 7, 1, DOUBLE)
 
     assert error.value.status_code == 403 and "CODE_EXECUTION_ENABLED" in error.value.detail
 
@@ -92,7 +92,7 @@ def test_an_enabled_submission_is_judged_for_real_and_stored(monkeypatch):
     monkeypatch.setattr(coding_service.coding_repository, "get_question", lambda db, qid: question)
     monkeypatch.setattr(coding_service.coding_repository, "save_submission", save)
 
-    response = coding_service.submit(None, 4, DOUBLE)
+    response = coding_service.submit(None, 7, 4, DOUBLE)
 
     (row,) = stored
     assert (row.coding_question_id, row.status, row.passed, row.total, row.code) == (4, "passed", 3, 3, DOUBLE)
@@ -103,7 +103,7 @@ def test_an_unknown_question_is_a_404(monkeypatch):
     monkeypatch.setattr(coding_service.settings, "code_execution_enabled", True)
     monkeypatch.setattr(coding_service.coding_repository, "get_question", lambda db, qid: None)
     with pytest.raises(HTTPException) as error:
-        coding_service.submit(None, 99, DOUBLE)
+        coding_service.submit(None, 7, 99, DOUBLE)
     assert error.value.status_code == 404
 
 

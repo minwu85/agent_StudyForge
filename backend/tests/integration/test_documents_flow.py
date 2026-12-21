@@ -106,7 +106,7 @@ def test_deleting_a_document_keeps_the_questions_generated_from_it(client, db, c
 
 def test_searching_returns_the_retrievers_results_in_the_documented_shape(client, course, material, monkeypatch):
     chunk = SimpleNamespace(document_id=material.id, document_filename="notes.pdf", page_number=2, content="hash text", similarity=0.77)
-    monkeypatch.setattr("app.services.document_service.retrieve", lambda db, query, course_id=None, top_k=5: [chunk])
+    monkeypatch.setattr("app.services.document_service.retrieve", lambda db, query, user_id, course_id=None, top_k=5: [chunk])
 
     result = client.post("/api/documents/search", json={"query": "hash", "course_id": course.id}).json()
 
@@ -115,7 +115,7 @@ def test_searching_returns_the_retrievers_results_in_the_documented_shape(client
 
 def test_the_study_endpoint_builds_a_cited_prompt_and_labels_the_stub(client, course, material, monkeypatch):
     chunk = SimpleNamespace(document_id=material.id, document_filename="notes.pdf", page_number=1, content="Heaps keep the minimum at the root.", similarity=0.9)
-    monkeypatch.setattr("app.services.study_service.retrieve", lambda db, question, course_id=None, top_k=5: [chunk])
+    monkeypatch.setattr("app.services.study_service.retrieve", lambda db, question, user_id, course_id=None, top_k=5: [chunk])
 
     body = client.post("/api/study/chat", json={"question": "What is a heap?", "course_id": course.id}).json()
 

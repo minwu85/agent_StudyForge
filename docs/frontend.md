@@ -66,6 +66,9 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
                               Load more (stage 13)
 /mistakes       Mistakes     Questions you last got wrong, with your answer, the right one and the explanation;
                               topic chips; "Practice N questions" builds a quiz from them (stage 14)
+(Every route below `/register` requires an account since 0.20.2: `auth/RequireAuth.tsx` sends a visitor to `/login?next=<page>`, shows a
+neutral "Loading…" screen until the first `/api/auth/me` answer, and a "Can’t reach StudyForge" screen with *Try again* when the
+server does not answer; a 401 from any page signs the app out via the interceptor in `services/api.ts`.)
 /login          Login        Sign in (0.19.1): its own screen, outside the sidebar layout; `?next=` is followed only for paths inside the app
 /register       Register     Create an account (0.19.1); the same frame as Login
 /profile        Profile      Your details (name, avatar colour), change password, sign out everywhere (0.19.2); reached from the account menu

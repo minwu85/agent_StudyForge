@@ -32,10 +32,10 @@ def test_chat_stores_one_run_with_ordered_steps_and_returns_the_trace(monkeypatc
         saved.append(run)
         return run
 
-    monkeypatch.setattr(agent_service, "build_default_registry", lambda db: _progress_registry())
+    monkeypatch.setattr(agent_service, "build_default_registry", lambda db, user_id: _progress_registry())
     monkeypatch.setattr(agent_service.agent_repository, "save", fake_save)
 
-    response = agent_service.chat(None, AgentChatRequest(message="what are my weakest topics?", course_id=3))
+    response = agent_service.chat(None, 1, AgentChatRequest(message="what are my weakest topics?", course_id=3))
 
     (run,) = saved
     assert (run.course_id, run.intent, run.agent, run.status) == (3, "progress", "memory_profile", "ok")
@@ -52,10 +52,10 @@ def test_chat_stores_one_run_with_ordered_steps_and_returns_the_trace(monkeypatc
 def test_a_failed_request_is_stored_with_status_failed(monkeypatch):
     saved = []
     empty = ToolRegistry()  # no tools registered, so the tutor route fails with an unknown tool
-    monkeypatch.setattr(agent_service, "build_default_registry", lambda db: empty)
+    monkeypatch.setattr(agent_service, "build_default_registry", lambda db, user_id: empty)
     monkeypatch.setattr(agent_service.agent_repository, "save", lambda db, run: saved.append(run) or setattr(run, "id", 1) or run)
 
-    response = agent_service.chat(None, AgentChatRequest(message="teach me about heaps", course_id=1))
+    response = agent_service.chat(None, 1, AgentChatRequest(message="teach me about heaps", course_id=1))
 
     assert response.status == "failed" and saved[0].status == "failed"
     assert response.steps[-1].ok is False

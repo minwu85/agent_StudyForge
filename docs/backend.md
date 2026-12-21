@@ -707,7 +707,9 @@ r=8, p=1` (about a second per hash on the owner's machine). The cost is stored i
 (`scrypt$N$r$p$salt$key`), so raising the settings later upgrades a user's hash the next time they sign in. A session is
 a random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`sf_session`, 14 days); only its SHA-256 is stored in
 `user_sessions`. After 5 wrong passwords an account is locked for 15 minutes. `get_current_user` (in
-`api/dependencies.py`) makes a route private; from `0.19.0` only `/api/auth/*` uses it, and `0.20.0` puts it on the rest.
+`api/dependencies.py`) makes a route private. **Since 0.20.2 every route except `GET /api/health`, `POST /api/auth/register`
+and `POST /api/auth/login` requires it** (anything else answers 401), and `tests/integration/test_private_routes.py` walks
+the real route table so a new route without it fails the build.
 Settings (env): `PASSWORD_SCRYPT_N`, `SESSION_DAYS`, `SESSION_COOKIE_SECURE` (set to true behind HTTPS),
 `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES`. Known limits are listed in [dev_log.md](../dev_log.md) under `0.19.0`.
 
@@ -725,6 +727,16 @@ one exists, and otherwise `auth_service.register` hands them to the first accoun
 (`ownership_repository.claim_unowned`). A row created without an owner is **not** rejected by the database, so from
 0.20.2 every repository takes the user. Chosen over row-level security and schema-per-user after the comparison in
 `dev_roadmap.md` section 3; RLS is planned as a second layer once PostgreSQL runs here.
+
+**How it is enforced (0.20.2).** Each route takes `user: User = Depends(get_current_user)` and passes `user.id` down; the id
+never comes from the request. Every repository function that touches private data takes `user_id` as a **required**
+argument and filters on it (`Quiz.user_id == user_id`, ...), so forgetting it is a TypeError, not a leak. Someone else's
+row answers **404**, not 403. Retrieval is the same: `rag/vector_store.owned_chunks(user_id, course_id)` is the single
+place the chunk filter lives, and the nearest-chunks query is built on top of it. Questions use
+`question_repository.visible_to(user_id)`: the shared library plus the user's own. The agent tool registry is bound to
+one user when it is built (`build_default_registry(db, user_id)`), so an agent cannot act for anyone else. Evaluation runs
+use the caller's own material; the run history is shared diagnostics, visible to any signed-in user (admin-only is
+planned for `0.20.4`).
 
 ## Why answers are never sent to the client mid-quiz
 

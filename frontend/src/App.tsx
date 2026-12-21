@@ -1,24 +1,25 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { AuthProvider } from './auth/AuthProvider'
-import { Layout } from './components/layout/Layout'
-import { Assistant } from './pages/Assistant/Assistant'
-import { Login } from './pages/Auth/Login'
-import { Register } from './pages/Auth/Register'
-import { Coding } from './pages/Coding/Coding'
-import { Documents } from './pages/Documents/Documents'
-import { History } from './pages/History/History'
-import { Home } from './pages/Home/Home'
-import { Mistakes } from './pages/Mistakes/Mistakes'
-import { NotFound } from './pages/NotFound/NotFound'
-import { Profile } from './pages/Profile/Profile'
-import { Progress } from './pages/Progress/Progress'
-import { Quiz } from './pages/Quiz/Quiz'
-import { QuizSetup } from './pages/QuizSetup/QuizSetup'
-import { Results } from './pages/Results/Results'
-import { Settings } from './pages/Settings/Settings'
-import { Study } from './pages/Study/Study'
-import { Topics } from './pages/Topics/Topics'
-import { Tutor } from './pages/Tutor/Tutor'
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./auth/AuthProvider";
+import { RequireAuth } from "./auth/RequireAuth";
+import { Layout } from "./components/layout/Layout";
+import { Assistant } from "./pages/Assistant/Assistant";
+import { Login } from "./pages/Auth/Login";
+import { Register } from "./pages/Auth/Register";
+import { Coding } from "./pages/Coding/Coding";
+import { Documents } from "./pages/Documents/Documents";
+import { History } from "./pages/History/History";
+import { Home } from "./pages/Home/Home";
+import { Mistakes } from "./pages/Mistakes/Mistakes";
+import { NotFound } from "./pages/NotFound/NotFound";
+import { Profile } from "./pages/Profile/Profile";
+import { Progress } from "./pages/Progress/Progress";
+import { Quiz } from "./pages/Quiz/Quiz";
+import { QuizSetup } from "./pages/QuizSetup/QuizSetup";
+import { Results } from "./pages/Results/Results";
+import { Settings } from "./pages/Settings/Settings";
+import { Study } from "./pages/Study/Study";
+import { Topics } from "./pages/Topics/Topics";
+import { Tutor } from "./pages/Tutor/Tutor";
 
 /** Every page, without a router around it, so the route table can be tested with a router of the test's choosing. */
 export function AppRoutes() {
@@ -27,27 +28,29 @@ export function AppRoutes() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route element={<Layout />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/assistant" element={<Assistant />} />
-          <Route path="/documents" element={<Documents />} />
-          <Route path="/study" element={<Study />} />
-          <Route path="/tutor" element={<Tutor />} />
-          <Route path="/history" element={<History />} />
-          <Route path="/mistakes" element={<Mistakes />} />
-          <Route path="/progress" element={<Progress />} />
-          <Route path="/coding" element={<Coding />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/topics" element={<Topics />} />
-          <Route path="/quiz/setup" element={<QuizSetup />} />
-          <Route path="/quiz/:quizId" element={<Quiz />} />
-          <Route path="/results/:quizId" element={<Results />} />
-          <Route path="*" element={<NotFound />} />
+        <Route element={<RequireAuth />}>
+          <Route element={<Layout />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/assistant" element={<Assistant />} />
+            <Route path="/documents" element={<Documents />} />
+            <Route path="/study" element={<Study />} />
+            <Route path="/tutor" element={<Tutor />} />
+            <Route path="/history" element={<History />} />
+            <Route path="/mistakes" element={<Mistakes />} />
+            <Route path="/progress" element={<Progress />} />
+            <Route path="/coding" element={<Coding />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/topics" element={<Topics />} />
+            <Route path="/quiz/setup" element={<QuizSetup />} />
+            <Route path="/quiz/:quizId" element={<Quiz />} />
+            <Route path="/results/:quizId" element={<Results />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
         </Route>
       </Routes>
     </AuthProvider>
-  )
+  );
 }
 
 function App() {
@@ -55,7 +58,7 @@ function App() {
     <BrowserRouter>
       <AppRoutes />
     </BrowserRouter>
-  )
+  );
 }
 
-export default App
+export default App;

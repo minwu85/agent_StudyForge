@@ -11,11 +11,12 @@ def save(db: Session, run: AgentRun) -> AgentRun:
     return run
 
 
-def list_recent(db: Session, limit: int = 10) -> list[AgentRun]:
+def list_recent(db: Session, user_id: int, limit: int = 10) -> list[AgentRun]:
     return (
         db.execute(
             select(AgentRun)
             .options(joinedload(AgentRun.steps))
+            .where(AgentRun.user_id == user_id)
             .order_by(AgentRun.created_at.desc(), AgentRun.id.desc())
             .limit(limit)
         )

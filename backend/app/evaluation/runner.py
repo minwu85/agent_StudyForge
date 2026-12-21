@@ -31,8 +31,8 @@ class MetricRow:
     detail: str | None = None
 
 
-def run_evaluation(db: Session, course_id: int, sample_size: int = 20) -> list[MetricRow]:
-    chunks = quiz_agent._select_chunks(db, course_id, None)
+def run_evaluation(db: Session, user_id: int, course_id: int, sample_size: int = 20) -> list[MetricRow]:
+    chunks = quiz_agent._select_chunks(db, user_id, course_id, None)
     if not chunks:
         raise NoMaterialError(f"course {course_id} has no processed document chunks")
     sample = chunks[:sample_size]
@@ -42,7 +42,7 @@ def run_evaluation(db: Session, course_id: int, sample_size: int = 20) -> list[M
     cases = [case for case in (build_self_retrieval_case(c.content) for c in sample) if case]
     scores = evaluate_retrieval(
         cases,
-        lambda query, top_k: [r.content for r in retriever.retrieve(db, query, course_id=course_id, top_k=top_k)],
+        lambda query, top_k: [r.content for r in retriever.retrieve(db, query, user_id=user_id, course_id=course_id, top_k=top_k)],
         k=TOP_K,
     )
     detail = f"{scores.cases} self-retrieval cases from {len(sample)} sampled chunks"
@@ -53,7 +53,7 @@ def run_evaluation(db: Session, course_id: int, sample_size: int = 20) -> list[M
     ]
 
     # Quiz Agent: question quality and source grounding (candidates are scored, never saved).
-    generated = quiz_agent.generate_questions(db, course_id, None, None, Difficulty.MEDIUM, sample_size)
+    generated = quiz_agent.generate_questions(db, user_id, course_id, None, None, Difficulty.MEDIUM, sample_size)
     letters = list(AnswerOption)
     items: list[QuestionItem] = []
     grounded = 0
@@ -79,7 +79,7 @@ def run_evaluation(db: Session, course_id: int, sample_size: int = 20) -> list[M
     # Tutor Agent: how many stored chunks can actually be turned into an explain + question turn?
     used: list[int] = []
     while len(used) <= len(chunks):
-        turn = tutor_agent.generate_turn(db, course_id, None, used)
+        turn = tutor_agent.generate_turn(db, user_id, course_id, None, used)
         if turn is None:
             break
         used.append(turn.chunk_id)

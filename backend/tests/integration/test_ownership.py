@@ -20,6 +20,12 @@ from tests.integration.test_migrations import make_config, migrate
 OWNED_TABLES = {*PRIVATE_TABLES, "document_chunks", "questions"}
 
 
+@pytest.fixture
+def client(bare_client):
+    """These tests start from a browser nobody is signed in on (the shared `client` is signed in)."""
+    return bare_client
+
+
 @pytest.fixture(autouse=True)
 def cheap_hashing(monkeypatch):
     monkeypatch.setattr(settings, "password_scrypt_n", 2**10)
