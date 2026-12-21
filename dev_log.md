@@ -683,6 +683,53 @@ two users that nothing leaks.
 
 ---
 
+## 0.20.2 Private routes and scoped queries
+
+**Date:** 2026-12-21 | **Status:** planned (not coded yet)
+
+### Plan
+**Rule:** every route except sign-in/register and the health check requires a signed-in user, and every query for private
+data filters by that user inside the repository. A user id is always a **required** argument (no default), so forgetting
+it is a type error, not a leak. The id comes from the session cookie on the server, never from the request body.
+Someone else's row answers **404, not 403**, so its existence is not revealed.
+
+| Area | Routes | Scoping |
+| --- | --- | --- |
+| Quizzes, results | create, get, submit, results, review, generate-questions | quiz by `(id, user_id)`; new quizzes and generated questions get the owner; questions offered = shared library + own |
+| Mistakes, memory | notebook, practice, memory profile | attempts, profiles and mistakes of the user; profile unique per `(user_id, topic)` |
+| Dashboard, history, progress, topics | dashboard, history, progress, topics, overview | only the user's quizzes; question counts = visible questions |
+| Documents, RAG | upload, list, get, delete, search, study chat | document by `(id, user_id)`; **`document_chunks.user_id` filter inside the vector query**; chunks inherit the owner |
+| Tutor, Quiz agent, agent chat | sessions, answer, hint, agent chat and runs | sessions and runs owned; the chunks they read are the user's |
+| Coding | submit, submissions | submissions owned; the problems themselves are shared |
+| Courses, coding problems, tool list | read-only library | sign-in required, no scoping |
+| Evaluation | run, runs | sign-in required, runs over the caller's own material |
+
+**Frontend:** a `RequireAuth` wrapper around every page inside the layout: a visitor is sent to `/login?next=<page>`; while
+the first `/me` is loading a neutral screen shows (no flash of the app); an API answer of 401 (session ended in another
+tab, 14 days passed) signs the app out and sends the user to sign-in instead of showing a raw error. `/login` and
+`/register` stay public.
+
+**Tests:**
+1. **A route inventory test** walks `app.routes`: every path must be either in a short, named public list or answer 401 to an
+   anonymous call. A new route added without protection fails the build.
+2. **Two-user tests** per resource: B gets 404 for A's quiz, results, review, document, tutor session, submission list and
+   cannot submit A's quiz; B's lists, dashboard, history, progress, mistakes, memory and topics show none of A's data; B's
+   search and study chat never return A's chunks; B cannot create a tutor session from A's documents; generated questions
+   from A's document are not offered to B, while the shared library is offered to both.
+3. All existing integration tests keep their meaning: the shared `client` fixture is now signed in as a default user; the
+   auth and ownership files use an anonymous client.
+
+**Not in this step:** quiz titles/archiving (`0.20.3`), user admin (`0.20.4`), Postgres row-level security (needs a server).
+
+**Files affected.** Seven repositories, ten services, `rag/*`, `agents/*`, `tools/default_tools.py`, `evaluation/runner.py`,
+all route files, `main.py`, `tests/integration/conftest.py` and the tests that build data; frontend `App.tsx`, `services/api.ts`,
+a `RequireAuth` component and their tests.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
