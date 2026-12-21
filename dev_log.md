@@ -999,6 +999,43 @@ link to it only for owners, then **the full test run** (backend and frontend) th
 
 ---
 
+## 0.20.6 Manage users (app) and the full test run
+
+**Date:** 2026-12-22 | **Status:** planned (not coded yet)
+
+### Plan
+A page for owners to use what `0.20.5` added, then the full test run that closes the database block.
+
+- **Page `/admin/users` ("Accounts"):** one card per account: name, email, an "Owner" or "Member" chip, an "Off" chip when
+  switched off, "You" on your own row, the join date and last sign-in. Actions per row: **Make owner / Make member** and
+  **Turn off / Turn on**. Making a member of an owner, and turning an account off, ask first in plain words ("They will be
+  signed out everywhere and cannot sign in until you turn it back on."); on your own row the question says what you lose
+  ("You will lose owner access" / "You will be signed out"). Turning on and making an owner need no question.
+- **Safeguards stay on the server** (the last active owner, 404, 403); the page shows the server's own message when it
+  refuses, and never pretends a change happened. One action at a time (every button disabled while one runs); the list is
+  fetched again afterwards and a late answer for an older list is ignored; "Load more" for more than 50 accounts.
+- **After changing your own account** the app asks the server who you are again (you may have lost owner access or been
+  signed out), so the page cannot show stale powers.
+- **Who sees it:** a link "Manage accounts" in the account menu, only for owners; a member who types the address gets
+  "Only an owner can manage accounts." without a request being sent. The command palette is a fixed list, so it gets no
+  entry (an owner-only entry would show to everyone).
+- **Sign-in message for a switched-off account:** the server's 403 text is shown on the sign-in page (test only; no change
+  to the page is expected).
+- **Full test run:** the whole backend suite, the whole frontend suite, type-check, lint and build, on a clean checkout.
+  The new row in `docs/testing.md` replaces the "801 plus N added" ledger with one number.
+
+**Files affected.** `types/Admin.ts`, `services/adminApi.ts`, `pages/Admin/Users.tsx` (+ a row component), `App.tsx`,
+`components/layout/UserMenu.tsx`, `navigation.ts` (page title), tests, docs.
+
+**How it will be tested.** Page tests (member sees the notice and no request; list; every action; the questions; the
+server's refusal; stale answers; double clicks; own-account refresh); menu tests (link only for owners); an injected-bug
+round; a live check in the browser against the real API; then the full run.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
