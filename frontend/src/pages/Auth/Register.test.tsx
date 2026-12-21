@@ -30,7 +30,15 @@ function renderPage() {
 async function fill(user: ReturnType<typeof userEvent.setup>, name: string, email: string, password: string) {
   if (name) await user.type(screen.getByLabelText('Your name'), name)
   if (email) await user.type(screen.getByLabelText('Email'), email)
-  if (password) await user.type(screen.getByLabelText('Password'), password)
+  if (password) {
+    const field = screen.getByLabelText('Password')
+    if (password.length > 64) {
+      await user.click(field)
+      await user.paste(password) // 129 keystrokes one by one is slow enough to time out when the whole suite runs at once
+    } else {
+      await user.type(field, password)
+    }
+  }
   await user.click(screen.getByRole('button', { name: 'Create account' }))
 }
 
