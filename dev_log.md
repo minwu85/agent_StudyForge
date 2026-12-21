@@ -1076,7 +1076,7 @@ repository style in its own commit; the 0.18.0 Docker and PostgreSQL live test o
 
 ## 0.21.0 Skill levels (backend)
 
-**Date:** 2026-12-22 | **Status:** planned (not coded yet)
+**Date:** 2026-12-22 | **Status:** done, tag `v0.21.0`
 
 ### Plan
 Decision 10 (roadmap): an Elo-style rating per topic, shown as five levels, a short skippable placement quiz, and a level the
@@ -1131,8 +1131,39 @@ cap, skip, no answers leaked), the migration guard and a `0004 -> 0005` test; th
 **Not in this step:** any screen (`0.21.1`), using the level in answers or questions (`0.22.1`), notifications about level-ups
 (`0.25.0`), calibrating item ratings from real answers (noted for later: needs data).
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Done
+`services/skill_rating.py` (the maths), `skill_service.py`, `skill_repository.py`, `models/skill.py`, `schemas/skill.py`,
+`api/routes/skills.py`, migration `0005`, and the link from `submit_quiz`. Details and numbers are in `docs/backend.md`.
+
+### Problems
+1. **A design weakness found by reading my own code, before any test failed.** The placement question on the person's screen was
+   recomputed from the estimate on every call, so questions added or removed meanwhile (a document upload, say) could turn the
+   one they were looking at into "not the current question". Now the offered question is stored on the run
+   (`placement_runs.current_question_id`, added to `0005` before release), validated against what the person can see, and replaced
+   only if it has gone. Two tests pin it.
+2. **Two test mistakes of mine:** a GET cannot carry a JSON body; and I edited the run's estimate behind the server's back and
+   then answered a question that the server (correctly) no longer considered current.
+3. **Injected bugs: about 80; 9 were missed at first and are closed.** Real gaps: one person's answer touching another person's
+   row on the same topic; a hand-chosen level not replacing the "practice" label; a question of someone else being served if it
+   was somehow stored on a run; no test that early placement questions cover different topics; the exact first estimate step;
+   the per-topic counts on the result and on placement-created rows; topic names in the result; and an in-place edit of the JSON
+   column (my first mutation for that was dead code, so it was redone properly). One "miss" was a control mutation with the same
+   text, as intended.
+4. **A test-count surprise explained rather than guessed:** the suite grew by 125, not the 117 I added by hand, because 8 more tests run
+   once per owned table and there are four new tables.
+
+### Solutions / what was checked
+- 46 unit tests (every rule at its exact edge, including that a chosen level's start rating belongs to that level) and 64
+  integration tests (quiz to rating, the level rules, choosing by hand, the whole placement flow including resume, one-time
+  finishing, the Expert cap, skip, and privacy between two people).
+- A migration test `0004 -> 0005` (data kept, tables removed again) and the existing guard that the models and migrations agree.
+- The whole backend suite on a clean checkout of the commit: **753 passed**.
+- Not done: no screen yet (`0.21.1`); the tutor and question generation do not use the level yet (`0.22.1`); no real PostgreSQL run;
+  the item ratings are labels, not calibrated.
+
+### Next steps
+`0.21.1`: the app side: a first-time prompt (take the placement quiz, skip, or choose a level), the placement flow, a level picker
+per topic, a level badge, a "suggested level" notice and a level-up moment.
 
 ---
 
