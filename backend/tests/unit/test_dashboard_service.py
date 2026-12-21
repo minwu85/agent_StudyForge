@@ -16,7 +16,7 @@ def days_ago(*offsets):
 
 def unfinished(topic="Databases"):
     return QuizHistoryItem(
-        id=7, topic=topic, difficulty=None, week_ids=None, question_count=5, time_limit_minutes=None,
+        id=7, title=None, display_title=topic or "Mixed quiz", archived=False, topic=topic, difficulty=None, week_ids=None, question_count=5, time_limit_minutes=None,
         status=QuizStatus.IN_PROGRESS, correct_count=None, score_percentage=None,
         started_at=datetime(2026, 12, 3), completed_at=None, time_taken_seconds=None,
     )

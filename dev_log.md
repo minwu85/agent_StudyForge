@@ -783,7 +783,7 @@ suite (`0.20.4`); PostgreSQL.
 
 ## 0.20.3 Manage my quizzes (API)
 
-**Date:** 2026-12-21 | **Status:** planned (not coded yet)
+**Date:** 2026-12-21 to 2026-12-22 | **Status:** done, tested, committed locally (not pushed) as `v0.20.3`
 
 ### Plan
 The plan of 2026-12-21 had one step for quiz management. The History page is large and has its own tests, so it is split:
@@ -814,8 +814,38 @@ this step is the API, `0.20.4` is the page, and user management moves to `0.20.5
 refusal; two-user tests for each new route (added to the route inventory automatically); delete with mistakes, answers and
 dependants (foreign keys on); injected bugs.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+1. **A hand-built object in an old unit test** (`QuizHistoryItem` in `test_dashboard_service.py`) failed as soon as the item gained
+   three required fields. Expected; recorded because the cheap fix (making the fields optional) would have hidden a real
+   contract change.
+2. **Three injected bugs were not caught at first:** retake not reshuffling (no test could see an order that is random),
+   a title losing to the topic when a quiz has both (no test had both), and a search that is case sensitive. SQLite's `LIKE`
+   already ignores case for ASCII, so that last bug is invisible on the test database and real on PostgreSQL.
+3. **A search for `%` or `_` would have matched everything** if typed into a `LIKE` unescaped.
+4. **Deleting a quiz has side effects on other tables:** the mistake log points at quizzes without a cascade, and the open-
+   mistakes notebook is derived from answers. A delete that only removed the quiz would fail on the foreign key (or leave
+   orphans on a database without enforcement).
+5. **What archive means was a choice that needs saying:** I read it as "hide from the list", not "pretend it never
+   happened", so statistics still count archived quizzes while the resume suggestion does not offer an archived one.
+6. **Not done here (by design):** the page (`0.20.4`); an "undo" for delete (a deleted quiz is gone; the page will ask first);
+   quiz sharing between users.
+
+### Solutions
+1. Updated the test's object with the new fields.
+2. A test makes the shuffle predictable (reversal) and requires the new order; a test with a title and a topic; and a test
+   that compiles the list query for PostgreSQL and requires `lower(...) LIKE ... ESCAPE`. The query was split into
+   `history_query(...)` so its SQL can be read without a server.
+3. The needle escapes `\`, `%` and `_`, and the query uses `ESCAPE`; tests search for `50%`, `%` and `_`.
+4. `delete_quizzes` removes the mistake-log rows first and then the quiz (answers cascade); topic memory is deliberately kept
+   (it records practice, not one quiz), and a test checks the profile numbers did not change and the notebook emptied.
+5. Written into the plan above and the API docs; two tests cover it (counts stay; resume ignores archived).
+
+**What was checked.** 31 new backend tests (30 in `test_quiz_management.py`, 1 for migration `0003`) and 4 routes added
+automatically to the route inventory; the whole integration and unit folders: **539 passing**. 19 injected bugs: 16 caught
+at once, the other 3 are above and are caught now. **Not done:** a run on PostgreSQL; the frontend (next step).
+
+### Next steps
+`0.20.4`: the History page gets search, an archived view, row actions (rename, archive, delete, retake) and bulk select.
 
 ---
 

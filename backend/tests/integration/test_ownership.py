@@ -255,3 +255,19 @@ def test_adoption_is_all_or_nothing_with_the_registration(client, db, course, mo
     db.expire_all()
     assert db.get(Quiz, ids["quiz"]).user_id is None
     assert db.query(User).count() == 0
+
+
+# --- 0002 -> 0003: titles and archiving keep existing quizzes -----------------------------------------------------------
+
+
+def test_existing_quizzes_survive_the_title_and_archive_migration_unarchived_and_untitled(old_engine):
+    quiz = insert(old_engine, "quizzes", status="COMPLETED", question_count=3)
+    migrate(old_engine, "upgrade", "0003")
+    with old_engine.connect() as connection:
+        row = connection.execute(text("SELECT title, archived_at, question_count FROM quizzes WHERE id = :i"), {"i": quiz}).one()
+    assert tuple(row) == (None, None, 3)
+
+    migrate(old_engine, "downgrade", "0002")
+    columns = {c["name"] for c in inspect(old_engine).get_columns("quizzes")}
+    assert "title" not in columns and "archived_at" not in columns
+    assert owner_of(old_engine, "quizzes", quiz) is None  # ownership column from 0002 is still there, and the row too

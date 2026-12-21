@@ -111,6 +111,9 @@ def _history_item(quiz: Quiz) -> QuizHistoryItem:
         taken = int((quiz.completed_at - quiz.started_at).total_seconds())
     return QuizHistoryItem(
         id=quiz.id,
+        title=quiz.title,
+        display_title=quiz.title or quiz.topic or "Mixed quiz",
+        archived=quiz.archived_at is not None,
         topic=quiz.topic,
         difficulty=quiz.difficulty,
         week_ids=quiz.week_ids,
@@ -126,9 +129,16 @@ def _history_item(quiz: Quiz) -> QuizHistoryItem:
 
 
 def list_history(
-    db: Session, user_id: int, status: QuizStatus | None = None, topic: str | None = None, limit: int = 20, offset: int = 0
+    db: Session,
+    user_id: int,
+    status: QuizStatus | None = None,
+    topic: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+    search: str | None = None,
+    archived: str = "exclude",
 ) -> QuizHistoryResponse:
-    total, quizzes = dashboard_repository.list_quizzes(db, user_id, status, topic, limit, offset)
+    total, quizzes = dashboard_repository.list_quizzes(db, user_id, status, topic, limit, offset, search, archived)
     return QuizHistoryResponse(total=total, items=[_history_item(q) for q in quizzes])
 
 

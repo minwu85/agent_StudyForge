@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.document import Document, DocumentStatus
@@ -8,24 +8,46 @@ from app.repositories import question_repository
 
 
 def list_quizzes(
-    db: Session, user_id: int, status: QuizStatus | None, topic: str | None, limit: int, offset: int
+    db: Session,
+    user_id: int,
+    status: QuizStatus | None,
+    topic: str | None,
+    limit: int,
+    offset: int,
+    search: str | None = None,
+    archived: str = "exclude",
 ) -> tuple[int, list[Quiz]]:
     """Newest first. Returns (total matching, one page of them)."""
-    query = select(Quiz).where(Quiz.user_id == user_id)
-    if status is not None:
-        query = query.where(Quiz.status == status)
-    if topic:
-        query = query.where(Quiz.topic == topic)
-
+    query = history_query(user_id, status, topic, search, archived)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     page = db.scalars(query.order_by(Quiz.started_at.desc(), Quiz.id.desc()).limit(limit).offset(offset)).all()
     return total, list(page)
 
 
+def history_query(user_id: int, status: QuizStatus | None, topic: str | None, search: str | None, archived: str):
+    """The filters of the quiz list, apart from running it, so tests can read the SQL PostgreSQL would get."""
+    query = select(Quiz).where(Quiz.user_id == user_id)
+    if status is not None:
+        query = query.where(Quiz.status == status)
+    if topic:
+        query = query.where(Quiz.topic == topic)
+    if archived == "exclude":
+        query = query.where(Quiz.archived_at.is_(None))
+    elif archived == "only":
+        query = query.where(Quiz.archived_at.is_not(None))
+    if search:
+        # Escape the LIKE wildcards so a search for "50%" finds "50%", not everything.
+        needle = "%" + search.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        query = query.where(
+            or_(func.lower(Quiz.title).like(needle, escape="\\"), func.lower(Quiz.topic).like(needle, escape="\\"))
+        )
+    return query
+
+
 def latest_in_progress(db: Session, user_id: int) -> Quiz | None:
     return db.scalars(
         select(Quiz)
-        .where(Quiz.user_id == user_id, Quiz.status == QuizStatus.IN_PROGRESS)
+        .where(Quiz.user_id == user_id, Quiz.archived_at.is_(None), Quiz.status == QuizStatus.IN_PROGRESS)
         .order_by(Quiz.started_at.desc(), Quiz.id.desc())
         .limit(1)
     ).first()

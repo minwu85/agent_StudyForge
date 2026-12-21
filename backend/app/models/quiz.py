@@ -18,6 +18,7 @@ class Quiz(Owned, Base):
     __tablename__ = "quizzes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str | None] = mapped_column(String(120), nullable=True)
     topic: Mapped[str | None] = mapped_column(String(120), nullable=True)
     difficulty: Mapped[str | None] = mapped_column(String(20), nullable=True)
     week_ids: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)
@@ -27,6 +28,8 @@ class Quiz(Owned, Base):
     score: Mapped[int | None] = mapped_column(nullable=True)
     started_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc))
     completed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # NULL = active. Archiving only hides a quiz from the default list; it still counts in progress and memory.
+    archived_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
     quiz_questions: Mapped[list["QuizQuestion"]] = relationship(
         back_populates="quiz", cascade="all, delete-orphan", order_by="QuizQuestion.question_order"

@@ -762,6 +762,10 @@ frontend never computes or trusts a score itself.
 | POST   | `/api/quizzes`                | Create a quiz (random question selection by topic/difficulty/week_ids filters) |
 | POST   | `/api/quizzes/generate-questions` | Quiz Agent: `{course_id, week_ids?, topic?, difficulty, question_count}` → generates cloze questions from uploaded documents, runs them through the rule-based evaluation agent, stores accepted ones |
 | GET    | `/api/quizzes/{id}`           | Fetch a quiz (answers hidden until completed)         |
+| PATCH  | `/api/quizzes/{id}`           | `{title?, archived?}`: rename (null or blank clears it) and archive or restore (0.20.3) |
+| DELETE | `/api/quizzes/{id}`           | Delete the quiz, its answers and its mistake-log rows; topic memory is kept (0.20.3) |
+| POST   | `/api/quizzes/{id}/retake`    | A new unfinished quiz with the same questions in a new order and the same settings (0.20.3) |
+| POST   | `/api/quizzes/bulk`           | `{ids (1 to 200), action: archive \| restore \| delete}` → `{affected, skipped}`; other users' ids are skipped, never named (0.20.3) |
 | POST   | `/api/quizzes/{id}/submit`    | Submit answers, scores server-side, marks completed   |
 | GET    | `/api/results/{id}`           | Score summary                                         |
 | GET    | `/api/results/{id}/review`    | Per-question breakdown with correct answers + explanations |
@@ -772,7 +776,7 @@ frontend never computes or trusts a score itself.
 | POST   | `/api/tutor/sessions/{id}/hint`   | Reveals a masked hint for the current unanswered turn                          |
 | GET    | `/api/progress`               | Completed-quiz count, average score, score-over-time trend, and accuracy by topic |
 | GET    | `/api/dashboard`              | Home page data: totals, streak, this week, material counts, the unfinished quiz, recent quizzes, a 14-day activity strip and one suggested next step |
-| GET    | `/api/history`                | Quizzes newest first, `?status=&topic=&limit=&offset=`, with `{total, items}` |
+| GET    | `/api/history`                | Your quizzes newest first, `?status=&topic=&q=&archived=exclude\|only\|include&limit=&offset=`, with `{total, items}`; items carry `title`, `display_title` (title, else topic, else "Mixed quiz") and `archived` (0.20.3) |
 | GET    | `/api/mistakes`               | Questions the student currently gets wrong, newest miss first, `?topic=`, with `{total, topics, items}` |
 | POST   | `/api/mistakes/practice`      | `{topic?, question_count?, time_limit_minutes?}` → a new quiz made from open mistakes (404 when there are none) |
 | POST   | `/api/auth/register`          | `{email, display_name, password}` → 201 and the user; signs in with a cookie (0.19.0) |

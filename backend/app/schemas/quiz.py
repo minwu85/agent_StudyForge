@@ -1,18 +1,36 @@
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.question import AnswerOption, Difficulty
 from app.models.quiz import QuizStatus
 from app.schemas.question import QuestionPublic, QuestionWithAnswer
 
 
+MAX_TITLE = 120
+
+
+def clean_title(value: str | None) -> str | None:
+    """Spaces collapsed; blank means "no title" (the list then falls back to the topic)."""
+    if value is None:
+        return None
+    title = " ".join(value.split())
+    return title or None
+
+
 class QuizCreateRequest(BaseModel):
+    title: str | None = Field(default=None, max_length=MAX_TITLE)
     topic: str | None = None
     difficulty: Difficulty | None = None
     week_ids: list[int] | None = None
     question_count: int = 10
     time_limit_minutes: int | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str | None) -> str | None:
+        return clean_title(value)
 
 
 class QuestionGenerationRequest(BaseModel):
@@ -50,6 +68,7 @@ class QuizPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    title: str | None
     topic: str | None
     difficulty: str | None
     week_ids: list[int] | None
@@ -68,3 +87,25 @@ class AnswerSubmission(BaseModel):
 
 class QuizSubmitRequest(BaseModel):
     answers: list[AnswerSubmission]
+
+
+class QuizUpdateRequest(BaseModel):
+    """Only what the owner may change about a quiz. Leave a field out to leave it alone; `title: null` clears the title."""
+
+    title: str | None = Field(default=None, max_length=MAX_TITLE)
+    archived: bool | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str | None) -> str | None:
+        return clean_title(value)
+
+
+class BulkQuizRequest(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=200)
+    action: Literal["archive", "restore", "delete"]
+
+
+class BulkQuizResult(BaseModel):
+    affected: int
+    skipped: int  # not found, or not yours: the two are not told apart

@@ -8,6 +8,9 @@ from app.models.quiz import QuizStatus
 
 class QuizHistoryItem(BaseModel):
     id: int
+    title: str | None
+    display_title: str  # the title, else the topic, else "Mixed quiz"
+    archived: bool
     topic: str | None
     difficulty: str | None
     week_ids: list[int] | None
