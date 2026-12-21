@@ -77,6 +77,7 @@ The ledger:
 | `v0.19.0` | targeted | +49 | n/a | + 101 | accounts API: 17 unit and 32 integration; with the schema, PostgreSQL-DDL and smoke tests 83 passing |
 | `v0.19.1` | targeted | n/a | +67 | + 168 | sign in and register, session provider, account menu; 187 related passing |
 | `v0.19.2` | targeted | +9 | +20 | + 197 | profile: 41 tests in the auth file (92 passing with the related backend files); 343 related frontend passing |
+| `v0.20.0` | targeted | +9 | n/a | + 206 | Alembic baseline and guard: 9 tests; with the smoke and PostgreSQL-DDL files 38 passing; 8 injected bugs, all caught |
 | `v0.20` | **full** (planned) | | | | the next full run; rows for steps in between are added as each step ships |
 
 The table is updated in the same commit as each step, and the figures in the README and `progress.md` quote this

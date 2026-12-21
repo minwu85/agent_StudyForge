@@ -197,13 +197,14 @@ topic is "what it's about". A quiz can filter by any combination of `week_ids` (
 `topic`, and `difficulty`; whichever ones were used are recorded on the `Quiz` row itself so a
 completed quiz still shows what filters produced it.
 
-**No migrations yet.** There's no Alembic setup — `database/seed.py` calls
-`Base.metadata.drop_all()` then `create_all()` on every run, so changing a model means rerunning
-the seed script, which wipes all local data (including past quiz attempts) *and* clears
-`storage/documents/` so uploaded files stay in sync with the now-empty `documents` table. This is
-fine for a single-developer local project pre-launch; introducing Alembic is deferred until the
-schema needs to change without losing real data (see [roadmap.md](roadmap.md)'s
-`database/migrations/` entry).
+**Migrations (Alembic, since 0.20.0).** The schema is versioned in `backend/migrations/versions/`; `0001` is the
+baseline (the tables as they were at 0.19.2). From now on a model change comes with a migration:
+`alembic revision --autogenerate -m "what changed"`, read the generated file, then `alembic upgrade head`.
+`alembic upgrade head --sql` prints the SQL without a server. A database made by the old `create_all` is adopted with
+`alembic stamp 0001`. `python -m app.database.seed` is still the *reset* tool: it drops everything, rebuilds the schema
+**through the migrations** (`seed.rebuild_schema`), clears `storage/documents/` and inserts the sample data, so it wipes
+local data. `tests/integration/test_migrations.py` fails if a model and the migrations disagree. The tests' own database
+is still built with `create_all` (fast), which that guard proves is equivalent.
 
 ## Document pipeline (Phase 3)
 
@@ -913,10 +914,10 @@ second lookup for a still-pending row misses it and inserts a duplicate. Either 
 constructing the object or `db.flush()` right after `db.add()`. Fakes in unit tests hide this, because they start with
 the values filled in. Four bugs of this family were fixed at `v0.11` (see [progress.md](progress.md)).
 
-**Changing a foreign-key rule needs a reseed.** There are no migrations, so an existing database keeps its old
-constraints. `python -m app.database.seed` drops and recreates everything.
+**Changing a foreign-key rule needs a migration** (0.20.0 onwards; before it, a reseed). An existing database keeps its
+old constraints until a migration changes them.
 
-**Model registry rule.** `seed.py` creates tables with `Base.metadata.create_all`, which only sees
+**Model registry rule.** `create_all` and Alembic's autogenerate only see
 models that have been imported. Every new `models/*.py` must be imported in
 `app/models/__init__.py`, or its table silently won't exist. `tests/unit/test_model_registry.py`
 guards this: it lists the expected tables and fails if one is missing (it caught exactly this bug

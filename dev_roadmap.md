@@ -50,7 +50,7 @@ and contrast test guard. React 19 + TypeScript + Vite + Tailwind v4 on the front
 6. **Commit messages** use Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`), written
    under the owner's Git identity only. Tags stay `v0.N.P`, one per released step.
 7. **Testing stays proportional** ([docs/testing.md](docs/testing.md)): targeted tests per step, the whole suite at
-   `0.20.0`, `0.30`-style milestones and the release gates `1.0.0` and `2.0.0`.
+   `0.20.4` (end of the database block), later milestones and the release gates `1.0.0` and `2.0.0`.
 8. **Gamification is opt-in and gentle.** Research (below) shows streaks and points raise engagement but can crowd
    out the wish to learn and add pressure. Streaks stay, but nothing punishes a missed day, and badges (`2.0.0`) can be
    switched off.
@@ -109,7 +109,7 @@ that every private route depends on (stages 19 and 20); preferences and messages
 | `0.19.0` | Accounts API | `users`, `user_sessions`; register, login, logout, me, change password; scrypt hashes; login throttling; sessions revoked on password change. Routes are still public, so the app keeps working | **done** |
 | `0.19.1` | Sign in and out in the app | login and register pages, `AuthProvider`, user menu in the top bar | **done** |
 | `0.19.2` | Profile | display name, avatar colour, change password, sign out everywhere | **done** |
-| `0.20.0` | Migrations | Alembic: a baseline that equals today's tables, a test that migrations and the models agree, an upgrade path for existing databases | planned |
+| `0.20.0` | Migrations | Alembic: a baseline that equals today's tables, a test that migrations and the models agree, an upgrade path for existing databases | **done** |
 | `0.20.1` | Ownership columns | `user_id` on quizzes, mistakes, learning memory, tutor, coding, agent runs, documents and chunks; unique `(user_id, topic)` for memory; existing rows go to the first account | planned |
 | `0.20.2` | Private routes | every private route requires a user and filters by it; the app redirects to sign-in and handles an expired session; two-user leak tests on every route | planned |
 | `0.20.3` | Manage my quizzes | quiz title, list with search and filters, rename, archive, delete, retake; API and a "My quizzes" page | planned |

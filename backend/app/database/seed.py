@@ -7,6 +7,10 @@ tables on every run, so it is destructive to any existing local data.
 """
 
 import shutil
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -17,6 +21,8 @@ from app.models.coding import CodingQuestion
 from app.models.course import Course, Week
 from app.models.question import AnswerOption, Difficulty, Question
 from app.sandbox.samples import SAMPLE_CODING_QUESTIONS
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 WEEKS = [
     (1, "Programming Fundamentals", "Python Basics"),
@@ -415,12 +421,28 @@ def populate(db: Session) -> Course:
     return course
 
 
+def rebuild_schema(target) -> None:
+    """Drop every table and build the schema again from the migrations.
+
+    The migrations are the same path production uses, so a development database can never differ from a real one.
+    Alembic's own bookkeeping table is dropped too, so the history starts clean. Only touches the database; the
+    uploaded files on disk are handled by `seed()`.
+    """
+    Base.metadata.drop_all(bind=target)
+    with target.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    with target.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "head")
+
+
 def seed():
     with engine.begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
 
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+    rebuild_schema(engine)
 
     # dropping the `documents` table orphans any uploaded files on disk; clear them too so
     # storage stays in sync with the (now-empty) documents table.

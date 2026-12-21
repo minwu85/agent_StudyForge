@@ -538,7 +538,7 @@ _Recorded per step below._
 
 ## 0.20.0 Migrations (Alembic)
 
-**Date:** 2026-12-21 | **Status:** planned (not coded yet)
+**Date:** 2026-12-21 | **Status:** done, tested, committed locally (not pushed) as `v0.20.0`
 
 ### Plan
 - **Add `alembic`** (owner-approved 2026-12-21) to `requirements.txt`, pinned to the installed version.
@@ -567,8 +567,41 @@ vector extension and a `vector(384)` column.
 suite for the files that build their schema (conftest keeps `create_all`: fast, and the guard test proves it is
 equivalent); injected bugs in the guard.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+1. **My first live check of `seed.py` was stopped by the safety classifier, rightly:** `seed()` does not only rebuild the
+   schema, it also deletes the real `backend/storage/documents` folder. Running it "against a throwaway SQLite file" would
+   still have wiped the uploaded files. Nothing was deleted (the command was refused before it ran), but I had planned
+   something that could have.
+2. **The schema rebuild and the file deletion were one function**, so the schema part could not be tested safely.
+3. **PostgreSQL leaves its enum types behind when a table is dropped.** A baseline whose downgrade only drops tables
+   would fail on the next upgrade with "type already exists". This cannot be seen on SQLite.
+4. **A guard that always passes proves nothing.** The first draft of "models and migrations agree" had no test that it can
+   fail.
+5. Alembic warned that `prepend_sys_path` needs a `path_separator` setting in its newer versions.
+6. The docs said "no migrations yet" in three places; and `dev_roadmap.md` decision 7 still said the full test run is at
+   `0.20.0` (it moved to `0.20.4`, see the plan).
+
+### Solutions
+1. Split the function: `seed.rebuild_schema(engine)` only touches tables (this is what is tested, on in-memory SQLite);
+   `seed()` still removes the files and inserts the data, and was **not** run. Its change is two lines, covered by the
+   rebuild test.
+2. As above.
+3. The baseline's downgrade drops the six enum types on PostgreSQL; a test compiles the downgrade for PostgreSQL and checks
+   each `DROP TYPE`. **Not run on a real PostgreSQL** (Docker, `0.18.0`).
+4. Added a test that removes a column behind Alembic's back and requires the comparison to report it.
+5. Added `path_separator = os`.
+6. Updated `docs/backend.md`. The roadmap's decision 7 is corrected in the appended Corrections below.
+
+**What was checked.** 9 new tests; 38 passing together with the database smoke and PostgreSQL-DDL files. **8 injected bugs,
+all caught** (baseline first): a model column with no migration, an index lost, an index no longer unique, the vector
+extension missing, an enum type missing from the downgrade, a table missing from the downgrade, the seed keeping the old
+version row, and the environment ignoring a supplied connection. The real command line was also run: `alembic upgrade head`
+on a SQLite file made 20 tables (19 plus Alembic's) with version `0001`; `alembic upgrade head --sql` for PostgreSQL printed
+the vector extension and `VECTOR(384)`. **Not done:** a run on a real PostgreSQL; the full suite (`0.20.4`).
+
+### Next steps
+`0.20.1`: add `user_id` (and the unique `(user_id, topic)` for memory) in the first real migration, with existing rows
+given to the first account, and test the upgrade on a database that already holds data.
 
 ---
 
@@ -579,3 +612,5 @@ _To fill in after implementation._
   auth, password and response-schema files only; with the PostgreSQL-DDL and smoke files the backend run was **92**.
 - **`restriction.md` and commit style:** commits from `0.17.0` follow Conventional Commits (`feat:`, `docs:` ...).
   Earlier commits used the `vX.Y.Z: ...` style the owner asked for in the first stages; they are not rewritten.
+- **`dev_roadmap.md` decision 7** says the whole suite runs at `0.20.0`. Per the plan of 2026-12-21 it runs at `0.20.4`
+  (end of the database block). `0.20.0` only adds the migration tooling and had no new feature to justify a full run.
