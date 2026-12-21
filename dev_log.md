@@ -605,6 +605,46 @@ given to the first account, and test the upgrade on a database that already hold
 
 ---
 
+## 0.20.1 Ownership columns
+
+**Date:** 2026-12-21 | **Status:** planned (not coded yet)
+
+### Plan
+The first real migration (`0002`). Nothing in the app reads the new columns yet (that is `0.20.2`), so this step changes
+the database and the models and must leave every existing behaviour alone.
+
+- **New column `user_id`** (foreign key to `users.id`, `ON DELETE CASCADE`, indexed, **nullable**) on `quizzes`, `mistakes`,
+  `learning_profiles`, `tutor_sessions`, `code_submissions`, `agent_runs`, `documents`, **`document_chunks`** (copied from
+  the document, so retrieval can filter without a join, as the RAG research advises) and `questions`.
+  On `questions` NULL means "part of the shared library", and a question made from a user's document gets that user.
+- **Not owned (shared library):** `courses`, `weeks`, `coding_questions`, `evaluation_*`. Child rows (`quiz_questions`,
+  `tutor_turns`, `agent_steps`) belong to their parent and need no column of their own.
+- **One mixin** (`models/ownership.py`) declares the column once, so no model can spell it differently.
+- **Memory:** `learning_profiles.topic` stops being globally unique; the rule becomes unique `(user_id, topic)`.
+- **Existing rows:** the migration gives them to the first account (lowest `id`) if one exists. If no account exists yet
+  they stay NULL, and **the first registration claims them** (the first account is the owner, and until now there was one
+  implicit user). Questions are never claimed, except those made from a document that is claimed.
+- **Why nullable:** legacy rows and the shared library need it. The price is that a row created without an owner is not
+  rejected by the database; `0.20.2` therefore makes every repository take the user, and a test checks created rows are
+  owned.
+- **Downgrade** removes the columns and puts the old unique topic back (it would fail if two users now share a topic; the
+  migration says so instead of failing in the middle).
+
+**Files affected.** `models/ownership.py`, nine models, `migrations/versions/0002_*.py`, `auth_service.register` plus a
+repository function that claims unowned rows, tests.
+
+**Expected outcome.** Upgrade on a database made by `0001` and holding quizzes, mistakes and a document with chunks:
+everything has the first user's id, the library questions are still NULL, and the app's quiz flow still works.
+
+**How it will be tested.** A migration test on seeded data (with and without a user), the guard test, cascade and unique
+tests, the claim-on-first-registration test, a run of the integration tests for quizzes, mistakes, topics and documents
+to prove nothing else moved, injected bugs.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
