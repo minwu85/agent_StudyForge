@@ -536,6 +536,42 @@ _Recorded per step below._
 
 ---
 
+## 0.20.0 Migrations (Alembic)
+
+**Date:** 2026-12-21 | **Status:** planned (not coded yet)
+
+### Plan
+- **Add `alembic`** (owner-approved 2026-12-21) to `requirements.txt`, pinned to the installed version.
+- **Layout:** `backend/alembic.ini`, `backend/migrations/env.py`, `backend/migrations/versions/`. `env.py` takes the database
+  URL from `app.config.settings` (so `.env` still decides), imports `app.models` so every table is known, uses batch mode
+  on SQLite (SQLite cannot `ALTER` most things otherwise), and accepts a ready connection so tests can run migrations
+  in memory.
+- **Baseline `0001`:** creates exactly today's tables (generated from the models, then read and checked by hand), and on
+  PostgreSQL first runs `CREATE EXTENSION IF NOT EXISTS vector`. An existing database that already has the tables is
+  adopted with `alembic stamp 0001`, not re-created.
+- **Seed:** `seed.py` stops calling `create_all` and builds the schema with `alembic upgrade head`, so a development
+  database and a production database come from the same path.
+- **A guard test:** run `upgrade head` on an empty in-memory SQLite database and compare it with the models
+  (`alembic.autogenerate.compare_metadata` must find no difference); `downgrade base` must leave nothing. This is what
+  stops a future model change without a migration.
+- **Not in this step:** any new column (that is `0.20.1`), and anything on PostgreSQL that needs a running server.
+
+**Files affected.** `backend/requirements.txt`, `backend/alembic.ini`, `backend/migrations/*`, `app/database/seed.py`,
+`tests/integration/test_migrations.py`, `docs/backend.md`.
+
+**Expected outcome.** `alembic upgrade head` on an empty SQLite file gives the same tables as `create_all`; the guard test
+passes and fails when a model gets a column with no migration; `alembic upgrade head --sql` for PostgreSQL contains the
+vector extension and a `vector(384)` column.
+
+**How it will be tested.** The new test file; the existing database smoke and PostgreSQL-DDL tests; the integration
+suite for the files that build their schema (conftest keeps `create_all`: fast, and the guard test proves it is
+equivalent); injected bugs in the guard.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)

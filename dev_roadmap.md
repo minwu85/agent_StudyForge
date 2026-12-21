@@ -51,6 +51,9 @@ and contrast test guard. React 19 + TypeScript + Vite + Tailwind v4 on the front
    under the owner's Git identity only. Tags stay `v0.N.P`, one per released step.
 7. **Testing stays proportional** ([docs/testing.md](docs/testing.md)): targeted tests per step, the whole suite at
    `0.20.0`, `0.30`-style milestones and the release gates `1.0.0` and `2.0.0`.
+8. **Gamification is opt-in and gentle.** Research (below) shows streaks and points raise engagement but can crowd
+   out the wish to learn and add pressure. Streaks stay, but nothing punishes a missed day, and badges (`2.0.0`) can be
+   switched off.
 9. **Ownership is a `user_id` column plus a mandatory filter in the repositories** (shared tables, the default for
    this size of app), checked by two-user tests on every private route. Postgres row-level security is added later as a
    second line of defence once PostgreSQL can be run here (`0.18.0`); it cannot be verified today.
@@ -58,9 +61,6 @@ and contrast test guard. React 19 + TypeScript + Vite + Tailwind v4 on the front
     is offered, can be skipped, and the level can also be chosen by hand. See section 3 for the research.
 11. **The LLM is optional and off by default.** No key means the rules-based answers keep working. With a key, text from the
     user's own documents is sent to Anthropic; the Settings page will say so before it can be switched on.
-8. **Gamification is opt-in and gentle.** Research (below) shows streaks and points raise engagement but can crowd
-   out the wish to learn and add pressure. Streaks stay, but nothing punishes a missed day, and badges (`2.0.0`) can be
-   switched off.
 
 ## 3. Research that shaped the plan
 
