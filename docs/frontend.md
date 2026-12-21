@@ -62,8 +62,9 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
 /quiz/:quizId   Quiz         Exam-taking UI: timer, question nav grid, flagging, submit
 /results/:id    Results      Score ring, by-topic breakdown, a "Practice <weakest topic>" link, and a review that
                               filters to Wrong / Flagged / Unanswered (stage 13)
-/history        History      Every quiz, newest first: filter by status and topic, Review / Retake / Resume,
-                              Load more (stage 13)
+/history        History      Every quiz, newest first: search, filter by status, topic and archive, and manage each
+                              quiz: Review / Resume, Retake (same questions), Similar quiz, Rename, Archive / Restore,
+                              Delete (asks first), bulk select, Undo after archiving, Load more (stage 13, 0.20.4)
 /mistakes       Mistakes     Questions you last got wrong, with your answer, the right one and the explanation;
                               topic chips; "Practice N questions" builds a quiz from them (stage 14)
 (Every route below `/register` requires an account since 0.20.2: `auth/RequireAuth.tsx` sends a visitor to `/login?next=<page>`, shows a
@@ -152,7 +153,8 @@ frontend/src/
 │   ├── dailyGoal.ts          the saved daily quiz goal (1 to 10, localStorage, safe when storage is blocked; clearGoal for Reset)
 │   ├── focusTrap.ts          trapTab: keeps Tab inside a dialog (review dialog and command palette, stage 15)
 │   ├── theme.ts              light, dark or system: the saved choice (nothing saved = system), the live system watcher; applied as data-theme on the page root
-│   └── csv.ts                csvCell (quotes, and formulas defused), historyToCsv, downloadTextFile (UTF-8 with a byte-order mark)
+│   ├── csv.ts                csvCell (quotes, and formulas defused), historyToCsv, downloadTextFile (UTF-8 with a byte-order mark)
+│   └── useDebounced.ts       a value that settles after it stops changing (the History search waits 300 ms)
 └── hooks/
     ├── useTimer.ts            countdown hook used by the Quiz page's exam timer
     └── useTheme.ts            useThemeState (used once, by ThemeProvider) and useTheme (reads the shared theme, choice and toggle)
@@ -197,11 +199,26 @@ Home
 
 History
   → getTopics()               fills the Topic filter (hidden if it fails; the list still works)
-  → getHistory({status, topic, limit: 10, offset})   GET /api/history
-  → state:                    page = { key: "status|topic", items, total }
+  → getHistory({status, topic, q, archived, limit: 10, offset})   GET /api/history   (empty filters are not sent;
+                               archived is omitted for the default "Active" view)
+  → updateQuiz / deleteQuiz / retakeQuiz / bulkQuizzes   PATCH, DELETE, POST /api/quizzes/...  (0.20.4)
+  → state:                    page = { key: "status|topic|search|archive", items, total }
                                A page is shown only for the key it was fetched for, and "loading" is derived
                                (no page for the current key yet), not set from an effect. "Load more" has its own
                                request token, so a late answer for a filter the student has left is ignored.
+
+                              Managing quizzes (0.20.4), rules that keep actions from crossing over:
+                               - one action at a time: `run()` refuses a second call and every action button is
+                                 disabled while one runs, so a double click cannot delete or retake twice;
+                               - after an action the first page is fetched again, and a "load more" that was in flight
+                                 is ignored (it belongs to the old list);
+                               - the selection is cleared when a filter changes and after an action, and only counts
+                                 quizzes that are on screen; bulk buttons act on the selected ids, never on the page;
+                               - Delete (one or many) asks first; Archive offers Undo (a bulk restore); a failed action
+                                 shows an alert, keeps the list and re-enables the buttons;
+                               - Rename is a box inside the row: Enter saves, Escape or Cancel closes it without a request
+                                 (Escape is stopped there so it does not also close something above), a blank name clears the title;
+                               - Retake calls the API and opens the new quiz; "Similar quiz" is the old pre-filled setup link.
   → links:                    Review → /results/:id, Retake → /quiz/setup?topic=&difficulty= (only what the quiz
                                had; no invented topic), Resume → /quiz/:id
 

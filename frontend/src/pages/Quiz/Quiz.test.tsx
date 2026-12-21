@@ -29,6 +29,7 @@ function makeQuiz(overrides: Partial<QuizPublic> = {}): QuizPublic {
   })
   return {
     id: 7,
+    title: null,
     topic: 'Databases',
     difficulty: null,
     week_ids: null,

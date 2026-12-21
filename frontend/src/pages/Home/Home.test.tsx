@@ -11,7 +11,7 @@ vi.mock('../../services/dashboardApi', () => ({ getDashboard: vi.fn() }))
 const getDashboard = vi.mocked(dashboardApi.getDashboard)
 
 const quiz = (id: number, topic: string | null, score: number): QuizHistoryItem => ({
-  id, topic, difficulty: 'easy', week_ids: null, question_count: 10, time_limit_minutes: null, status: 'completed',
+  id, title: null, display_title: topic ?? 'Mixed quiz', archived: false, topic, difficulty: 'easy', week_ids: null, question_count: 10, time_limit_minutes: null, status: 'completed',
   correct_count: score / 10, score_percentage: score, started_at: '2026-12-01T10:00:00Z',
   completed_at: '2026-12-01T10:10:00Z', time_taken_seconds: 600,
 })

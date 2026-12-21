@@ -2,6 +2,10 @@ import type { QuizStatus } from './Quiz'
 
 export interface QuizHistoryItem {
   id: number
+  title: string | null
+  /** The title, else the topic, else "Mixed quiz" (decided by the server). */
+  display_title: string
+  archived: boolean
   topic: string | null
   difficulty: string | null
   week_ids: number[] | null

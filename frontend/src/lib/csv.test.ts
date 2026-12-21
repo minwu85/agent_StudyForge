@@ -3,7 +3,7 @@ import type { QuizHistoryItem } from '../types/Dashboard'
 import { csvCell, downloadTextFile, historyToCsv } from './csv'
 
 const quiz = (overrides: Partial<QuizHistoryItem> = {}): QuizHistoryItem => ({
-  id: 9, topic: 'Databases', difficulty: 'easy', week_ids: null, question_count: 10, time_limit_minutes: null,
+  id: 9, title: null, display_title: 'Databases', archived: false, topic: 'Databases', difficulty: 'easy', week_ids: null, question_count: 10, time_limit_minutes: null,
   status: 'completed', correct_count: 8, score_percentage: 80, started_at: '2026-12-01T10:00:00Z',
   completed_at: '2026-12-01T10:12:00Z', time_taken_seconds: 720, ...overrides,
 })

@@ -3,6 +3,7 @@ import type { AnswerOption, Difficulty, QuestionPublic, QuestionWithAnswer } fro
 export type QuizStatus = 'in_progress' | 'completed'
 
 export interface QuizCreateRequest {
+  title?: string | null
   topic?: string | null
   difficulty?: Difficulty | null
   week_ids?: number[] | null
@@ -19,6 +20,7 @@ export interface QuizQuestionPublic {
 
 export interface QuizPublic {
   id: number
+  title: string | null
   topic: string | null
   difficulty: string | null
   week_ids: number[] | null
@@ -57,4 +59,17 @@ export interface QuestionGenerationResponse {
   requested: number
   accepted: QuestionWithAnswer[]
   rejected: RejectedCandidate[]
+}
+
+export interface QuizUpdateRequest {
+  /** Leave out to keep the title; null or blank clears it. */
+  title?: string | null
+  archived?: boolean
+}
+
+export type BulkQuizAction = 'archive' | 'restore' | 'delete'
+
+export interface BulkQuizResult {
+  affected: number
+  skipped: number
 }

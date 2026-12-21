@@ -851,7 +851,7 @@ at once, the other 3 are above and are caught now. **Not done:** a run on Postgr
 
 ## 0.20.4 Manage my quizzes (app)
 
-**Date:** 2026-12-22 | **Status:** planned (not coded yet)
+**Date:** 2026-12-22 | **Status:** done, tag `v0.20.4`
 
 ### Plan
 The History page becomes the place to manage quizzes, using the API of `0.20.3`.
@@ -879,8 +879,48 @@ The History page becomes the place to manage quizzes, using the API of `0.20.3`.
 **How it will be tested.** Updated History tests plus new ones per action and per failure; the contrast and accessibility
 sweeps; injected bugs (double submit, stale answers, selection leaks); a live check in the browser against the real API.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Done
+History page: search (waits 300 ms after typing), Active / Archived / Active and archived selector, per-row Review or
+Resume, Retake, Similar quiz, inline Rename, Archive / Restore, Delete with a question first; a checkbox per row,
+"Select all on this page" and a bar for Archive / Restore / Delete selected; a status line after each action with
+Undo after archiving. New: `QuizRow.tsx`, `lib/useDebounced.ts`.
+
+### Problems
+1. **Prettier's defaults rewrote my files.** I ran `prettier --write` on four files without checking the repository's
+   style (no semicolons, single quotes, 120 columns); it added semicolons and double quotes, which made my first
+   mutation patterns stop matching. Fixed by re-running with the repository's options. The same slip had been made in
+   `App.tsx` at `0.20.2` and committed (HEAD still has semicolons and double quotes there); I left it alone in this
+   step so the commit stays about one thing, and it is listed under Next steps.
+2. **The contrast guard failed twice:** a `text-stone-400` search icon (2.5:1) and `text-red-800` / `text-emerald-800`
+   on a light background, which the dark theme turns pale (2.0:1). Used `stone-500`, `red-700`, `emerald-700` (the
+   shades the project already uses for such text) and kept `red-800` only as a background under white text.
+3. **"Retake" changed meaning.** It used to be a link to a pre-filled setup page; the API now has a real retake (same
+   questions, new order). The old link is renamed "Similar quiz" so nothing silently changes what the button does.
+4. **A wrong empty message, found in the browser, not by a test.** After archiving every quiz the page said "You have
+   not taken a quiz yet.". The first version of the tests did not look at this case. The message is now "You have no
+   quizzes to show here yet." with a hint to choose Archived, shown only in the default view.
+5. **28 injected bugs; 7 were not caught at first.** Five were real gaps and are closed with tests: bulk acts on the
+   whole page instead of the selection, Undo offered after a restore or delete, the list key ignoring the search or the
+   archive view (a late answer for the old view could replace the new one), and a "load more" surviving a reload.
+   Two were the same rule guarded twice (`run()` refuses a second call, and the buttons are disabled); removing either
+   alone changes nothing a user can see, removing both is caught.
+6. A browser click by element reference once missed its target after the page scrolled (nothing happened); clicking
+   by the coordinates in a fresh screenshot worked. Not an app problem.
+
+### Solutions / what was checked
+- Targeted tests: 33 more in `History.test.tsx` (58 in the file) and 4 for `useDebounced`; the 203 related frontend
+  tests pass (including the contrast and accessibility sweeps and `App.test.tsx`); `tsc`, lint and the build are clean.
+- Live check against the real API (SQLite): rename, archive and Undo, search (one request for the whole word, case
+  ignored), Retake (a new unfinished quiz with the same title opened; it appears as In progress and has no Retake),
+  delete with the question (the server then answers 404 for it), select all and bulk archive, the archive view with
+  Restore, and the dark theme. The pane was small (about 280 px wide), so this was the small-screen layout; I did not
+  look at a wide desktop layout.
+- Not done: no end-to-end test of a very long title in the row; the CSV export still lists the topic, not the title.
+
+### Next steps
+`0.20.5`: the owner manages accounts (list, disable, enable, change role, never the last owner), the evaluation run
+history becomes admin-only, and the full backend and frontend test run. Small chore to schedule: reformat `App.tsx`
+to the repository's style in a commit of its own.
 
 ---
 

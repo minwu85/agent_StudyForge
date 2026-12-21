@@ -2,9 +2,14 @@ import { api } from './api'
 import type { DashboardResponse, QuizHistoryResponse } from '../types/Dashboard'
 import type { QuizStatus } from '../types/Quiz'
 
+export type ArchiveFilter = 'exclude' | 'only' | 'include'
+
 export interface HistoryQuery {
   status?: QuizStatus
   topic?: string
+  /** Search in the title and topic. */
+  q?: string
+  archived?: ArchiveFilter
   limit?: number
   offset?: number
 }
