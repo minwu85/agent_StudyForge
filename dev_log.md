@@ -849,6 +849,41 @@ at once, the other 3 are above and are caught now. **Not done:** a run on Postgr
 
 ---
 
+## 0.20.4 Manage my quizzes (app)
+
+**Date:** 2026-12-22 | **Status:** planned (not coded yet)
+
+### Plan
+The History page becomes the place to manage quizzes, using the API of `0.20.3`.
+
+- **Types and API calls:** `title`, `display_title`, `archived` on a history item; `title` on a quiz; `getHistory` gains `q` and
+  `archived`; new calls for rename, archive/restore, delete, retake and bulk.
+- **Toolbar:** a search box (waits 300 ms after typing, so it does not ask the server on every key), an Active / Archived /
+  All selector next to the existing status and topic filters.
+- **Each quiz:** its display title, an "Archived" chip when it is, and actions: Review or Resume, **Retake** (same
+  questions, new order: calls the API and opens the new quiz), **Similar quiz** (the old Retake link to the pre-filled
+  setup, renamed because "Retake" now means the same questions), **Rename** (inline: Enter saves, Escape cancels), Archive or
+  Restore, **Delete** (asks "Delete this quiz? This cannot be undone." first).
+- **Selecting:** a checkbox per quiz, "Select all on this page", and a bar with Archive / Restore / Delete (asks first) / Clear.
+  The selection is cleared when the filters change and pruned to what is on screen.
+- **No cross-interaction surprises:** one action at a time (every action button is disabled while one runs, so a double
+  click cannot delete twice or retake twice); a slow list answer for old filters is still ignored (existing rule, now also
+  for search and the archive selector); after an action the first page is fetched again and the old "load more" in flight
+  is ignored; archiving offers **Undo**; a failed action shows an alert and leaves the list as it was.
+- **Not in this step:** drag and drop, sorting by score, keyboard shortcuts for the list.
+
+**Files affected.** `types/Dashboard.ts`, `types/Quiz.ts`, `services/dashboardApi.ts`, `services/quizApi.ts`,
+`lib/useDebounced.ts`, `pages/History/History.tsx` and a new `QuizRow.tsx`, their tests, `lib/csv.ts` tests and
+`Home.test.tsx` (fixtures gain the new fields).
+
+**How it will be tested.** Updated History tests plus new ones per action and per failure; the contrast and accessibility
+sweeps; injected bugs (double submit, stale answers, selection leaks); a live check in the browser against the real API.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
