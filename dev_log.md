@@ -781,6 +781,44 @@ suite (`0.20.4`); PostgreSQL.
 
 ---
 
+## 0.20.3 Manage my quizzes (API)
+
+**Date:** 2026-12-21 | **Status:** planned (not coded yet)
+
+### Plan
+The plan of 2026-12-21 had one step for quiz management. The History page is large and has its own tests, so it is split:
+this step is the API, `0.20.4` is the page, and user management moves to `0.20.5` (with the full test run).
+
+- **Migration `0003`:** `quizzes.title` (nullable, 120 characters) and `quizzes.archived_at` (nullable time; NULL means active).
+- **List (existing `GET /api/history`, no second list endpoint):** new `q` (case-insensitive search in title and topic) and
+  `archived` (`exclude` default, `only`, `include`) filters; items gain `title`, `display_title` (title, else topic, else
+  "Mixed quiz") and `archived`.
+- **`PATCH /api/quizzes/{id}`** `{title?, archived?}`: rename (spaces collapsed, 1 to 120 characters, or `null`/empty to
+  clear) and archive or restore.
+- **`DELETE /api/quizzes/{id}`** removes the quiz, its answers and the mistake-log rows that point at it. Cumulative topic
+  memory (`learning_profiles`) is left alone on purpose: it is a record of practice, not of one quiz. The open-mistakes
+  notebook is derived from quiz answers, so a deleted quiz's questions leave it.
+- **`POST /api/quizzes/{id}/retake`** creates a new unfinished quiz with the same questions, in a new random order, and the
+  same settings and title ("Retake" is not added to the title; the list already shows the date).
+- **`POST /api/quizzes/bulk`** `{ids, action: archive | restore | delete}` acts only on the caller's own quizzes, returns
+  `{affected, skipped}`; ids that belong to someone else or do not exist count as skipped and reveal nothing.
+- **Statistics:** archiving only hides a quiz from the default list. It still counts in progress, streak and memory.
+  Deleting removes it from progress, the streak and the mistakes notebook.
+- **Ownership:** every route uses the same scoped repositories and answers 404 for another user's quiz.
+
+**Files affected.** `models/quiz.py`, `migrations/versions/0003_*.py`, `schemas/quiz.py` and `schemas/dashboard.py`,
+`repositories/quiz_repository.py`, `repositories/dashboard_repository.py`, `services/quiz_service.py`,
+`services/dashboard_service.py`, `api/routes/quizzes.py` and `dashboard.py`, tests.
+
+**How it will be tested.** Migration upgrade and downgrade with data; the guard test; API tests for every action and every
+refusal; two-user tests for each new route (added to the route inventory automatically); delete with mistakes, answers and
+dependants (foreign keys on); injected bugs.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)

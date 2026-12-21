@@ -112,8 +112,9 @@ that every private route depends on (stages 19 and 20); preferences and messages
 | `0.20.0` | Migrations | Alembic: a baseline that equals today's tables, a test that migrations and the models agree, an upgrade path for existing databases | **done** |
 | `0.20.1` | Ownership columns | `user_id` on quizzes, mistakes, learning memory, tutor, coding, agent runs, documents and chunks; unique `(user_id, topic)` for memory; existing rows go to the first account | **done** |
 | `0.20.2` | Private routes | every private route requires a user and filters by it; the app redirects to sign-in and handles an expired session; two-user leak tests on every route | planned |
-| `0.20.3` | Manage my quizzes | quiz title, list with search and filters, rename, archive, delete, retake; API and a "My quizzes" page | planned |
-| `0.20.4` | Manage users | owner can list, disable and enable accounts and change roles (never the last owner); **full test run** (milestone, moved here from `0.20.0`) | planned |
+| `0.20.3` | Manage my quizzes (API) | quiz title, search and archive filter on the history list, rename, archive, delete, retake, bulk actions | planned |
+| `0.20.4` | Manage my quizzes (app) | the History page gains search, archived view, row actions and bulk select | planned |
+| `0.20.5` | Manage users | owner can list, disable and enable accounts and change roles (never the last owner); **full test run** (milestone, moved here from `0.20.0`) | planned |
 | `0.21.0` | Skill levels (backend) | Elo rating per topic, five levels, placement quiz API (skippable), choose a level by hand, level up rules | planned |
 | `0.21.1` | Skill levels (app) | first-time prompt, placement quiz flow with a skip, level picker, level badge, level-up moment | planned |
 | `0.22.0` | LLM and private RAG | provider-neutral LLM client over `httpx`, off by default, timeouts and caps; retrieval filtered by owner; a leak test; fallback when no key | planned |
