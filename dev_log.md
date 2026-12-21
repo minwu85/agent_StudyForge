@@ -924,6 +924,48 @@ to the repository's style in a commit of its own.
 
 ---
 
+## 0.20.5 Manage users (API)
+
+**Date:** 2026-12-22 | **Status:** planned (not coded yet)
+
+### Plan
+The first account is the owner (`role = admin`). Today nothing lets the owner see who has an account, switch one off, or
+hand over the role. This step adds that, as an API (the page is `0.20.6`, like `0.20.3` and `0.20.4`). This also splits the
+old `0.20.5`: the full test run moves to the end of `0.20.6`, when the database block is really finished.
+
+- **Migration `0004`:** `users.is_active`, true or false, not null, existing accounts stay active.
+- **A switched-off account:** cannot sign in, and its sessions end at once. The sign-in order matters: a wrong password
+  still answers 401 "Incorrect email or password." (a stranger must not learn that an account exists and is off); only
+  the right password gets 403 "This account has been turned off. Ask the owner to turn it back on." A session that
+  somehow survives is refused too (checked when a session is looked up, not only when it is created).
+- **`require_admin`:** 401 for a visitor, 403 for a signed-in non-owner.
+- **Routes (owner only):** `GET /api/admin/users?limit&offset` (total and items: id, email, name, role, active,
+  created, last sign-in; never the hash, failures or lock) and `PATCH /api/admin/users/{id}` with `role` and/or
+  `is_active` (a missing field is left alone). No delete in this step: it would cascade to all of a person's data.
+- **Rules:** nobody changes their own role or active flag (409, "Ask another owner to change your own account.");
+  there must always be at least one active owner (409); an unknown id is 404; the same value again is fine (no error,
+  no change). Disabling ends that user's sessions. The owner sees account facts only, never another person's quizzes,
+  documents or answers (they stay private, decision 3).
+- **Evaluation run history** (`GET /api/evaluation/runs`) becomes owner-only, as planned in `0.20.2`. Starting a run
+  stays open to any signed-in user (it uses their own documents).
+- **Known limit, written down now:** two owners disabling each other at the very same moment could both pass the
+  "one active owner" check (no row lock; SQLite has no `FOR UPDATE`). It needs two owners acting within milliseconds;
+  noted for the PostgreSQL step.
+
+**Files affected.** `models/user.py`, `migrations/versions/0004_user_is_active.py`, `schemas/auth.py` (or a new
+`schemas/admin.py`), `repositories/user_repository.py`, `services/auth_service.py`, a new `services/user_admin_service.py`,
+`api/dependencies.py`, a new `api/routes/admin_users.py`, `main.py`, `api/routes/evaluation.py`, their tests, docs.
+
+**How it will be tested.** A new `test_user_admin.py` (access for visitor, user and owner on every admin route; the
+list never shows secrets; role and active changes; sign-in and session behaviour of a switched-off account; the
+last-owner and self-change rules; an unknown id; evaluation runs 403 / 200), the route inventory test (picks up the new
+routes), the migration guard, a `0003 -> 0004` test; then injected bugs.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
