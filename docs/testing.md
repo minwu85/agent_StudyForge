@@ -83,7 +83,18 @@ The ledger:
 | `v0.20.3` | targeted | +35 | n/a | + 344 | quiz management API: 30 in `test_quiz_management.py`, 1 migration test, 4 routes added to the route inventory; the whole integration and unit folders 539 passing; 19 injected bugs, 3 gaps found and closed |
 | `v0.20.4` | targeted | n/a | +37 | + 381 | quiz management in the app: 33 more in `History.test.tsx` (search, archive view, every row action, bulk, double clicks, stale answers, empty message) and 4 for `useDebounced`; 203 related frontend tests passing (clean checkout); 28 injected bugs, 5 gaps found and closed, 2 redundant guards (caught together) |
 | `v0.20.5` | targeted | +41 | n/a | + 422 | accounts API: 39 in `test_user_admin.py` (access, list, roles, switching off and on, last owner, evaluation history, migration) and 2 routes added to the route inventory; the whole integration and unit folders 580 passing on a clean checkout; 27 injected bugs, 1 gap found and closed |
-| `v0.20` | **full** (planned) | | | | the next full run; rows for steps in between are added as each step ships |
+| `v0.20.6` | targeted, then **full** | +1 | +25 | | the Accounts page: 20 in `Accounts.test.tsx`, 2 menu, 1 sign-in message, 1 route, 1 page title; and 1 backend test (registering counts as the first sign-in) |
+| `v0.20.6` | **full** | 628 | 631 | **1259** | the full run that closes the database block, on a clean checkout: `pytest tests` (all folders) and `vitest run` (43 files), plus `tsc`, lint and the build, all clean |
+| `v0.21` | **full** (planned) | | | | the next full run; rows for steps in between are added as each step ships |
+
+**The full run corrected the ledger.** Adding up the rows since `v0.15.4` predicted 801 + 422 + 26 = 1249; the full run counted
+1259, so the running tally had undercounted by 10. I did not trace the 10 to particular steps; the lesson is that a
+running tally drifts, which is what the policy of a full run at each milestone is for. From here the tally restarts at 1259.
+
+**The full run also found a flaw the targeted runs could not.** With all 43 frontend files running at once on a 24-thread
+machine, four sign-in and register tests that take 1 to 3 s alone passed the 5 s limit and failed (typing 129 characters
+one key at a time was the worst). Fixed in the tests: no delay between keystrokes and a pasted long password; and the
+per-test limit is now 15 s (`vite.config.ts`). The slowest test still takes about 6 s with everything running, so the limit is a margin, not decoration.
 
 The table is updated in the same commit as each step, and the figures in the README and `progress.md` quote this
 form until the next full run replaces them with one number.

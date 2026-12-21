@@ -1001,7 +1001,7 @@ link to it only for owners, then **the full test run** (backend and frontend) th
 
 ## 0.20.6 Manage users (app) and the full test run
 
-**Date:** 2026-12-22 | **Status:** planned (not coded yet)
+**Date:** 2026-12-22 | **Status:** done, tag `v0.20.6`
 
 ### Plan
 A page for owners to use what `0.20.5` added, then the full test run that closes the database block.
@@ -1031,8 +1031,46 @@ A page for owners to use what `0.20.5` added, then the full test run that closes
 server's refusal; stale answers; double clicks; own-account refresh); menu tests (link only for owners); an injected-bug
 round; a live check in the browser against the real API; then the full run.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Done
+`/admin/users` ("Accounts") with `AccountRow`, `services/adminApi.ts`, `types/Admin.ts`, the owner-only "Manage accounts" link in
+the account menu, the page title, the route. Naming differs slightly from the plan: the files are `pages/Admin/Accounts.tsx`
+and `AccountRow.tsx`, because a page called `Users` would clash with the `Users` icon.
+
+### Problems
+1. **Lint refused my first loading code** (`react-hooks`: state set synchronously inside an effect). Split into `fetchFirst`
+   (sets state only when an answer arrives, safe in an effect) and `reload` (also resets the "load more" state, called after a change).
+2. **Prettier reformatted `navigation.ts` completely** (38 changed lines for a one-line change). Restored the file and
+   re-applied only my line. Same lesson as `0.20.4`: never run a formatter over a file I only mean to touch in one place.
+3. **A vacuous test of mine.** "Does not touch the page when the answer arrives after leaving" passed whether or not the
+   cleanup ran (React no longer warns about that), so it proved nothing. Removed the test and the cleanup line it was guarding.
+4. **Injected bugs: about 30 distinct; 5 were missed at first.** Closed: own change also reloading the list (assertion added), the
+   Turn on button not disabled while busy (a second test), and the two busy guards (the run guard and the buttons) each
+   alone are redundant; removing both is caught. Misses that were my own bad patterns (code reformatted so the text did not
+   match) were redone with the real text.
+5. **The live check found a wrong label:** registered members showed "Never signed in" although registering signs a
+   person in. Registering now sets the first sign-in time (1 backend test; the "refused sign-in leaves no sign-in time"
+   test now compares with the value before).
+6. **The full run found two things no targeted run could:**
+   - four sign-in and register tests timed out (3 to 5 s against the 5 s default) only when all 43 files ran at once; they pass
+     alone in 1 to 3 s. Fixed in the tests (no delay between keystrokes; a pasted long password) and the per-test limit is 15 s;
+   - the running ledger was 10 tests short of the real count (see `docs/testing.md`).
+
+### Solutions / what was checked
+- 20 page tests + 2 menu + 1 sign-in message + 1 route + 1 title (25 frontend), 1 backend; type-check, lint, build and the
+  contrast and accessibility sweeps clean.
+- **The full run, on a clean checkout:** `pytest tests`: **628 passed** (all folders); `vitest run`: **631 passed**, 43 files; `tsc`, lint
+  and `vite build` clean. Total **1259**.
+- Live against the real API (SQLite): the owner list; the only owner refused when demoting themselves (server's own words);
+  turning Sam off ended Sam's session at once (401) and sign-in then answered 403 for the right password and the usual 401
+  for a wrong one or an unknown email; handing over (made Ana an owner, then demoted myself): the page immediately told me it
+  is for owners and the server agreed (role user, owner route 403). Dark theme, small screen.
+- Not done: no look at a wide desktop layout; no real PostgreSQL run (Docker still blocked); the Accounts list has no search
+  (fine for a personal tool, noted for later); "two owners acting at the same instant" is documented, not prevented.
+
+### Next steps
+`0.21.0`: skill levels, backend (an Elo-style rating per topic shown as five levels, a skippable placement quiz of about 8
+adaptive questions, choosing a level by hand, level-up rules). Also pending as small chores: reformat `App.tsx` to the
+repository style in its own commit; the 0.18.0 Docker and PostgreSQL live test once the owner has cleared the Docker lock.
 
 ---
 
