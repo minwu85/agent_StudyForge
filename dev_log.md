@@ -1168,7 +1168,7 @@ per topic, a level badge, a "suggested level" notice and a level-up moment.
 ---
 
 ## 0.21.1 Skill levels (app)
-**Date:** 2026-12-22 | **Status:** in progress
+**Date:** 2026-12-22 | **Status:** done, tag `v0.21.1`
 
 ### Plan
 Screens for the `0.21.0` API. Nothing here changes the backend.
@@ -1200,8 +1200,45 @@ bank); the placement flow (intro, resume, answer, error 409, result, skip); the 
 hidden afterwards); the level-up notice (shown once, marks seen, failure keeps it); route/nav/palette/title entries; then injected bugs and a
 live browser check on the SQLite scratch server (desktop, phone width, dark theme).
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Done
+The levels page and the placement quiz, the Home prompt and level-up notice, a level badge and picker, `skillApi.ts`, `useSkills`, a
+route, a sidebar link ("My levels", in "Track"), palette commands and page titles. Documented in `docs/frontend.md`.
+
+### Problems
+1. **A real layout bug that only the live check found.** On a phone, each topic row was wider than the screen: the level picker was cut
+   off and the page scrolled sideways. The component tests cannot see layout (jsdom has none). Fixed by letting the badge and picker wrap
+   and capping their width; re-measured in the browser (`scrollWidth` equals the viewport, nothing sticks out). There is no automated test for
+   it; the fix is recorded here instead.
+2. **Injected bugs: 54 tried, 9 missed at first, all closed.** Gaps: how many pips a badge fills; a button not disabled while it saves
+   (the level-up "Got it", the Home prompt, starting and answering the placement quiz: a double press would have sent twice); the
+   placement progress bar measured against a fixed 8 instead of the quiz length (my first test used a total of 8, so it could not tell; a
+   second test with a total of 4 fixed that); the page title for `/skills/placement`; and two texts that depend on where a level came from.
+3. **My mutation script crashed on a Windows text-encoding error** (my script, not the app); the source was restored by its `finally`, and I
+   fixed the script and ran everything again. Two patterns no longer matched after Prettier and were rewritten.
+4. **Tests I had to update because I changed what they list:** the sidebar order (two tests), the Home "Jump to" links, the palette's
+   "every command is a real page".
+5. A mid-edit trap: a quote style change by Prettier (`it("keeps...` with an apostrophe) made one of my own edit anchors miss; the edit failed
+   loudly, nothing was half-applied.
+
+### Solutions / what was checked
+- **100 more tests in the frontend suite than at `0.20.6` (631 to 731)**: 83 in six new files (service 5, badge 8, notice 7, prompt 13,
+  levels page 27, placement 23) and 17 added to existing files (Home 4, Results 3, page titles 3, and 7 checks that run once for each
+  new page or palette command: route opens, section colour, and so on). Four existing lists were updated (sidebar order twice, Home links,
+  the palette's list of real pages).
+- Whole suites on a clean checkout of the commit: frontend `vitest run` **731 passed (49 files)**, `tsc`, lint and the production build
+  clean. The backend is unchanged since `0.21.0` (753 passed there).
+- Live, on the real API over SQLite: the Home prompt, the whole placement quiz (8 questions across 5 topics, a result), the levels
+  page, choosing a level by hand ("chosen by you", progress back to mid-band), phone width, dark theme; no console errors apart from the
+  two 401s before sign-in. The contrast guard and the accessibility test cover the new pages' colours and landmarks.
+- Not checked live: the level-up moment (it needs a rise of level, which needs five answers at a level and, from Advanced up, hard
+  ones; it is covered by the tests only), and the suggested-lower-level notice (same reason). No real PostgreSQL run.
+- One thing worth knowing: the progress bar is based on the rating, while a level-up also needs five answers at the level, so a topic can
+  show 99% and still wait for one more answer. The text says "of the way to the next level"; it does not promise the next answer.
+
+### Next steps
+`0.22.0`: the provider-neutral LLM client over `httpx` (off by default; needs a key in `.env`; a notice in Settings that passages of
+documents leave the machine; a fake transport for every test), then `0.22.1` (level-aware answers and questions) and `0.22.2` (the
+personal study plan).
 
 ---
 

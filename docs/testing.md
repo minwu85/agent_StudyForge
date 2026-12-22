@@ -86,6 +86,7 @@ The ledger:
 | `v0.20.6` | targeted, then **full** | +1 | +25 | | the Accounts page: 20 in `Accounts.test.tsx`, 2 menu, 1 sign-in message, 1 route, 1 page title; and 1 backend test (registering counts as the first sign-in) |
 | `v0.20.6` | **full** | 628 | 631 | **1259** | the full run that closes the database block, on a clean checkout: `pytest tests` (all folders) and `vitest run` (43 files), plus `tsc`, lint and the build, all clean |
 | `v0.21.0` | targeted | +125 | n/a | 1259 + 125 | skill levels: 46 unit (the maths) and 64 integration (`test_skills_flow.py`), 7 skill routes added to the route inventory, 8 that run once per owned table (4 new tables); the whole backend suite 753 passing on a clean checkout; about 80 injected bugs, 9 gaps found and closed |
+| `v0.21.1` | targeted, then the whole frontend on a clean checkout | n/a | +100 | 753 backend + 731 frontend = **1484** | the levels screens: 83 in six new files (service 5, badge 8, notice 7, prompt 13, levels page 27, placement 23) and 17 in existing files (Home 4, Results 3, titles 3, 7 per-page checks); 54 injected bugs, 9 gaps closed; live check on the real API (found a phone-width overflow that no component test can see); `tsc`, lint and build clean |
 | `v0.21` | **full** (planned) | | | | the next full run; rows for steps in between are added as each step ships |
 
 **The full run corrected the ledger.** Adding up the rows since `v0.15.4` predicted 801 + 422 + 26 = 1249; the full run counted
