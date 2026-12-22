@@ -1242,6 +1242,46 @@ personal study plan).
 
 ---
 
+## 0.22.0 LLM client and private RAG
+**Date:** 2026-12-23 | **Status:** in progress
+
+### Plan
+The first real model call, for the Study page and the Assistant's "explain" answers. Everything keeps working without it.
+
+**Decisions**
+1. **Anthropic Messages API over `httpx`, no SDK** (the owner's choice). Request shape checked against the current docs:
+   `anthropic-version: 2026-10-21` (that version rejects `temperature`/`top_p`/`top_k`, so none are sent), thinking left at its default,
+   `output_config.effort`, server-side refusal fallbacks (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`) on models
+   that allow them. A small interface sits in front of it, so another provider could be added later.
+2. **Off by default, and two switches.** The server needs `LLM_ENABLED=true` and `ANTHROPIC_API_KEY` in `backend/.env` (the owner's
+   step; the key is never typed into the app). **And each person must turn "AI answers" on for their own account in Settings** (a new
+   `users.ai_enabled`, default off), because it is *their* document text that leaves the machine. The second switch goes beyond what was
+   approved (a warning in Settings); it is stricter, so I added it and will say so.
+3. **Model** `claude-opus-5-6` (`LLM_MODEL` changes it). Note: earlier planning notes named Claude Haiku 4.5, which is far cheaper; the
+   owner can set it with one line.
+4. **Caps** (a paid call on the owner's key): question up to 2000 characters; `top_k` 1 to 10 (**today both are unbounded**); at most
+   24000 characters of passages, whole passages only, never cut in the middle; output cap 16000 tokens; 90 s timeout; 50 requests per
+   person per UTC day, counted in a new table `llm_usage` with the tokens used.
+5. **Never an error page.** Off, not opted in, over the limit, timeout, HTTP error, refusal or an empty answer: the person gets today's
+   "closest passage" answer plus one plain sentence saying why. The key and document text are never logged or returned.
+6. **Passages are untrusted data.** They go in the user turn; the system prompt says not to follow instructions inside them.
+7. Retrieval is already filtered by owner (`0.20.2`); this step adds a leak test on the request that would be sent.
+8. `httpx` moves from `requirements-dev.txt` to `requirements.txt` (same version): it is now needed at run time.
+
+**Database:** migration `0006` adds `users.ai_enabled` and `llm_usage`. **API:** `GET/PUT /api/ai`; the study response gains
+`used_llm` and `notice`. **App:** an "AI answers" card in Settings with the privacy warning; the Study page says how the answer was made.
+
+**Tests planned:** a fake transport only (a test fixture makes any real network call fail); the request body and headers; every
+failure path; the limits at their edges; consent; the two-person leak test; migration; route inventory; app tests; injected bugs.
+
+**Not in this step:** retries, streaming, level-aware answers and question generation (`0.22.1`), the study plan (`0.22.2`).
+**The real call is not verified until the owner runs it with a key.**
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
