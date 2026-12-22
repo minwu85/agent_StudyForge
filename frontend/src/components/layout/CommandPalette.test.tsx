@@ -154,8 +154,8 @@ describe('CommandPalette', () => {
 
 describe('navigation helpers', () => {
   it('every command points at a real page', () => {
-    // Pages in the sidebar, plus pages reached from elsewhere (the account menu). App.test.tsx opens every one of them.
-    const pages = new Set([...NAV_ITEMS.map((i) => i.to), '/profile'])
+    // Pages in the sidebar, plus pages reached from elsewhere (the account menu, the levels page). App.test.tsx opens every one of them.
+    const pages = new Set([...NAV_ITEMS.map((i) => i.to), '/profile', '/skills/placement'])
     for (const command of COMMANDS) expect(pages.has(command.to), command.label).toBe(true)
   })
 
@@ -178,6 +178,9 @@ describe('navigation helpers', () => {
     ['/unknown', 'StudyForge'],
     ['/settings', 'Settings'],
     ['/admin/users', 'Accounts'],
+    ['/skills', 'My levels'],
+    ['/skills/placement', 'Placement quiz'],
+    ['/skillsx', 'StudyForge'],
     // Only a whole path segment counts: a longer word that merely starts the same is not the page.
     ['/historyx', 'StudyForge'],
     ['/settingsfoo', 'StudyForge'],

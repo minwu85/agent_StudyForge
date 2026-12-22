@@ -76,6 +76,11 @@ server does not answer; a 401 from any page signs the app out via the intercepto
 /admin/users    Accounts     Owners only (0.20.6): everyone with an account; Make owner / Make member, Turn off / Turn on;
                               reached from the account menu ("Manage accounts", shown only to owners). A member who opens
                               the address is told it is for owners and no request is sent
+/skills         My levels    Levels (0.21.1): the overall starting level (a picker), the placement quiz card (take, retake, continue or skip),
+                              and every topic with a level badge, a progress bar to the next level, where the level came from and a picker;
+                              a "suggested lower level" notice that changes nothing unless accepted
+/skills/placement Placement quiz  Levels (0.21.1): intro (about 8 questions, skippable), one question at a time with a step counter and
+                              "Stop for now", resume after a refresh, and a result (level, right answers by topic)
 /settings       Settings     Theme (light, dark, or follow the system live), daily goal, keyboard shortcuts, and a
                               confirmed reset of those two preferences (stage 15)
 /topics         Topics       What each topic holds: counts by difficulty, weeks, sample questions, your accuracy,
@@ -98,6 +103,8 @@ frontend/src/
 │   │   ├── ThemeProvider.tsx      the one shared theme state (top-bar toggle and Settings read the same choice, stage 15)
 │   │   ├── CommandPalette.tsx     the keyboard-first "go to" box (only mounted while open)
 │   │   └── navigation.ts          the sidebar groups, the palette's commands and keywords, titleFor, filterCommands
+│   ├── skills/                    LevelBadge (name + five pips), LevelSelect (native select), LevelUpNotice ("Got it" tells the server),
+│   │                              LevelPrompt (Home's first-time question), levels.ts (a colour per level) (0.21.1)
 │   ├── dashboard/                 StatTile (role=group), ActivityStrip (14 labelled squares), DailyGoal (ring + goal, stage 14)
 │   ├── quiz/ReviewPanel.tsx       the "Ready to hand in?" dialog: unanswered and flagged jump lists (stage 14)
 │   ├── results/ScoreRing.tsx      the SVG score gauge
@@ -108,6 +115,7 @@ frontend/src/
 │       └── TopicAccuracyBars.tsx   accuracy-by-topic bars (plain CSS width %, not SVG)
 ├── pages/
 │   ├── Home/Home.tsx
+│   ├── Skills/Skills.tsx, TopicLevelRow.tsx, Placement.tsx   (0.21.1)
 │   ├── History/History.tsx
 │   ├── Mistakes/Mistakes.tsx
 │   ├── Settings/Settings.tsx
@@ -137,6 +145,7 @@ frontend/src/
 │   ├── quizApi.ts (getTopicOverview, stage 16)
 │   ├── dashboardApi.ts       typed wrapper for /api/dashboard and /api/history (empty filters are not sent)
 │   ├── adminApi.ts           listAccounts, changeAccount: /api/admin/users (owners only, 0.20.6)
+│   ├── skillApi.ts           getSkills, setTopicLevel (the topic name is made safe for a path), setOverallLevel, markEventsSeen, start/answer/skipPlacement (0.21.1)
 │   └── mistakesApi.ts        typed wrapper for /api/mistakes and /api/mistakes/practice (an empty topic is not sent)
 ├── types/
 │   ├── Question.ts
@@ -158,6 +167,7 @@ frontend/src/
 │   ├── focusTrap.ts          trapTab: keeps Tab inside a dialog (review dialog and command palette, stage 15)
 │   ├── theme.ts              light, dark or system: the saved choice (nothing saved = system), the live system watcher; applied as data-theme on the page root
 │   ├── csv.ts                csvCell (quotes, and formulas defused), historyToCsv, downloadTextFile (UTF-8 with a byte-order mark)
+│   ├── useSkills.ts          loads GET /api/skills once; `failed`, `reload` (Home and Results carry on without levels) (0.21.1)
 │   └── useDebounced.ts       a value that settles after it stops changing (the History search waits 300 ms)
 └── hooks/
     ├── useTimer.ts            countdown hook used by the Quiz page's exam timer
@@ -200,6 +210,22 @@ Home
   → getDashboard()            GET /api/dashboard → the next-step card, four stat tiles, recent quizzes,
                                the 14-day strip, material counts. If it fails the hero keeps "Start a New
                                Quiz" and the "Jump to" grid, and an amber alert appears (the page is never blank).
+
+Levels (0.21.1)
+  → getSkills()               GET /api/skills   (useSkills; one load per page)
+  Home: LevelUpNotice (unseen level-ups, once) and LevelPrompt (only while placement is "not started", no starting level is chosen
+        and there are topics): take the placement quiz / choose a level (saves it, then skips so it is not asked again) / skip.
+        If the levels cannot be loaded Home says nothing about them.
+  Results: the same LevelUpNotice right after a quiz.
+  My levels: setTopicLevel(topic, level) PUT /api/skills/topics/{topic}   setOverallLevel(level) PUT /api/skills/overall
+        - one change at a time: every picker is disabled while one saves; the shown level is always what the server said (no optimistic change);
+        - the server's own words are shown on the row (or the starting level, or the placement card) that failed, and cleared on the next save;
+        - a "suggested level" is local to the page: "Keep" only hides it, "Move to" is a normal choice by hand.
+  Placement: startPlacement() POST /api/skills/placement (also resumes) → answerPlacement(id, {question_id, selected_answer})
+        - the answer is sent for the question on screen; while it is on its way the button is disabled (no double send);
+        - a 409 ("not the current question", e.g. answered in another tab) asks the server again and shows the question it expects;
+        - no marks, answers or difficulty are shown while answering; the result shows the level and right answers by topic;
+        - "Skip it" (intro) is saved and leads Home; "Stop for now" (mid-quiz) just leaves, and the quiz resumes later.
 
 Accounts (0.20.6, owners only)
   → listAccounts(50, offset)  GET /api/admin/users          → changeAccount(id, {role?, is_active?})  PATCH /api/admin/users/{id}

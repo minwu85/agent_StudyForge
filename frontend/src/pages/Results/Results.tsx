@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ScoreRing } from '../../components/results/ScoreRing'
+import { LevelUpNotice } from '../../components/skills/LevelUpNotice'
 import { formatDuration, quizSetupLink, scoreBand } from '../../lib/format'
+import { useSkills } from '../../lib/useSkills'
 import { getResultSummary, getReview } from '../../services/quizApi'
 import type { ResultSummary, ReviewItem, ReviewResponse } from '../../types/Result'
 
@@ -50,6 +52,8 @@ export function Results() {
   const [summaryError, setSummaryError] = useState<string | null>(null)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
+  // A level-up is a bonus here: if the levels cannot be loaded, the results simply show without it.
+  const { skills } = useSkills()
 
   useEffect(() => {
     if (!quizId) return
@@ -112,6 +116,12 @@ export function Results() {
           </Link>
         </div>
       </div>
+
+      {skills && skills.events.length > 0 && (
+        <div className="mt-6">
+          <LevelUpNotice events={skills.events} />
+        </div>
+      )}
 
       {reviewError && (
         <p role="alert" className="mt-6 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">

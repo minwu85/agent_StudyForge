@@ -12,6 +12,7 @@ import {
   GraduationCap,
   History,
   Layers,
+  Medal,
   NotebookPen,
   Percent,
   Sparkles,
@@ -22,8 +23,11 @@ import { ScoreBadge } from '../../components/common/ScoreBadge'
 import { ActivityStrip } from '../../components/dashboard/ActivityStrip'
 import { DailyGoal } from '../../components/dashboard/DailyGoal'
 import { StatTile } from '../../components/dashboard/StatTile'
+import { LevelPrompt } from '../../components/skills/LevelPrompt'
+import { LevelUpNotice } from '../../components/skills/LevelUpNotice'
 import { ACCENTS, type Accent } from '../../components/ui/accents'
 import { formatDate, greeting } from '../../lib/format'
+import { useSkills } from '../../lib/useSkills'
 import { getDashboard } from '../../services/dashboardApi'
 import type { DashboardResponse } from '../../types/Dashboard'
 
@@ -38,6 +42,7 @@ const QUICK_LINKS: { to: string; icon: typeof Bot; title: string; description: s
   { to: '/mistakes', icon: NotebookPen, title: 'Mistakes', description: 'Questions you got wrong, and a quiz to fix them.', accent: 'rose' },
   { to: '/history', icon: History, title: 'History', description: 'Every quiz you have taken, to review or retake.', accent: 'violet' },
   { to: '/progress', icon: BarChart3, title: 'Progress', description: 'Scores over time and weak topics.', accent: 'teal' },
+  { to: '/skills', icon: Medal, title: 'My levels', description: 'Your level in each topic, and a short quiz to find it.', accent: 'amber' },
 ]
 
 function streakHint(days: number): string {
@@ -49,6 +54,8 @@ function streakHint(days: number): string {
 export function Home() {
   const [data, setData] = useState<DashboardResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Levels are a bonus on this page: if they cannot be loaded, nothing here says so.
+  const { skills, reload: reloadSkills } = useSkills()
 
   useEffect(() => {
     getDashboard()
@@ -109,6 +116,13 @@ export function Home() {
         <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           {error}
         </p>
+      )}
+
+      {skills && (
+        <>
+          <LevelUpNotice events={skills.events} />
+          <LevelPrompt skills={skills} onDone={reloadSkills} />
+        </>
       )}
 
       {data && (

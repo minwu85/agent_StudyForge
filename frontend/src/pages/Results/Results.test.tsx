@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as quizApi from '../../services/quizApi'
+import * as skillApi from '../../services/skillApi'
+import { event, skills } from '../../test/skillData'
 import type { AnswerOption } from '../../types/Question'
 import type { ResultSummary, ReviewItem, ReviewResponse } from '../../types/Result'
 import { Results } from './Results'
@@ -10,6 +12,8 @@ import { Results } from './Results'
 vi.mock('../../services/quizApi', () => ({ getResultSummary: vi.fn(), getReview: vi.fn() }))
 const getResultSummary = vi.mocked(quizApi.getResultSummary)
 const getReview = vi.mocked(quizApi.getReview)
+vi.mock('../../services/skillApi', () => ({ getSkills: vi.fn(), markEventsSeen: vi.fn() }))
+const getSkills = vi.mocked(skillApi.getSkills)
 
 function reviewItem(order: number, topic: string, picked: AnswerOption | null, flagged = false): ReviewItem {
   return {
@@ -58,6 +62,7 @@ beforeEach(() => {
   getReview.mockReset()
   getResultSummary.mockResolvedValue(SUMMARY)
   getReview.mockResolvedValue(REVIEW)
+  getSkills.mockReset().mockResolvedValue(skills())
 })
 
 describe('Results page', () => {
@@ -195,6 +200,25 @@ describe('Results page', () => {
     expect(await screen.findByText('40%')).toBeInTheDocument()
     expect(await screen.findByRole('alert')).toHaveTextContent(/Could not load the answer review/)
     expect(screen.queryByText('By topic')).not.toBeInTheDocument()
+  })
+
+  it('celebrates a level-up right after the quiz', async () => {
+    getSkills.mockResolvedValue(skills({ events: [event(1, 'Databases', 3)] }))
+    renderPage()
+    expect(await screen.findByRole('region', { name: 'Level up' })).toHaveTextContent('Databases: now Competent')
+  })
+
+  it('shows no level-up box when there is none', async () => {
+    renderPage()
+    await screen.findByText('40%')
+    expect(screen.queryByRole('region', { name: 'Level up' })).not.toBeInTheDocument()
+  })
+
+  it('still shows the results when the levels cannot be loaded', async () => {
+    getSkills.mockRejectedValue(new Error('offline'))
+    renderPage()
+    expect(await screen.findByText('40%')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Level up' })).not.toBeInTheDocument()
   })
 
   it('shows only an error when the score itself cannot be loaded', async () => {

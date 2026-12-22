@@ -17,7 +17,9 @@ import { Progress } from "./pages/Progress/Progress";
 import { Quiz } from "./pages/Quiz/Quiz";
 import { QuizSetup } from "./pages/QuizSetup/QuizSetup";
 import { Results } from "./pages/Results/Results";
+import { Placement } from "./pages/Skills/Placement";
 import { Settings } from "./pages/Settings/Settings";
+import { Skills } from "./pages/Skills/Skills";
 import { Study } from "./pages/Study/Study";
 import { Topics } from "./pages/Topics/Topics";
 import { Tutor } from "./pages/Tutor/Tutor";
@@ -39,6 +41,8 @@ export function AppRoutes() {
             <Route path="/history" element={<History />} />
             <Route path="/mistakes" element={<Mistakes />} />
             <Route path="/progress" element={<Progress />} />
+            <Route path="/skills" element={<Skills />} />
+            <Route path="/skills/placement" element={<Placement />} />
             <Route path="/coding" element={<Coding />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/profile" element={<Profile />} />

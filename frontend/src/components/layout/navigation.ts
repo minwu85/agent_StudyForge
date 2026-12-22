@@ -8,6 +8,7 @@ import {
   History,
   Home as HomeIcon,
   Layers,
+  Medal,
   NotebookPen,
   Settings as SettingsIcon,
   Sparkles,
@@ -57,6 +58,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/history', label: 'History', icon: History, accent: 'violet', end: false },
       { to: '/progress', label: 'Progress', icon: BarChart3, accent: 'teal', end: false },
+      { to: '/skills', label: 'My levels', icon: Medal, accent: 'amber', end: false },
     ],
   },
   { title: 'Preferences', items: [{ to: '/settings', label: 'Settings', icon: SettingsIcon, accent: 'stone', end: false }] },
@@ -83,6 +85,8 @@ export const COMMANDS: Command[] = [
   { label: 'Upload a document', to: '/documents', icon: Upload, keywords: 'pdf notes lecture file add' },
   { label: 'Practice my mistakes', to: '/mistakes', icon: NotebookPen, keywords: 'wrong errors notebook review again retry' },
   { label: 'Review my past quizzes', to: '/history', icon: History, keywords: 'retake resume previous old' },
+  { label: 'See my levels', to: '/skills', icon: Medal, keywords: 'skill level beginner expert rating placement' },
+  { label: 'Take the placement quiz', to: '/skills/placement', icon: Medal, keywords: 'level test start skill find my level' },
   { label: 'See my weak topics', to: '/progress', icon: BarChart3, keywords: 'memory mistakes recommendation' },
   { label: 'Change the theme or daily goal', to: '/settings', icon: SettingsIcon, keywords: 'dark light appearance goal preferences reset shortcuts' },
   { label: 'Browse what each topic covers', to: '/topics', icon: Layers, keywords: 'subjects content questions breakdown difficulty weeks' },
@@ -92,6 +96,7 @@ export const COMMANDS: Command[] = [
 
 const TITLES: [prefix: string, title: string][] = [
   ['/quiz/setup', 'Quiz'],
+  ['/skills/placement', 'Placement quiz'],
   ['/profile', 'Profile'],
   ['/admin/users', 'Accounts'],
   ['/results/', 'Results'],

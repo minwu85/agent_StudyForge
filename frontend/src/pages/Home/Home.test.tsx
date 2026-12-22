@@ -1,7 +1,10 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as dashboardApi from '../../services/dashboardApi'
+import * as skillApi from '../../services/skillApi'
+import { event, skills } from '../../test/skillData'
 import type { DashboardResponse, QuizHistoryItem } from '../../types/Dashboard'
 import { ACCENTS } from '../../components/ui/accents'
 import { NAV_ITEMS } from '../../components/layout/navigation'
@@ -9,6 +12,9 @@ import { Home } from './Home'
 
 vi.mock('../../services/dashboardApi', () => ({ getDashboard: vi.fn() }))
 const getDashboard = vi.mocked(dashboardApi.getDashboard)
+vi.mock('../../services/skillApi', () => ({ getSkills: vi.fn(), setOverallLevel: vi.fn(), skipPlacement: vi.fn(), markEventsSeen: vi.fn() }))
+const getSkills = vi.mocked(skillApi.getSkills)
+const skipPlacement = vi.mocked(skillApi.skipPlacement)
 
 const quiz = (id: number, topic: string | null, score: number): QuizHistoryItem => ({
   id, title: null, display_title: topic ?? 'Mixed quiz', archived: false, topic, difficulty: 'easy', week_ids: null, question_count: 10, time_limit_minutes: null, status: 'completed',
@@ -33,6 +39,8 @@ beforeEach(() => {
   window.localStorage.clear()
   getDashboard.mockReset()
   getDashboard.mockResolvedValue(dashboard())
+  getSkills.mockReset().mockResolvedValue(skills({ placement: { status: 'completed', run_id: null } }))
+  skipPlacement.mockReset().mockResolvedValue({ status: 'skipped', run_id: null })
 })
 
 describe('Home dashboard', () => {
@@ -129,7 +137,7 @@ describe('Home dashboard', () => {
 
     const jump = screen.getByRole('region', { name: 'All sections' })
     const hrefs = within(jump).getAllByRole('link').map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/assistant', '/documents', '/study', '/tutor', '/topics', '/quiz/setup', '/coding', '/mistakes', '/history', '/progress'])
+    expect(hrefs).toEqual(['/assistant', '/documents', '/study', '/tutor', '/topics', '/quiz/setup', '/coding', '/mistakes', '/history', '/progress', '/skills'])
   })
 
   it('colours each section tile like its sidebar entry, so a section is one colour everywhere', async () => {
@@ -163,6 +171,38 @@ describe('Home dashboard', () => {
     renderHome()
     const banner = await screen.findByRole('region', { name: 'Welcome' })
     expect(await within(banner).findByRole('link', { name: /Go/ })).toHaveAttribute('href', expect.stringContaining('/quiz/setup'))
+  })
+
+  it('asks a new person where to start, and stops asking once they skip', async () => {
+    getSkills.mockResolvedValue(skills())
+    const user = userEvent.setup({ delay: null })
+    renderHome()
+    expect(await screen.findByRole('region', { name: 'Choose your starting level' })).toBeInTheDocument()
+    getSkills.mockResolvedValue(skills({ placement: { status: 'skipped', run_id: null } }))
+    await user.click(screen.getByRole('button', { name: 'Skip for now' }))
+    expect(skipPlacement).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('region', { name: 'Choose your starting level' })).not.toBeInTheDocument()
+    expect(getSkills).toHaveBeenCalledTimes(2) // the page asked again after the answer
+  })
+
+  it('does not ask a person who has already decided', async () => {
+    renderHome()
+    await screen.findByRole('region', { name: 'Your numbers' })
+    expect(screen.queryByRole('region', { name: 'Choose your starting level' })).not.toBeInTheDocument()
+  })
+
+  it('shows a level-up once, near the top', async () => {
+    getSkills.mockResolvedValue(skills({ placement: { status: 'completed', run_id: null }, events: [event(1, 'Databases', 3)] }))
+    renderHome()
+    expect(await screen.findByRole('region', { name: 'Level up' })).toHaveTextContent('Databases: now Competent')
+  })
+
+  it('carries on with no mention of levels when they cannot be loaded', async () => {
+    getSkills.mockRejectedValue(new Error('offline'))
+    renderHome()
+    await screen.findByRole('region', { name: 'Your numbers' })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Choose your starting level' })).not.toBeInTheDocument()
   })
 
   it('shows a calm warning, not a blank page, when the backend is down', async () => {
