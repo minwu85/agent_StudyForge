@@ -14,7 +14,7 @@ A working study platform: question bank by course, week, topic and difficulty; t
 scoring; document upload, local embeddings and retrieval; quiz, tutor and coding agents behind an orchestrator; a
 learning memory; a dashboard, history, mistakes, progress and topics pages; light and dark themes; an accessibility
 and contrast test guard. React 19 + TypeScript + Vite + Tailwind v4 on the front, FastAPI + SQLAlchemy on the back
-(PostgreSQL + pgvector in production, SQLite in tests). 1484 tests at the last run of both suites (`0.21.1`: 753 backend, 731 frontend).
+(PostgreSQL + pgvector in production, SQLite in tests). 1583 tests at the last run of both suites (`0.22.0`: 836 backend, 747 frontend).
 
 **Known limits that this roadmap exists to fix:**
 
@@ -118,7 +118,7 @@ that every private route depends on (stages 19 and 20); preferences and messages
 | `0.20.6` | Manage users (app) | an Accounts page for owners; **full test run** (milestone, moved here from `0.20.0`, then from `0.20.5` when this step was split) | **done** |
 | `0.21.0` | Skill levels (backend) | Elo rating per topic, five levels, placement quiz API (skippable), choose a level by hand, level up rules | **done** |
 | `0.21.1` | Skill levels (app) | first-time prompt, placement quiz flow with a skip, level picker, level badge, level-up moment | **done** |
-| `0.22.0` | LLM and private RAG | provider-neutral LLM client over `httpx`, off by default, timeouts and caps; retrieval filtered by owner; a leak test; fallback when no key | planned |
+| `0.22.0` | LLM and private RAG | provider-neutral LLM client over `httpx`, off by default, timeouts and caps; retrieval filtered by owner; a leak test; fallback when no key | **done** (the real call is not yet run: needs the owner's key) |
 | `0.22.1` | Level-aware answers and questions | tutor answers grounded in the user's documents at their level; question generation at their level | planned |
 | `0.22.2` | Personal study plan | a plan from level, mistakes and weak topics (rules first, LLM wording optional); a plan page and a "Today" card on Home | planned |
 | `0.23.0` | Motion system | motion tokens (durations, easing), press, list, dialog, answer-feedback and level-up animations, all off under "reduce motion" | planned |

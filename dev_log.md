@@ -1243,7 +1243,7 @@ personal study plan).
 ---
 
 ## 0.22.0 LLM client and private RAG
-**Date:** 2026-12-23 | **Status:** in progress
+**Date:** 2026-12-23 | **Status:** done
 
 ### Plan
 The first real model call, for the Study page and the Assistant's "explain" answers. Everything keeps working without it.
@@ -1277,8 +1277,40 @@ failure path; the limits at their edges; consent; the two-person leak test; migr
 **Not in this step:** retries, streaming, level-aware answers and question generation (`0.22.1`), the study plan (`0.22.2`).
 **The real call is not verified until the owner runs it with a key.**
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems and solutions
+- **A badly pasted key could have been written to the log.** A key holding a non-ASCII character (a curly quote) raised an
+  uncaught `UnicodeEncodeError` whose text quotes the key. It is now caught and dropped, reported as "key not accepted";
+  surrounding spaces and newlines are stripped. Found on review, then pinned by tests.
+- **An injected bug showed one person's request could count against everyone** and no test noticed, because the only
+  two-person test used a limit of 1. A per-person counting test was added.
+- **Other gaps found by injected bugs:** no test that a request is counted before the call (a crash mid-call would have been
+  free), and none that the card is on the Settings page. Both added.
+- **Two injected bugs changed nothing observable** and were left: `continue` for `break` when fitting passages (the running
+  total already stops later ones), and reading `text` from thinking blocks (real ones have none).
+- The test-harness script crashed printing a test name on the Windows console encoding; the source file was already restored
+  by its `finally`. Rerun with UTF-8 output.
+- The first full backend run had one expected failure: the old test asserted the stub's model name.
+- **A crash in sign-in during the live check, traced to the scratch server.** `resolve_session` found a session with no user.
+  The browser-check server shares one in-memory SQLite connection between request threads. 1500 concurrent requests on it gave
+  11 errors (500) and 10 false sign-outs (401); with a connection per request, 1500 of 1500 succeeded. No app code changed.
+  Not repeated on PostgreSQL.
+
+### Tests
+836 backend (+83) and 747 frontend (+16) = 1583. No test can reach the network: an autouse fixture switches the model off,
+clears the key and refuses any call. 59 bugs injected; 5 first went unnoticed, 3 were closed by tests, 2 change nothing.
+Live check in the built-in browser on the real API over SQLite, with vector search faked (owner filter real) and a **fake**
+model: the Settings card both ways, switching on and off, a model-written answer, the Assistant, dark theme, a 375 px
+screen. In a 263 px pane (narrower than any phone) the page scrolls sideways; not changed here.
+
+### Not verified
+No call to the real Anthropic API (no key). Nothing run on PostgreSQL (Docker still blocked), so migration `0006` has run on
+SQLite only.
+
+### Next steps
+- Owner: put a key in `backend/.env`, set `LLM_ENABLED=true`, run `alembic upgrade head`, switch AI answers on, ask one
+  question. Set a spend limit in the Claude Console: the per-person limit does not cap the total.
+- `0.22.1`: answers and questions at the person's level. `0.22.2`: the study plan.
+- Later: retries, streaming, an owner-wide usage view.
 
 ---
 

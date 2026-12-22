@@ -16,15 +16,14 @@ each step gets and when the whole suite runs.
 ## Status: all ten roadmap stages built (v0.10) + database-backed tests (v0.11) + frontend tests (v0.12) + a dashboard, history and keyboard navigation (v0.13) + a mistakes notebook, review panel, daily goal, CSV export and dark mode (v0.14 to v0.14.4) + accessibility checks, a Settings page, a 404 page, Coding history and a debug pass (v0.15 to v0.15.4) + a testing policy, a topic breakdown and a Topics page (v0.16 to v0.16.2); not yet run on Postgres
 
 A working quiz app, a full RAG pipeline, three agents behind an orchestrator and tool registry, and an
-evaluation framework, an optional coding sandbox and 1484 tests at the last run of both suites (`v0.21.1`: 753 backend, 731 frontend; see `docs/testing.md`): React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
+evaluation framework, an optional coding sandbox and 1583 tests at the last run of both suites (`v0.22.0`: 836 backend, 747 frontend; see `docs/testing.md`): React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
 which get extracted, chunked, embedded locally, and made semantically searchable; a `/study` page
 retrieves relevant material for a question and builds the exact grounded-answer prompt the
 roadmap describes; the Quiz Agent turns those same uploaded documents into new practice questions;
 the Tutor Agent walks through material passage-by-passage with an explain → question → feedback →
 hint loop, adjusting difficulty from recent accuracy; and every completed quiz now updates a
-per-topic learning profile that recommends what to practice next. The actual LLM calls (for study
-answers and for question generation) are left as clearly-labeled stubs by choice, not oversight
-(no API key/cost yet) — Personalised Memory needed no stub at all, since it's plain aggregation.
+per-topic learning profile that recommends what to practice next. Study answers can be written by a Claude model (optional,
+off by default, `v0.22.0`); question generation is still a labelled stand-in, and Personalised Memory needed no stub at all, since it's plain aggregation.
 **The database code of every stage now runs against real SQL on SQLite** (`v0.11`: 74 integration
 tests), which found and fixed four bugs that the unit tests could not see (quiz submission, starting a tutor
 session and deleting a document were all broken). **It has not yet run on Postgres**, so pgvector search,
@@ -45,9 +44,8 @@ verification status.
 - **RAG retrieval + prompt construction**: a `/study` page asks a question, retrieves the most
   relevant chunks across your uploaded material, and builds a structured
   (ROLE/TASK/CONTEXT/CONSTRAINTS/OUTPUT FORMAT) grounded-answer prompt — viewable in full in the
-  UI. The actual generation step is a documented stub (returns the best-matching passage instead
-  of a model-generated answer) so the pipeline is real end-to-end without incurring API cost;
-  swapping in Claude Haiku 4.5 is a one-function change
+  UI. A Claude model can write the answer from those passages (off by default, see "Optional: AI
+  answers" below); without one you get the best-matching passage, and the page says so
 - **Quiz Agent**: generates multiple-choice questions from your uploaded documents
   (`POST /api/quizzes/generate-questions`, and a panel on the Quiz Setup page) — real RAG
   retrieval and a real rule-based Evaluation Agent (structure/duplicate/validity checks), with
@@ -97,8 +95,8 @@ verification status.
   (light, dark or follow the system live, daily goal, shortcuts, reset); a "Page not found" page instead of a blank
   screen; your past attempts under each Coding problem; and a level-1 heading on every page
 
-**Not yet built** (see [docs/roadmap.md](docs/roadmap.md) for the phased plan): real LLM calls for
-generation, a container-isolated code runner, the roadmap's Exam and Analytics agents, an LLM fallback for ambiguous requests, LLM-judged
+**Not yet built** (see [docs/roadmap.md](docs/roadmap.md) for the phased plan): questions written by a
+language model, a container-isolated code runner, the roadmap's Exam and Analytics agents, an LLM fallback for ambiguous requests, LLM-judged
 evaluation, pages for the evaluation metrics and the agent run log, tests that run on Postgres itself,
 content-aware difficulty selection, OCR, and the coding sandbox.
 
@@ -168,6 +166,11 @@ cd backend
 pip install -r requirements-dev.txt
 python -m pytest -q
 ```
+
+**Optional: AI answers** are off until you put `LLM_ENABLED=true` and `ANTHROPIC_API_KEY=...` in `backend/.env` and
+restart the backend, and each person then turns them on in Settings. Their question and passages from their documents are
+sent to Anthropic, and the calls are billed to your key (default model `claude-opus-5-6`; `LLM_MODEL` picks a cheaper one).
+Details and limits: [docs/backend.md](docs/backend.md#language-model-0220). This has not yet been run against the real API.
 
 **Optional: the coding sandbox** is switched off until you set `CODE_EXECUTION_ENABLED=true` in `backend/.env` and
 restart the backend. Read the [threat model](docs/backend.md#coding-sandbox-phase-10) first: it runs code on the
