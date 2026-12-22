@@ -1167,6 +1167,44 @@ per topic, a level badge, a "suggested level" notice and a level-up moment.
 
 ---
 
+## 0.21.1 Skill levels (app)
+**Date:** 2026-12-22 | **Status:** in progress
+
+### Plan
+Screens for the `0.21.0` API. Nothing here changes the backend.
+
+**What the person gets**
+1. **A page "My levels" (`/skills`)**: the overall (starting) level with a picker; every topic with a level badge, a progress bar to the
+   next level, how many answers it rests on, and a level picker; a "suggested level" notice per topic (accept, or keep) when the API sends one.
+   A card for the placement quiz: take it, retake it, or (before it is done) skip.
+2. **The placement quiz (`/skills/placement`)**: an intro (what it is, about 8 questions, no marks shown while answering, you can skip), one
+   question at a time with a step counter, resume after a refresh (the server remembers the question), and a result (level, correct count
+   per topic, link to the page and to a quiz). A skip button on every step.
+3. **A first-time prompt on Home**: only while the placement state is "not started" and the person has questions to be tested on; three
+   choices: take the placement quiz, choose a level myself, skip. "Skip" is remembered on the server, so the prompt does not come back.
+4. **A level-up moment**: unseen level-ups appear once on Home and on the results page right after a quiz; "Got it" marks them seen.
+5. **A level badge** component (name plus five pips) used on the page, on Home and in the result; a link "My levels" in the sidebar group "Track",
+   in the command palette and the page title.
+
+**Decisions**
+- Native `<select>` for choosing a level (works with keyboard, screen readers and the phone), saved when changed; one save at a time, an
+  error line when it fails; no optimistic change, the shown level is always what the server said.
+- The level colours reuse the existing accent chips (stone, sky, teal, violet, amber) so the contrast guard and the dark theme keep working;
+  the level is always also written in words (never colour alone).
+- The progress bar is a `role="progressbar"` with a text label; motion is the existing `animate-rise` only (the motion block is `0.23`).
+- A single `useSkills` hook loads `GET /api/skills` once per page; Home and Results fail silently (no levels is not an error there).
+- Dismissing a "suggested level" is kept in the page only: the server has no memory for it and the suggestion is harmless.
+
+**Tests planned:** the API service; the badge; the page (load, change a level, error, suggestion accept/keep, placement card states, empty
+bank); the placement flow (intro, resume, answer, error 409, result, skip); the Home prompt (shown only when it should be, three choices,
+hidden afterwards); the level-up notice (shown once, marks seen, failure keeps it); route/nav/palette/title entries; then injected bugs and a
+live browser check on the SQLite scratch server (desktop, phone width, dark theme).
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
