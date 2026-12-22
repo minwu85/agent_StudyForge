@@ -258,22 +258,55 @@ study_service.ask
         ↓ prompts.study_prompts.build_study_prompt(question, chunks)
         │    ROLE / TASK / CONTEXT / CONSTRAINTS / OUTPUT FORMAT, with each chunk numbered [n]
         │    and labeled with its source document + page, so the model (eventually) can cite them
-        ↓ rag.generation.generate_answer(chunks)
+        ↓ services.ai_service.answer(db, user_id, question, chunks)
+        │    a language model if it is switched on (below), else the closest passage, said plainly
         ↓
-StudyChatResponse { question, answer, model, sources[], prompt }
+StudyChatResponse { question, answer, model, used_llm, notice, sources[], prompt }
 ```
 
-**Generation is deliberately stubbed, not implemented** — this was an explicit scoping choice,
-not a shortcut: real LLM calls cost money and need an API key, and the point of Phase 4 was to
-get retrieval and prompt construction right first. `rag/generation.py` exists as the one
-isolated function standing in for a real call — `generate_answer` currently returns the closest
-matching chunk verbatim (clearly labeled as such) instead of a model-generated response. The
-response's `model` field always says so honestly (`"stub (no LLM connected yet)"`), and the
-`prompt` field returns the *exact* prompt that a real call would send, so the whole pipeline is
-inspectable end-to-end even without generation. When ready, swapping in Claude means editing only
-`generate_answer`'s body: build a `client.messages.create(model="claude-haiku-4-5", ...)` call
-using the `prompt` this function already receives indirectly via `study_service.ask`, and return
-its text. Nothing upstream (retriever, prompt builder, route, schemas, frontend) needs to change.
+`question` is 1 to 2000 characters and `top_k` 1 to 10. `prompt` is exactly what was, or would be, sent to a model.
+`used_llm` says whether a model wrote `answer`; `notice` is one plain sentence about why none did, or what was left out.
+
+## Language model (0.22.0)
+
+Off by default. **Two switches, both needed**, because a call costs the owner money and sends a person's document text away:
+
+1. The server owner sets `LLM_ENABLED=true` and `ANTHROPIC_API_KEY` in `backend/.env`, then restarts the backend. The key
+   comes from the Claude Console. It goes in that file only: never in the app, in chat or in git.
+2. Each person ticks **Use AI answers for my questions** in Settings (`users.ai_enabled`, off for every existing account).
+
+An existing database needs `alembic upgrade head` first (migration `0006`).
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `LLM_MODEL` | `claude-opus-5-6` | $4 / $20 per million tokens in / out. Cheaper: `claude-sonnet-5-6` ($2 / $10), `claude-haiku-5-5` ($0.10 / $0.50). Prices as of December 2026 |
+| `LLM_EFFORT` | `medium` | how hard the model thinks (`low` to `max`) |
+| `LLM_MAX_OUTPUT_TOKENS` | `16000` | output cap, thinking included |
+| `LLM_TIMEOUT_SECONDS` | `90` | after this the person gets the closest passage |
+| `LLM_MAX_CONTEXT_CHARS` | `24000` | passages sent, best first, whole only (the first always goes) |
+| `LLM_DAILY_LIMIT_PER_USER` | `50` | requests per person per UTC day; failed attempts count |
+
+**Data retention:** `claude-opus-5-6` requires 30-day data retention at Anthropic. An organisation with zero data retention
+should set `LLM_MODEL=claude-opus-5-5`.
+
+**The request** (`app/llm/anthropic_client.py`, plain `httpx`, no SDK): `POST /v1/messages`, `anthropic-version: 2026-10-21`
+(which accepts no `temperature`/`top_p`/`top_k`), the fixed instructions as `system`, the passages and question as one user
+turn, `output_config.effort`. On models that support it, `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`) lets
+the API retry a refused request on another model; the answer names the model that wrote it. No retries of our own, no streaming.
+
+**When there is no answer** (off, not opted in, over the limit, timeout, HTTP error, refusal, empty or unreadable reply) the
+response is the normal 200 with the closest passage and a `notice`. Logs carry the reason and HTTP status only: never the
+key, the question or document text.
+
+**Privacy and safety.** Passages come from `retriever.retrieve`, which reads only the signed-in person's chunks; a test
+checks the bytes that would be sent. Text inside a document is untrusted: the system prompt says not to follow it, which
+lowers the risk and does not remove it. The model has no tools, so it cannot act on anything.
+
+**Usage** is counted in `llm_usage` (one row per person per day: requests, input and output tokens). `GET /api/ai` shows the
+person their count; there is no owner-wide view yet. The limit is per person, so the total spend is bounded by
+accounts × 50 requests a day: set a spend limit in the Console as well.
+
+**Not verified:** no call has been made to the real API. The tests use a fake transport.
 
 **Why `retriever.py` exists separately from `vector_store.py`.** `vector_store.search_chunks` is
 the low-level pgvector query; `retriever.retrieve` is the "give me relevant material for this
@@ -559,7 +592,7 @@ medium, count clamped to 1 to 20).
   orchestrator replies "I couldn't complete that: ..." and the run is stored with status `failed`.
 - **The "Analytics Agent" does not exist.** Progress questions are answered by the learning-memory
   service through the `get_weak_topics` tool, and the run records that honestly as `memory_profile`.
-- **Study answers are still the stub** (`compose_answer` wraps `generate_answer`); the reply says so.
+- **Explanations go through `ai_service`** (`compose_answer`, 0.22.0); without a model the reply is the closest passage and says why.
 
 **Known limits (pinned by tests or documented):** "Explain how to make questions harder" routes to *quiz*
 (it contains "make ... questions"); "I need to understand heaps" routes to *unknown* (a statement, not a
@@ -831,7 +864,9 @@ frontend never computes or trusts a score itself.
 | POST   | `/api/quizzes/{id}/submit`    | Submit answers, scores server-side, marks completed   |
 | GET    | `/api/results/{id}`           | Score summary                                         |
 | GET    | `/api/results/{id}/review`    | Per-question breakdown with correct answers + explanations |
-| POST   | `/api/study/chat`             | `{question, course_id, top_k?}` → retrieved sources + the constructed prompt + a (stubbed) answer |
+| POST   | `/api/study/chat`             | `{question, course_id, top_k?}` → retrieved sources + the constructed prompt + an answer (a model's, or the closest passage) |
+| GET    | `/api/ai`                     | Whether AI answers are set up and switched on for you, the model, today's count and the limit (0.22.0) |
+| PUT    | `/api/ai`                     | `{enabled}` → your own switch; `409` when turning it on with no model set up (0.22.0) |
 | POST   | `/api/tutor/sessions`         | Tutor Agent: `{course_id, week_ids?, topic?}` → starts a session with its first explanation + question |
 | GET    | `/api/tutor/sessions/{id}`    | Fetch a tutor session (all turns so far, with answers hidden on the current unanswered one) |
 | POST   | `/api/tutor/sessions/{id}/answer` | `{selected_answer}` → correctness, updated difficulty, and the next turn (or session end) |

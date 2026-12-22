@@ -137,8 +137,8 @@ export function QuizSetup() {
         </div>
         <p className="text-sm text-stone-600 mb-4">
           Turns your uploaded documents into new questions for the weeks selected below (or all weeks, if
-          none are selected) — retrieval + rule-based evaluation run for real; generation itself is a local
-          stub until an LLM is wired up (see Study page).
+          none are selected) — retrieval + rule-based evaluation run for real; the questions themselves are
+          fill-in-the-gap ones made on this server, not written by a language model.
         </p>
 
         <div className="grid grid-cols-2 gap-3 mb-3">

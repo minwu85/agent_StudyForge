@@ -1,10 +1,11 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class StudyChatRequest(BaseModel):
-    question: str
+    # Bounded (0.22.0): the question and the passages can be sent to a paid model.
+    question: str = Field(min_length=1, max_length=2000)
     course_id: int
-    top_k: int = 4
+    top_k: int = Field(default=4, ge=1, le=10)
 
 
 class SourceExcerpt(BaseModel):
@@ -19,5 +20,7 @@ class StudyChatResponse(BaseModel):
     question: str
     answer: str
     model: str
+    used_llm: bool  # true only when a language model wrote `answer`
+    notice: str | None  # one plain sentence about why it did not, or what was left out
     sources: list[SourceExcerpt]
     prompt: str

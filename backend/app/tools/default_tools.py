@@ -7,10 +7,10 @@ orchestrator decides how to present them.
 from sqlalchemy.orm import Session
 
 from app.models.question import Difficulty
-from app.rag import generation, retriever
+from app.rag import retriever
 from app.schemas.quiz import QuestionGenerationRequest
 from app.schemas.tutor import TutorSessionCreateRequest
-from app.services import memory_service, quiz_service, tutor_service
+from app.services import ai_service, memory_service, quiz_service, tutor_service
 from app.tools.registry import Tool, ToolRegistry
 
 
@@ -28,8 +28,8 @@ def build_default_registry(db: Session | None, user_id: int) -> ToolRegistry:
     registry.register(
         Tool(
             "compose_answer",
-            "Compose an answer from retrieved chunks. Currently a labelled stub: no LLM is connected.",
-            lambda chunks: generation.generate_answer(chunks),
+            "Compose an answer from retrieved chunks: with the language model if it is switched on, else the closest passage.",
+            lambda question, chunks: ai_service.answer(db, user_id, question, chunks),
         )
     )
     registry.register(

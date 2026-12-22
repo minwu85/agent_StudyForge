@@ -45,9 +45,8 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
 /documents      Documents    Upload PDFs, see processing status, semantic-search across them
 /assistant      Assistant    Ask in plain words; the orchestrator routes to the Study, Quiz or Tutor
                               agent or the learning memory, and shows the steps it took
-/study          Study        Ask a question about your material; see retrieved sources + the
-                              exact prompt that would be sent to an LLM (generation is stubbed —
-                              see backend.md Phase 4)
+/study          Study        Ask a question about your material; see the answer, how it was made, the
+                              retrieved sources and the prompt (backend.md, "Language model")
 /tutor          Tutor        Adaptive explain → question → feedback loop over your material, with
                               a hint button and difficulty that rises/falls with your accuracy
 /progress       Progress     Quizzes completed, average score, a score-over-time chart, accuracy by
@@ -342,8 +341,8 @@ Assistant
 
 The page never decides which agent to use; it only renders what `intent`, `agent`, `data` and `steps`
 say. Errors are inline (`role="alert"`), the earlier conversation stays on screen, and the typed text is
-kept so the student can retry. The study reply is shown as-is: when no LLM is connected the reply text
-itself says so, so there is no separate banner (an earlier draft had one and it repeated the sentence).
+kept so the student can retry. The study reply is shown as-is: when no model wrote it the reply text
+itself says why, so there is no separate banner (an earlier draft had one and it repeated the sentence).
 
 ## How the Coding page works
 
@@ -377,11 +376,13 @@ Study
                                     similarity), and a collapsible <pre> showing response.prompt
 ```
 
-The backend's `model` field in the response is checked (`response.model.startsWith('stub')`) to
-show an explicit amber banner explaining that generation isn't connected to a real LLM yet —
-the UI doesn't pretend the extractive fallback is a generated answer. Once Phase 4's stub is
-replaced with a real Claude call, that check simply stops matching and the banner disappears on
-its own; no frontend change needed.
+The response says how the answer was made (0.22.0): `used_llm` adds "Written by <model> from your material. Check it
+against the sources." under the answer; `notice` shows as an amber status line, with a link to Settings when no model
+wrote it. The question box stops at 2000 characters.
+
+**Settings, "AI answers"** (`components/settings/AiAnswers.tsx`): the person's own switch, `GET`/`PUT /api/ai`. Before it
+is switched on it says that the question and passages from their documents go to Anthropic. Where the server has no model
+there is no switch, except to turn off one that was left on. It is not part of "Reset my preferences".
 
 ## How the Tutor page works
 

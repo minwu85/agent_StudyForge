@@ -113,12 +113,12 @@ def test_searching_returns_the_retrievers_results_in_the_documented_shape(client
     assert result == [{"document_id": material.id, "document_filename": "notes.pdf", "page_number": 2, "content": "hash text", "similarity": 0.77}]
 
 
-def test_the_study_endpoint_builds_a_cited_prompt_and_labels_the_stub(client, course, material, monkeypatch):
+def test_the_study_endpoint_builds_a_cited_prompt_and_says_no_model_wrote_it(client, course, material, monkeypatch):
     chunk = SimpleNamespace(document_id=material.id, document_filename="notes.pdf", page_number=1, content="Heaps keep the minimum at the root.", similarity=0.9)
     monkeypatch.setattr("app.services.study_service.retrieve", lambda db, question, user_id, course_id=None, top_k=5: [chunk])
 
     body = client.post("/api/study/chat", json={"question": "What is a heap?", "course_id": course.id}).json()
 
-    assert body["model"].startswith("stub") and "Heaps keep the minimum" in body["answer"]
+    assert body["used_llm"] is False and body["notice"] and "Heaps keep the minimum" in body["answer"]
     assert "[1]" in body["prompt"] and "notes.pdf" in body["prompt"] and "What is a heap?" in body["prompt"]
     assert body["sources"][0]["page_number"] == 1

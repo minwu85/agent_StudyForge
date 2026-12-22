@@ -43,6 +43,7 @@ vi.mock('../services/documentApi', () => ({
   getDocuments: vi.fn(async () => []), uploadDocument: vi.fn(), deleteDocument: vi.fn(), searchDocuments: vi.fn(),
 }))
 vi.mock('../services/studyApi', () => ({ askStudy: vi.fn() }))
+vi.mock('../services/aiApi', () => ({ getAiStatus: vi.fn(() => new Promise(() => {})), setAiEnabled: vi.fn() }))
 vi.mock('../services/agentApi', () => ({ sendAgentMessage: vi.fn() }))
 vi.mock('../services/tutorApi', () => ({ createTutorSession: vi.fn(), getTutorHint: vi.fn(), submitTutorAnswer: vi.fn() }))
 vi.mock('../services/codingApi', () => ({

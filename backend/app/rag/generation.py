@@ -1,29 +1,14 @@
-"""LLM generation — deliberately stubbed for now (see docs/backend.md, Phase 4).
+"""The answer when no model writes one: the closest matching passage, said plainly.
 
-Retrieval (rag/retriever.py) and prompt construction (prompts/study_prompts.py) are real; this
-is the one function standing in for an actual LLM call, so the swap is small and isolated when
-it's time to make one.
-
-To wire in the real thing: call the Anthropic API here with the prompt from
-`study_prompts.build_study_prompt`, using model="claude-haiku-4-5" (chosen as the target model —
-fast and inexpensive, a good fit for a student Q&A tutor), and return its response text instead
-of `_extractive_fallback`.
+The model itself is behind `services/ai_service.py` (0.22.0); this is what it falls back to.
 """
 
 from app.rag.retriever import RetrievedChunk
 
-STUB_MODEL_NAME = "stub (no LLM connected yet)"
+NO_MODEL_NAME = "none (closest passage)"
 
 
-def _extractive_fallback(chunks: list[RetrievedChunk]) -> str:
-    best = chunks[0]
-    return (
-        "No LLM is connected yet, so here is the closest matching passage from your material "
-        f"instead of a generated answer:\n\n\"{best.content}\""
-    )
-
-
-def generate_answer(chunks: list[RetrievedChunk]) -> str:
+def extractive_answer(chunks: list[RetrievedChunk]) -> str:
     if not chunks:
         return "I couldn't find anything in your uploaded material to answer this."
-    return _extractive_fallback(chunks)
+    return f"Here is the closest matching passage from your material:\n\n\"{chunks[0].content}\""

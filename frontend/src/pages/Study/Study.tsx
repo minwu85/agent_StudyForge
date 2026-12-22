@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getCourses } from '../../services/courseApi'
 import { askStudy } from '../../services/studyApi'
 import type { CoursePublic } from '../../types/Course'
@@ -35,8 +36,6 @@ export function Study() {
     }
   }
 
-  const isStub = response?.model.startsWith('stub')
-
   return (
     <div className="max-w-2xl mx-auto">
       <PageHeader path="/study" title="Study" />
@@ -50,6 +49,7 @@ export function Study() {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           aria-label="Your question"
+          maxLength={2000}
           placeholder="Ask a question about your uploaded material…"
           className="flex-1 rounded-md border border-stone-300 px-3 py-2"
         />
@@ -64,16 +64,24 @@ export function Study() {
 
       {response && (
         <div className="mt-6 space-y-4">
-          {isStub && (
-            <p className="rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-700">
-              No LLM is connected yet (see docs/backend.md, Phase 4) — showing the closest matching
-              passage instead of a generated answer. The exact prompt that would be sent to an LLM is
-              shown below.
-            </p>
+          {response.notice && (
+            <div role="status" className="rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
+              <p>{response.notice}</p>
+              {!response.used_llm && (
+                <Link to="/settings" className="mt-1 inline-block font-medium underline">
+                  AI answer settings
+                </Link>
+              )}
+            </div>
           )}
 
           <div className="rounded-lg border border-stone-200 bg-white p-5">
             <p className="text-stone-800 whitespace-pre-wrap">{response.answer}</p>
+            {response.used_llm && (
+              <p className="mt-3 text-xs text-stone-500">
+                Written by {response.model} from your material. Check it against the sources.
+              </p>
+            )}
           </div>
 
           {response.sources.length > 0 && (
@@ -100,7 +108,7 @@ export function Study() {
               onClick={() => setShowPrompt((v) => !v)}
               className="text-xs text-stone-500 hover:text-stone-800 underline"
             >
-              {showPrompt ? 'Hide' : 'View'} the prompt that would be sent to the LLM
+              {showPrompt ? 'Hide' : 'View'} the prompt built from your passages
             </button>
             {showPrompt && (
               <pre className="mt-2 rounded-md bg-stone-900 text-stone-100 text-xs p-4 overflow-x-auto whitespace-pre-wrap">

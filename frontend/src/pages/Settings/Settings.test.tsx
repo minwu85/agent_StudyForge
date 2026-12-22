@@ -11,6 +11,7 @@ import { Settings } from './Settings'
 
 // The layout's account menu asks who is signed in; here nobody is.
 vi.mock('../../services/authApi', () => ({ getMe: vi.fn(async () => Promise.reject(new Error('401'))) }))
+vi.mock('../../services/aiApi', () => ({ getAiStatus: vi.fn(() => new Promise(() => {})), setAiEnabled: vi.fn() }))
 
 /** A matchMedia that reports a system theme and lets the test change it, as an operating system would. */
 function fakeSystem(initialDark: boolean) {
@@ -131,6 +132,15 @@ describe('Settings: daily goal', () => {
     window.localStorage.setItem(GOAL_KEY, '10')
     renderSettings()
     expect(screen.getByRole('button', { name: 'Raise daily goal' })).toBeDisabled()
+  })
+})
+
+describe('Settings: AI answers', () => {
+  it('has the AI answers card, and no longer says nothing can be sent anywhere', () => {
+    renderSettings()
+    expect(screen.getByRole('region', { name: 'AI answers' })).toBeInTheDocument()
+    expect(screen.getByText(/The AI answers switch belongs to your account/)).toBeInTheDocument()
+    expect(screen.queryByText(/nothing is sent anywhere/)).not.toBeInTheDocument()
   })
 })
 

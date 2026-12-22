@@ -9,6 +9,7 @@ from app.models.coding import CodeSubmission, CodingQuestion
 from app.models.course import Course, Week
 from app.models.document import Document, DocumentChunk, DocumentStatus
 from app.models.evaluation import EvaluationMetric, EvaluationRun
+from app.models.llm import LlmUsage
 from app.models.memory import LearningProfile, Mistake
 from app.models.question import AnswerOption, Difficulty, Question
 from app.models.quiz import Quiz, QuizQuestion, QuizStatus
@@ -17,6 +18,7 @@ from app.models.tutor import TutorSession, TutorSessionStatus, TutorTurn
 from app.models.user import User, UserRole, UserSession
 
 __all__ = [
+    "LlmUsage",
     "AgentRun",
     "AgentStep",
     "AnswerOption",

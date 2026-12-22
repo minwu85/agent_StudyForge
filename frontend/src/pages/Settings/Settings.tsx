@@ -4,6 +4,7 @@ import { useTheme } from '../../hooks/useTheme'
 import { clampGoal, clearGoal, DEFAULT_GOAL, MAX_GOAL, MIN_GOAL, readGoal, writeGoal } from '../../lib/dailyGoal'
 import type { ThemeChoice } from '../../lib/theme'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { AiAnswers } from '../../components/settings/AiAnswers'
 
 const THEME_OPTIONS: { value: ThemeChoice; label: string; hint: string }[] = [
   { value: 'light', label: 'Light', hint: 'Always light' },
@@ -40,7 +41,7 @@ export function Settings() {
   return (
     <div className="max-w-2xl">
       <PageHeader path="/settings" title="Settings" />
-      <p className="mb-6 text-sm text-stone-500">Kept in this browser only. There are no accounts yet, so nothing is sent anywhere.</p>
+      <p className="mb-6 text-sm text-stone-500">Theme and daily goal are kept in this browser. The AI answers switch belongs to your account.</p>
 
       <div className="space-y-6">
         <fieldset className="rounded-xl border border-stone-200 bg-white p-5">
@@ -91,6 +92,8 @@ export function Settings() {
           </div>
         </section>
 
+        <AiAnswers />
+
         <section aria-label="Keyboard shortcuts" className="rounded-xl border border-stone-200 bg-white p-5">
           <h2 className="text-sm font-semibold text-stone-700">Keyboard shortcuts</h2>
           <dl className="mt-3 space-y-2 text-sm">
@@ -108,8 +111,8 @@ export function Settings() {
         <section aria-label="Reset" className="rounded-xl border border-stone-200 bg-white p-5">
           <h2 className="text-sm font-semibold text-stone-700">Reset</h2>
           <p className="mt-1 text-xs text-stone-500">
-            Puts the theme back to following your system and the daily goal back to {DEFAULT_GOAL}. Your quizzes and
-            mistakes are not touched.
+            Puts the theme back to following your system and the daily goal back to {DEFAULT_GOAL}. Your quizzes,
+            mistakes and the AI answers switch are not touched.
           </p>
           {confirmingReset ? (
             <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">

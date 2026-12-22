@@ -13,7 +13,6 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-from app.rag.generation import STUB_MODEL_NAME
 from app.tools.registry import RunTrace, ToolError, ToolRegistry
 
 DEFAULT_QUESTION_COUNT = 5
@@ -114,12 +113,14 @@ HELP_EXAMPLES = [
 
 def _study(message: str, course_id: int, registry: ToolRegistry, trace: RunTrace) -> OrchestratorResult:
     chunks = registry.call("search_knowledge", trace, question=message, course_id=course_id, top_k=4)
-    answer = registry.call("compose_answer", trace, chunks=chunks)
+    composed = registry.call("compose_answer", trace, question=message, chunks=chunks)
+    reply = f"{composed.text}\n\n({composed.notice})" if composed.notice else composed.text
     sources = [
         {"document_filename": c.document_filename, "page_number": c.page_number, "similarity": round(c.similarity, 3)}
         for c in chunks
     ]
-    return OrchestratorResult(Intent.STUDY, AGENT_FOR_INTENT[Intent.STUDY], answer, data={"sources": sources, "model": STUB_MODEL_NAME})
+    data = {"sources": sources, "model": composed.model, "used_llm": composed.used_llm}
+    return OrchestratorResult(Intent.STUDY, AGENT_FOR_INTENT[Intent.STUDY], reply, data=data)
 
 
 def _quiz(message: str, course_id: int, registry: ToolRegistry, trace: RunTrace) -> OrchestratorResult:

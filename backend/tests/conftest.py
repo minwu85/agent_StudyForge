@@ -1,6 +1,11 @@
 from types import SimpleNamespace
 
+import httpx
 import pytest
+from pydantic import SecretStr
+
+from app.config import settings
+from app.services import ai_service
 
 TEXTS = [
     "A binary heap stores elements in an array so the smallest element is always at the root. "
@@ -25,3 +30,18 @@ def chunks():
         )
         for index, text in enumerate(TEXTS)
     ]
+
+
+@pytest.fixture(autouse=True)
+def no_real_language_model(monkeypatch):
+    """No test may reach a real model, whatever the developer's `.env` or shell holds (0.22.0).
+
+    The model starts switched off with no key, and the transport refuses any call. A test that wants a model sets both.
+    """
+
+    def refuse(request):
+        raise AssertionError(f"a test tried to call a real service: {request.url}")
+
+    monkeypatch.setattr(settings, "llm_enabled", False)
+    monkeypatch.setattr(settings, "anthropic_api_key", SecretStr(""))
+    monkeypatch.setattr(ai_service, "transport", httpx.MockTransport(refuse))

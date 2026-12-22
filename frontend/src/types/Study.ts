@@ -10,6 +10,10 @@ export interface StudyChatResponse {
   question: string
   answer: string
   model: string
+  /** True only when a language model wrote `answer`. */
+  used_llm: boolean
+  /** One plain sentence about why none did, or what was left out. */
+  notice: string | null
   sources: SourceExcerpt[]
   prompt: string
 }

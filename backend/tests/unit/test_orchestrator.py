@@ -25,7 +25,7 @@ def _registry(calls=None, weak=None, strong=None, recommendation=None, fail=None
         registry.register(Tool(name, name, wrapped))
 
     tool("search_knowledge", lambda question, course_id, top_k: [_chunk()])
-    tool("compose_answer", lambda chunks: "the answer")
+    tool("compose_answer", lambda question, chunks: SimpleNamespace(text="the answer", notice=None, model="m", used_llm=False))
     tool(
         "generate_questions",
         lambda course_id, difficulty, count: SimpleNamespace(
