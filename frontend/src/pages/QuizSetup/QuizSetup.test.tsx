@@ -158,6 +158,10 @@ describe('Quiz setup: the Quiz Agent panel', () => {
       },
     ],
     rejected: [{ document_filename: 'notes.pdf', page_number: 2, reason: 'Duplicate options' }],
+    difficulty: 'medium',
+    written_by: null,
+    model_count: 0,
+    notice: null,
     ...overrides,
   })
 
@@ -185,6 +189,33 @@ describe('Quiz setup: the Quiz Agent panel', () => {
     expect(within(panel()).getByText(/notes\.pdf \(p\.2\): Duplicate options/)).toBeInTheDocument()
   })
 
+  const generate = async (result: QuestionGenerationResponse) => {
+    const user = userEvent.setup()
+    generateQuestions.mockResolvedValue(result)
+    renderSetup()
+    await screen.findByText('Intro to CS')
+    await user.click(within(panel()).getByRole('button', { name: 'Generate questions from my documents' }))
+    await within(panel()).findByText(/accepted/)
+    return user
+  }
+
+  it('asks for the difficulty of your level unless another is chosen', async () => {
+    await generate(response({ difficulty: 'hard' }))
+
+    expect(within(panel()).getAllByRole('combobox')[0]).toHaveDisplayValue('My level')
+    expect(generateQuestions).toHaveBeenCalledWith(expect.objectContaining({ difficulty: null }))
+    expect(within(panel()).getByText(/Difficulty: hard\. Fill-in-the-gap questions made on this server\./)).toBeInTheDocument()
+    expect(within(panel()).queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('names the model that wrote them and shows why some were not', async () => {
+    await generate(response({ written_by: 'claude-opus-5-6', model_count: 1, notice: 'The rest are fill-in-the-gap.' }))
+
+    expect(within(panel()).getByText(/1 written by claude-opus-5-6\./)).toBeInTheDocument()
+    expect(within(panel()).getByRole('status')).toHaveTextContent('The rest are fill-in-the-gap.')
+    expect(within(panel()).queryByText(/Fill-in-the-gap questions made on this server\./)).not.toBeInTheDocument()
+  })
+
   it('refreshes the topic and week counts after questions were added', async () => {
     const user = userEvent.setup()
     generateQuestions.mockResolvedValue(response())
@@ -201,7 +232,7 @@ describe('Quiz setup: the Quiz Agent panel', () => {
 
   it('says to upload documents when nothing at all came back', async () => {
     const user = userEvent.setup()
-    generateQuestions.mockResolvedValue({ requested: 5, accepted: [], rejected: [] })
+    generateQuestions.mockResolvedValue(response({ requested: 5, accepted: [], rejected: [] }))
     renderSetup()
     await screen.findByText('Intro to CS')
 

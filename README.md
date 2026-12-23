@@ -16,14 +16,15 @@ each step gets and when the whole suite runs.
 ## Status: all ten roadmap stages built (v0.10) + database-backed tests (v0.11) + frontend tests (v0.12) + a dashboard, history and keyboard navigation (v0.13) + a mistakes notebook, review panel, daily goal, CSV export and dark mode (v0.14 to v0.14.4) + accessibility checks, a Settings page, a 404 page, Coding history and a debug pass (v0.15 to v0.15.4) + a testing policy, a topic breakdown and a Topics page (v0.16 to v0.16.2); not yet run on Postgres
 
 A working quiz app, a full RAG pipeline, three agents behind an orchestrator and tool registry, and an
-evaluation framework, an optional coding sandbox and 1583 tests at the last run of both suites (`v0.22.0`: 836 backend, 747 frontend; see `docs/testing.md`): React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
+evaluation framework, an optional coding sandbox and 1685 tests at the last run of both suites (`v0.22.1`: 929 backend, 756 frontend; see `docs/testing.md`): React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
 which get extracted, chunked, embedded locally, and made semantically searchable; a `/study` page
 retrieves relevant material for a question and builds the exact grounded-answer prompt the
 roadmap describes; the Quiz Agent turns those same uploaded documents into new practice questions;
 the Tutor Agent walks through material passage-by-passage with an explain → question → feedback →
 hint loop, adjusting difficulty from recent accuracy; and every completed quiz now updates a
 per-topic learning profile that recommends what to practice next. Study answers can be written by a Claude model (optional,
-off by default, `v0.22.0`); question generation is still a labelled stand-in, and Personalised Memory needed no stub at all, since it's plain aggregation.
+off by default, `v0.22.0`), and with the same switch it writes practice questions and tutor explanations for your skill
+level (`v0.22.1`). Without it those are fill-in-the-gap questions made on the server. Personalised Memory is plain aggregation.
 **The database code of every stage now runs against real SQL on SQLite** (`v0.11`: 74 integration
 tests), which found and fixed four bugs that the unit tests could not see (quiz submission, starting a tutor
 session and deleting a document were all broken). **It has not yet run on Postgres**, so pgvector search,
@@ -48,15 +49,15 @@ verification status.
   answers" below); without one you get the best-matching passage, and the page says so
 - **Quiz Agent**: generates multiple-choice questions from your uploaded documents
   (`POST /api/quizzes/generate-questions`, and a panel on the Quiz Setup page) — real RAG
-  retrieval and a real rule-based Evaluation Agent (structure/duplicate/validity checks), with
-  question generation itself a local cloze-question stub (no LLM yet) that still produces
-  genuinely gradeable questions; accepted questions become ordinary `Question` rows, usable in any
+  retrieval and a real rule-based Evaluation Agent (structure/duplicate/validity checks). Questions are written by the
+  model when AI answers are on, and are otherwise fill-in-the-gap; the difficulty follows your skill level unless you
+  choose one; accepted questions become ordinary `Question` rows, usable in any
   quiz immediately
 - **Tutor Agent**: an adaptive explain → question → feedback loop (`/tutor` page,
   `POST /api/tutor/sessions` + `.../answer` + `.../hint`) that shows a passage from your material,
   checks understanding with a Quiz Agent-style question, and raises/lowers difficulty based on
-  your last two answers — real streak tracking and difficulty adaptation, no LLM involved anywhere
-  in this agent (the "explanation" is your own unmodified document text)
+  your last two answers, starting from your skill level. With AI answers on, the model explains the passage for that
+  level and the original stays one click away; otherwise the "explanation" is your own unmodified document text
 - **Personalised Memory**: every quiz submission updates a per-topic `LearningProfile` (accuracy,
   recommended difficulty) and logs wrong answers as `Mistake`s; the Progress page's new "Learning
   memory" section surfaces weak/strong topics, a one-line recommendation, and a "Practice this
@@ -168,8 +169,8 @@ python -m pytest -q
 ```
 
 **Optional: AI answers** are off until you put `LLM_ENABLED=true` and `ANTHROPIC_API_KEY=...` in `backend/.env` and
-restart the backend, and each person then turns them on in Settings. Their question and passages from their documents are
-sent to Anthropic, and the calls are billed to your key (default model `claude-opus-5-6`; `LLM_MODEL` picks a cheaper one).
+restart the backend, and each person then turns them on in Settings. Their question, passages from their documents and
+their skill level are sent to Anthropic, and the calls are billed to your key (default model `claude-opus-5-6`; `LLM_MODEL` picks a cheaper one).
 Details and limits: [docs/backend.md](docs/backend.md#language-model-0220). This has not yet been run against the real API.
 
 **Optional: the coding sandbox** is switched off until you set `CODE_EXECUTION_ENABLED=true` in `backend/.env` and

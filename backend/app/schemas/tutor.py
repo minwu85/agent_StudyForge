@@ -29,6 +29,7 @@ class TutorTurnPublic(BaseModel):
     student_answer: AnswerOption | None
     is_correct: bool | None
     hint_used: bool
+    source_passage: str | None  # set when a model wrote `explanation`
 
 
 class TutorSessionPublic(BaseModel):
@@ -45,6 +46,7 @@ class TutorSessionPublic(BaseModel):
     status: TutorSessionStatus
     created_at: datetime
     turns: list[TutorTurnPublic]
+    notice: str | None = None  # why the newest turn was not written by the model, when it should have been
 
 
 class TutorAnswerRequest(BaseModel):

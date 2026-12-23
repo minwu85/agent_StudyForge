@@ -38,7 +38,7 @@ class AnthropicClient:
         self.timeout_seconds = timeout_seconds
         self._transport = transport  # tests pass a fake one; None means the real network
 
-    def build_request(self, system: str, user: str) -> tuple[dict[str, str], dict]:
+    def build_request(self, system: str, user: str, schema: dict | None = None) -> tuple[dict[str, str], dict]:
         headers = {"x-api-key": self._api_key, "anthropic-version": API_VERSION, "content-type": "application/json"}
         body: dict = {
             "model": self.model,
@@ -46,15 +46,20 @@ class AnthropicClient:
             "system": system,
             "messages": [{"role": "user", "content": user}],
         }
+        output_config: dict = {}
         if self.model not in NO_EFFORT_MODELS:
-            body["output_config"] = {"effort": self.effort}
+            output_config["effort"] = self.effort
+        if schema is not None:
+            output_config["format"] = {"type": "json_schema", "schema": schema}
+        if output_config:
+            body["output_config"] = output_config
         if self.model in FALLBACK_MODELS:
             body["fallbacks"] = "default"
             headers["anthropic-beta"] = FALLBACK_BETA
         return headers, body
 
-    def complete(self, system: str, user: str) -> LlmResult:
-        headers, body = self.build_request(system, user)
+    def complete(self, system: str, user: str, schema: dict | None = None) -> LlmResult:
+        headers, body = self.build_request(system, user, schema)
         try:
             with httpx.Client(transport=self._transport, timeout=httpx.Timeout(self.timeout_seconds, connect=10.0)) as http:
                 response = http.post(API_URL, headers=headers, json=body)
@@ -87,6 +92,9 @@ class AnthropicClient:
         # A refusal is a 200 with `stop_reason: "refusal"`; anything it did write is discarded.
         if stop == "refusal":
             raise LlmError(LlmError.REFUSED, input_tokens=tokens_in, output_tokens=tokens_out)
+        # A schema the model could not be held to: what it wrote is not to be trusted.
+        if stop == "schema_enforcement_failed":
+            raise LlmError(LlmError.BAD_RESPONSE, input_tokens=tokens_in, output_tokens=tokens_out)
         if not text:
             raise LlmError(LlmError.EMPTY, input_tokens=tokens_in, output_tokens=tokens_out)
         return LlmResult(text=text, model=model, input_tokens=tokens_in, output_tokens=tokens_out, truncated=stop == "max_tokens")

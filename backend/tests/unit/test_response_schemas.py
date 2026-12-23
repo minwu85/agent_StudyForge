@@ -47,7 +47,8 @@ def _tutor_session():
 def test_quiz_agent_response_accepts_orm_questions_and_dataclass_rejections():
     # exactly how quiz_service.generate_questions builds it
     response = QuestionGenerationResponse(
-        requested=3, accepted=[_question()], rejected=[RejectedCandidate("notes.pdf", 2, "Duplicate options")]
+        requested=3, accepted=[_question()], rejected=[RejectedCandidate("notes.pdf", 2, "Duplicate options")],
+        difficulty=Difficulty.MEDIUM, written_by=None, model_count=0, notice=None,
     )
 
     dumped = response.model_dump(mode="json")

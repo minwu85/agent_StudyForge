@@ -23,6 +23,8 @@ export interface TutorTurnPublic {
   student_answer: AnswerOption | null
   is_correct: boolean | null
   hint_used: boolean
+  /** Set when a language model wrote `explanation`: the passage it explained. */
+  source_passage: string | null
 }
 
 export interface TutorSessionPublic {
@@ -37,6 +39,8 @@ export interface TutorSessionPublic {
   status: TutorSessionStatus
   created_at: string
   turns: TutorTurnPublic[]
+  /** Why the newest turn was not written by the model, when it should have been. */
+  notice?: string | null
 }
 
 export interface TutorAnswerRequest {

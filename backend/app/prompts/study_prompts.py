@@ -23,6 +23,21 @@ A short, direct answer, followed by a line "Sources: [n], [n]" listing the excer
 """
 
 
+LEVEL_GUIDANCE = {
+    1: "The student is a Beginner: use plain words, define each technical term the first time, and give one concrete example from the material.",
+    2: "The student is Developing: use plain language and briefly define the key terms.",
+    3: "The student is Competent: assume the basics and concentrate on how and why it works.",
+    4: "The student is Advanced: be concise and include the trade-offs and edge cases the material mentions.",
+    5: "The student is an Expert: be brief and precise, compare approaches and note the limits the material mentions.",
+}
+
+
+def study_system_prompt(level: int | None = None) -> str:
+    if level is None:
+        return STUDY_SYSTEM_PROMPT
+    return f"{STUDY_SYSTEM_PROMPT}\n\nSTUDENT LEVEL:\n{LEVEL_GUIDANCE[level]}"
+
+
 def build_study_user_message(question: str, chunks: list[RetrievedChunk]) -> str:
     """The part of the prompt that changes with each question. The fixed instructions travel separately, as the system prompt."""
     if not chunks:
@@ -36,6 +51,6 @@ def build_study_user_message(question: str, chunks: list[RetrievedChunk]) -> str
     return f"COURSE MATERIAL EXCERPTS:\n{excerpts}\n\nSTUDENT QUESTION:\n{question}"
 
 
-def build_study_prompt(question: str, chunks: list[RetrievedChunk]) -> str:
+def build_study_prompt(question: str, chunks: list[RetrievedChunk], level: int | None = None) -> str:
     """The whole prompt as one text, which the Study page can show."""
-    return f"{STUDY_SYSTEM_PROMPT}\n\n{build_study_user_message(question, chunks)}"
+    return f"{study_system_prompt(level)}\n\n{build_study_user_message(question, chunks)}"

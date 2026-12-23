@@ -28,6 +28,15 @@ PLACEMENT_K = (48.0, 40.0, 32.0, 28.0, 24.0, 20.0, 16.0, 16.0)
 PLACEMENT_MAX_LEVEL = 4  # Expert has to be earned by practice, not by eight questions
 
 
+# The difficulty to practise at. Competent and above get hard, because reaching Advanced needs correct *hard* answers.
+DIFFICULTY_FOR_LEVEL = (Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD, Difficulty.HARD, Difficulty.HARD)
+
+
+def difficulty_for(level: int | None) -> Difficulty:
+    """Medium when there is no level yet."""
+    return Difficulty.MEDIUM if level is None else DIFFICULTY_FOR_LEVEL[check_level(level) - 1]
+
+
 def check_level(level: int) -> int:
     if not isinstance(level, int) or isinstance(level, bool) or not 1 <= level <= LEVELS:
         raise ValueError(f"level must be 1 to {LEVELS}")

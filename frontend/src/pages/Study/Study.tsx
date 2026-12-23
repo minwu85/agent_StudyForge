@@ -79,7 +79,8 @@ export function Study() {
             <p className="text-stone-800 whitespace-pre-wrap">{response.answer}</p>
             {response.used_llm && (
               <p className="mt-3 text-xs text-stone-500">
-                Written by {response.model} from your material. Check it against the sources.
+                Written by {response.model} from your material
+                {response.level_name && `, for your level (${response.level_name})`}. Check it against the sources.
               </p>
             )}
           </div>

@@ -1,13 +1,9 @@
 """Quiz Agent (roadmap section 5.2): RAG -> generate question -> Evaluation Agent -> store.
 
-Question generation is a documented stub, for the same reason Phase 4's `rag/generation.py`
-stubs the Study Agent's answer: no LLM is wired up yet (no API key/cost). Instead of calling a
-model, it builds cloze ("fill in the blank") multiple-choice questions directly from the
-student's own uploaded material using a local heuristic (pick a distinctive term from a
-retrieved sentence, blank it out, draw distractors from other terms in the same document set).
-Every candidate still passes through the real rule-based `evaluation_agent` before being
-accepted, so the Quiz Agent -> Evaluation Agent -> Store pipeline the roadmap describes is fully
-wired end-to-end. Swapping in a real LLM later only touches `_build_cloze_question`.
+Two ways to write a question. With AI answers on (0.22.1) the language model writes them (`question_writer`). Otherwise,
+and for anything the model does not deliver, they are cloze ("fill in the blank") questions built on this server: take a
+distinctive term from a sentence of the person's material, blank it, and draw the wrong options from other terms in the
+same documents. Every candidate passes the rule-based `evaluation_agent` before it is stored.
 """
 
 import random
@@ -17,9 +13,12 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from app.agents import question_writer
 from app.agents.evaluation_agent import evaluate_generated_question
+from app.llm.client import LlmError
 from app.models.document import Document, DocumentChunk, DocumentStatus
 from app.models.question import AnswerOption, Difficulty, Question
+from app.services import ai_service
 
 MIN_SENTENCE_LENGTH = 40
 DISTRACTOR_COUNT = 3
@@ -46,6 +45,9 @@ class QuizGenerationResult:
     requested: int
     questions: list[Question] = field(default_factory=list)
     rejected: list[RejectedCandidate] = field(default_factory=list)
+    written_by: str | None = None  # the model that wrote any of them
+    model_count: int = 0  # how many of `questions` it wrote; they come first
+    notice: str | None = None
 
 
 def _candidate_terms(text: str) -> list[str]:
@@ -61,8 +63,27 @@ def _candidate_terms(text: str) -> list[str]:
     return terms
 
 
-def _build_cloze_question(chunk: DocumentChunk, term_pool: list[str]) -> tuple[str, list[str], str] | None:
-    """Stub for LLM-based question generation. Returns (question_text, options, correct_answer)."""
+def _resemblance(answer: str, other: str) -> float:
+    """How easily `other` could be mistaken for `answer`: a shared start or ending, and a similar length."""
+    a, b = answer.lower(), other.lower()
+    start = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    end = next((i for i, (x, y) in enumerate(zip(a[::-1], b[::-1])) if x != y), min(len(a), len(b)))
+    return min(start, 4) + min(end, 4) - abs(len(a) - len(b)) / 2
+
+
+def _pick_distractors(answer: str, pool: list[str], difficulty: Difficulty) -> list[str]:
+    """The wrong options are what make a gap easy or hard: unlike the answer, like it, or (medium) any."""
+    if difficulty == Difficulty.MEDIUM:
+        return random.sample(pool, DISTRACTOR_COUNT)
+    shuffled = random.sample(pool, len(pool))  # so that equally good choices vary
+    shuffled.sort(key=lambda word: _resemblance(answer, word), reverse=difficulty == Difficulty.HARD)
+    return shuffled[:DISTRACTOR_COUNT]
+
+
+def _build_cloze_question(
+    chunk: DocumentChunk, term_pool: list[str], difficulty: Difficulty = Difficulty.MEDIUM
+) -> tuple[str, list[str], str] | None:
+    """A fill-in-the-gap question from one passage: (question_text, options, correct_answer)."""
     sentences = [s.strip() for s in _SENTENCE_SPLIT.split(chunk.content) if len(s.strip()) >= MIN_SENTENCE_LENGTH]
     random.shuffle(sentences)
 
@@ -75,7 +96,7 @@ def _build_cloze_question(chunk: DocumentChunk, term_pool: list[str]) -> tuple[s
         distractor_pool = list(dict.fromkeys(t for t in term_pool if t.lower() != answer.lower()))
         if len(distractor_pool) < DISTRACTOR_COUNT:
             continue
-        distractors = random.sample(distractor_pool, DISTRACTOR_COUNT)
+        distractors = _pick_distractors(answer, distractor_pool, difficulty)
 
         blanked = re.sub(rf"\b{re.escape(answer)}\b", "_____", sentence, count=1)
         if "_____" not in blanked:
@@ -102,6 +123,10 @@ def _select_chunks(db: Session, user_id: int, course_id: int, week_ids: list[int
     return chunks
 
 
+def _week_of(chunk: DocumentChunk, week_ids: list[int] | None) -> int | None:
+    return chunk.document.week_id or (week_ids[0] if week_ids else None)
+
+
 def generate_questions(
     db: Session,
     user_id: int,
@@ -110,24 +135,66 @@ def generate_questions(
     topic: str | None,
     difficulty: Difficulty,
     question_count: int,
+    level: int | None = None,
 ) -> QuizGenerationResult:
     chunks = _select_chunks(db, user_id, course_id, week_ids)
     term_pool = list(dict.fromkeys(term for chunk in chunks for term in _candidate_terms(chunk.content)))
 
     result = QuizGenerationResult(requested=question_count)
 
+    def add(chunk: DocumentChunk, text: str, options: list[str], correct_index: int, explanation: str) -> None:
+        result.questions.append(
+            Question(
+                user_id=user_id,
+                course_id=course_id,
+                week_id=_week_of(chunk, week_ids),
+                topic=topic or "Generated",
+                question_text=text,
+                option_a=options[0],
+                option_b=options[1],
+                option_c=options[2],
+                option_d=options[3],
+                correct_answer=list(AnswerOption)[correct_index],
+                explanation=explanation,
+                difficulty=difficulty,
+                source_document_id=chunk.document_id,
+            )
+        )
+
+    def source(chunk: DocumentChunk) -> str:
+        page_note = f", page {chunk.page_number}" if chunk.page_number else ""
+        return f'"{chunk.document.filename}"{page_note}'
+
+    used_by_model: set[int] = set()
+    usable = [chunk for chunk in chunks if _week_of(chunk, week_ids) is not None]
+    if usable and ai_service.unavailable_reason(db, user_id) is None:
+        passages = usable[:question_count]
+        try:
+            batch = question_writer.write_questions(db, user_id, passages, question_count, difficulty, level)
+        except (LlmError, ai_service.DailyLimitReached) as error:
+            result.notice = f"{ai_service.reason_for(error)} These are fill-in-the-gap questions made on this server instead."
+        else:
+            for written in batch.questions:
+                chunk = passages[written.passage_index]
+                used_by_model.add(chunk.id)
+                why = f"{written.explanation} " if written.explanation else ""
+                add(chunk, written.question, written.options, written.correct_index, f"{why}(Written by {batch.model} from {source(chunk)}.)")
+            result.written_by = batch.model
+            result.model_count = len(batch.questions)
+
     for chunk in chunks:
         if len(result.questions) >= question_count:
             break
+        if chunk.id in used_by_model:
+            continue
 
-        week_id = chunk.document.week_id or (week_ids[0] if week_ids else None)
-        if week_id is None:
+        if _week_of(chunk, week_ids) is None:
             result.rejected.append(
                 RejectedCandidate(chunk.document.filename, chunk.page_number, "Document has no associated week")
             )
             continue
 
-        built = _build_cloze_question(chunk, term_pool)
+        built = _build_cloze_question(chunk, term_pool, difficulty)
         if built is None:
             result.rejected.append(
                 RejectedCandidate(chunk.document.filename, chunk.page_number, "Could not extract a usable term and distractors")
@@ -142,25 +209,8 @@ def generate_questions(
             )
             continue
 
-        letters = list(AnswerOption)
-        correct_index = options.index(answer)
-        page_note = f", page {chunk.page_number}" if chunk.page_number else ""
-        result.questions.append(
-            Question(
-                user_id=user_id,
-                course_id=course_id,
-                week_id=week_id,
-                topic=topic or "Generated",
-                question_text=question_text,
-                option_a=options[0],
-                option_b=options[1],
-                option_c=options[2],
-                option_d=options[3],
-                correct_answer=letters[correct_index],
-                explanation=f'Generated from "{chunk.document.filename}"{page_note}.',
-                difficulty=difficulty,
-                source_document_id=chunk.document_id,
-            )
-        )
+        add(chunk, question_text, options, options.index(answer), f"Generated from {source(chunk)}.")
 
+    if result.model_count and len(result.questions) > result.model_count:
+        result.notice = f"The model wrote {result.model_count} usable question(s); the rest are fill-in-the-gap."
     return result

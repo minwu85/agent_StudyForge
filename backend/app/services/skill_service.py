@@ -125,6 +125,15 @@ def _overall(rows: list[SkillLevel], profile: SkillProfile | None) -> OverallSki
     return OverallSkill(level=level, name=rating.level_name(level) if level else None, starting_level=starting, rated_topics=len(rows))
 
 
+def level_for(db: Session, user_id: int, topic: str | None = None) -> int | None:
+    """The level to teach at: the topic's own if it is rated, else the overall level, else None."""
+    if topic:
+        row = skill_repository.get_level(db, user_id, topic)
+        if row is not None:
+            return row.level
+    return _overall(skill_repository.list_levels(db, user_id), skill_repository.get_profile(db, user_id)).level
+
+
 def get_skills(db: Session, user_id: int) -> SkillsResponse:
     profile = skill_repository.get_profile(db, user_id)
     rows = {row.topic: row for row in skill_repository.list_levels(db, user_id)}

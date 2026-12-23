@@ -35,6 +35,7 @@ const turn = (order: number, overrides: Partial<TutorTurnPublic> = {}): TutorTur
   student_answer: null,
   is_correct: null,
   hint_used: false,
+  source_passage: null,
   ...overrides,
 })
 
@@ -280,5 +281,75 @@ describe('Tutor page: hints and the end of a session', () => {
     await user.click(screen.getByRole('button', { name: 'Start another session' }))
 
     expect(screen.getByRole('button', { name: 'Start tutoring session' })).toBeInTheDocument()
+  })
+})
+
+describe('Tutor page: turns written by a language model', () => {
+  const written = (order: number) =>
+    turn(order, { explanation: `In plain words, part ${order + 1}.`, source_passage: `The original text ${order + 1}.` })
+
+  it('says who explained it and keeps the original passage one click away', async () => {
+    const user = userEvent.setup()
+    createTutorSession.mockResolvedValue(session([written(0)]))
+
+    await startSession(user)
+
+    expect(await screen.findByText(/Explained by a language model · notes\.pdf, page 1/)).toBeInTheDocument()
+    expect(screen.getByText('In plain words, part 1.')).toBeInTheDocument()
+    const original = screen.getByText('The original text 1.')
+    expect(original).not.toBeVisible()
+    await user.click(screen.getByText('Show the original passage'))
+    expect(original).toBeVisible()
+  })
+
+  it('has neither on a turn made on this server', async () => {
+    const user = userEvent.setup()
+    createTutorSession.mockResolvedValue(session([turn(0)]))
+
+    await startSession(user)
+
+    expect(await screen.findByText(/^Explanation · notes\.pdf/)).toBeInTheDocument()
+    expect(screen.queryByText('Show the original passage')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('starts the next passage closed again', async () => {
+    const user = userEvent.setup()
+    createTutorSession.mockResolvedValue(session([written(0)]))
+    submitTutorAnswer.mockResolvedValue(answerResponse(session([written(0), written(1)], { questions_asked: 1 })))
+    await startSession(user)
+    await user.click(await screen.findByText('Show the original passage'))
+
+    await user.click(screen.getByRole('button', { name: /alpha0/ }))
+    await user.click(screen.getByRole('button', { name: 'Submit answer' }))
+    await user.click(await screen.findByRole('button', { name: 'Continue' }))
+
+    expect(screen.getByText('The original text 2.')).not.toBeVisible()
+  })
+
+  it('says why the first turn was made here', async () => {
+    const user = userEvent.setup()
+    createTutorSession.mockResolvedValue(session([turn(0)], { notice: 'The AI service is busy right now.' }))
+
+    await startSession(user)
+
+    expect(await screen.findByRole('status')).toHaveTextContent('The AI service is busy right now.')
+  })
+
+  it('keeps the reason about the next turn until that turn is on screen', async () => {
+    const user = userEvent.setup()
+    createTutorSession.mockResolvedValue(session([turn(0)]))
+    submitTutorAnswer.mockResolvedValue(
+      answerResponse(session([turn(0), turn(1)], { questions_asked: 1, notice: 'Made on this server instead.' })),
+    )
+    await startSession(user)
+
+    await user.click(await screen.findByRole('button', { name: /alpha0/ }))
+    await user.click(screen.getByRole('button', { name: 'Submit answer' }))
+    await screen.findByRole('button', { name: 'Continue' })
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Made on this server instead.')
   })
 })

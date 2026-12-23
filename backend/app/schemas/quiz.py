@@ -36,9 +36,9 @@ class QuizCreateRequest(BaseModel):
 class QuestionGenerationRequest(BaseModel):
     course_id: int
     week_ids: list[int] | None = None
-    topic: str | None = None
-    difficulty: Difficulty = Difficulty.MEDIUM
-    question_count: int = 5
+    topic: str | None = Field(default=None, max_length=120)
+    difficulty: Difficulty | None = None  # None: the difficulty that suits the person's level
+    question_count: int = Field(default=5, ge=1, le=20)
 
 
 class RejectedCandidatePublic(BaseModel):
@@ -53,6 +53,10 @@ class QuestionGenerationResponse(BaseModel):
     requested: int
     accepted: list[QuestionWithAnswer]
     rejected: list[RejectedCandidatePublic]
+    difficulty: Difficulty  # what was used
+    written_by: str | None  # the model, if it wrote any of them
+    model_count: int
+    notice: str | None
 
 
 class QuizQuestionPublic(BaseModel):

@@ -91,6 +91,22 @@ def test_the_time_limit_is_the_one_configured():
     assert (timeout["read"], timeout["connect"]) == (90, 10.0)
 
 
+SCHEMA = {"type": "object", "properties": {}}
+
+
+@pytest.mark.parametrize("model, effort", [("claude-opus-5-6", {"effort": "medium"}), ("claude-haiku-4-5", {})])
+def test_a_schema_is_sent_as_the_output_format(model, effort):
+    _headers, body = client(lambda request: reply(), model).build_request("s", "q", SCHEMA)
+
+    assert body["output_config"] == {**effort, "format": {"type": "json_schema", "schema": SCHEMA}}
+
+
+def test_a_reply_that_could_not_be_held_to_the_schema_is_an_error_with_its_tokens():
+    error = fails(lambda request: reply('{"half":', stop_reason="schema_enforcement_failed"))
+
+    assert (error.reason, error.input_tokens, error.output_tokens) == (LlmError.BAD_RESPONSE, 100, 20)
+
+
 # --- reading the reply ---------------------------------------------------------------------------------------------
 
 

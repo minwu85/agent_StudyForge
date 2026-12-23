@@ -39,7 +39,7 @@ def build_default_registry(db: Session | None, user_id: int) -> ToolRegistry:
             lambda course_id, difficulty, count: quiz_service.generate_questions(
                 db,
                 user_id,
-                QuestionGenerationRequest(course_id=course_id, difficulty=Difficulty(difficulty), question_count=count),
+                QuestionGenerationRequest(course_id=course_id, difficulty=Difficulty(difficulty) if difficulty else None, question_count=count),
             ),
         )
     )

@@ -19,7 +19,7 @@ const status = (changes: Partial<AiStatus> = {}): AiStatus => ({
   ...changes,
 })
 
-const toggle = () => screen.getByRole('checkbox', { name: 'Use AI answers for my questions' })
+const toggle = () => screen.getByRole('checkbox', { name: 'Use AI for my answers and practice questions' })
 const card = () => screen.getByRole('region', { name: 'AI answers' })
 
 beforeEach(() => {
@@ -41,7 +41,8 @@ describe('AiAnswers', () => {
     render(<AiAnswers />)
 
     expect(await screen.findByRole('checkbox')).not.toBeChecked()
-    expect(card()).toHaveTextContent('passages from your documents are sent to Anthropic')
+    expect(card()).toHaveTextContent('passages from your documents and your skill level are sent to Anthropic')
+    expect(card()).toHaveTextContent('answers, tutor explanations and practice questions')
     expect(card()).toHaveTextContent('model claude-opus-5-6')
     expect(card()).toHaveTextContent('billed to the server owner')
     expect(card()).toHaveTextContent('3 of 50 used today')

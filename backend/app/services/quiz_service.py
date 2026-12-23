@@ -17,6 +17,7 @@ from app.schemas.quiz import (
     QuizUpdateRequest,
 )
 from app.services import memory_service, skill_service
+from app.services import skill_rating as rating
 
 
 def create_quiz(db: Session, user_id: int, request: QuizCreateRequest) -> Quiz:
@@ -49,20 +50,27 @@ def create_quiz(db: Session, user_id: int, request: QuizCreateRequest) -> Quiz:
 
 
 def generate_questions(db: Session, user_id: int, request: QuestionGenerationRequest) -> QuestionGenerationResponse:
+    level = skill_service.level_for(db, user_id, request.topic)
+    difficulty = request.difficulty or rating.difficulty_for(level)
     result = quiz_agent.generate_questions(
         db,
         user_id=user_id,
         course_id=request.course_id,
         week_ids=request.week_ids,
         topic=request.topic,
-        difficulty=request.difficulty,
+        difficulty=difficulty,
         question_count=request.question_count,
+        level=level,
     )
     stored = question_repository.save_all(db, result.questions) if result.questions else []
     return QuestionGenerationResponse(
         requested=result.requested,
         accepted=stored,
         rejected=result.rejected,
+        difficulty=difficulty,
+        written_by=result.written_by,
+        model_count=result.model_count,
+        notice=result.notice,
     )
 
 

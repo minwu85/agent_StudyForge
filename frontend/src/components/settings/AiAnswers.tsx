@@ -43,9 +43,9 @@ export function AiAnswers() {
 
       {status?.available && (
         <p className="mt-1 text-xs text-stone-500">
-          When this is on, your question and passages from your documents are sent to {status.provider} to write the
-          answer (model {status.model}). The calls are billed to the server owner. Leave it off for documents you are not
-          allowed to share.
+          When this is on, your question, passages from your documents and your skill level are sent to {status.provider}{' '}
+          to write answers, tutor explanations and practice questions (model {status.model}). The calls are billed to the
+          server owner. Leave it off for documents you are not allowed to share.
         </p>
       )}
 
@@ -58,7 +58,7 @@ export function AiAnswers() {
             onChange={(e) => change(e.target.checked)}
             className="h-4 w-4 accent-leaf-600"
           />
-          Use AI answers for my questions
+          Use AI for my answers and practice questions
         </label>
       )}
 

@@ -18,6 +18,7 @@ const reply = (changes: Partial<StudyChatResponse> = {}): StudyChatResponse => (
   model: 'claude-opus-5-6',
   used_llm: true,
   notice: null,
+  level_name: null,
   sources: [{ document_id: 1, document_filename: 'notes.pdf', page_number: 2, similarity: 0.83, excerpt: 'A heap' }],
   prompt: 'THE WHOLE PROMPT',
   ...changes,
@@ -47,6 +48,19 @@ describe('Study: how the answer was made', () => {
     expect(ask).toHaveBeenCalledWith('What is a heap?', 7)
     expect(screen.getByText(/Written by claude-opus-5-6 from your material/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'AI answer settings' })).not.toBeInTheDocument()
+  })
+
+  it('names the level it was written for', async () => {
+    await asked(reply({ level_name: 'Advanced' }))
+
+    expect(screen.getByText(/from your material, for your level \(Advanced\)\. Check it/)).toBeInTheDocument()
+  })
+
+  it('claims no level when there is none', async () => {
+    await asked(reply())
+
+    expect(screen.getByText(/from your material\. Check it/)).toBeInTheDocument()
+    expect(screen.queryByText(/for your level/)).not.toBeInTheDocument()
   })
 
   it('says why no model wrote it, with a way to the setting', async () => {

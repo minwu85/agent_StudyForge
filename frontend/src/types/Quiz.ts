@@ -45,7 +45,8 @@ export interface QuestionGenerationRequest {
   course_id: number
   week_ids?: number[] | null
   topic?: string | null
-  difficulty: Difficulty
+  /** null: the difficulty that suits your level. */
+  difficulty: Difficulty | null
   question_count: number
 }
 
@@ -59,6 +60,12 @@ export interface QuestionGenerationResponse {
   requested: number
   accepted: QuestionWithAnswer[]
   rejected: RejectedCandidate[]
+  /** The difficulty that was used. */
+  difficulty: Difficulty
+  /** The model, if it wrote any of the questions; they come first. */
+  written_by: string | null
+  model_count: number
+  notice: string | null
 }
 
 export interface QuizUpdateRequest {

@@ -380,6 +380,11 @@ The response says how the answer was made (0.22.0): `used_llm` adds "Written by 
 against the sources." under the answer; `notice` shows as an amber status line, with a link to Settings when no model
 wrote it. The question box stops at 2000 characters.
 
+**Levels in use (0.22.1).** Quiz Setup's generator offers "My level" (the default) and reports the difficulty used, who
+wrote the questions and why some were made on the server. The Tutor marks a model-written explanation as such, keeps the
+original passage in a "Show the original passage" disclosure, and shows the reason when a turn was made here instead. The
+Study page adds "for your level (…)" under a model-written answer.
+
 **Settings, "AI answers"** (`components/settings/AiAnswers.tsx`): the person's own switch, `GET`/`PUT /api/ai`. Before it
 is switched on it says that the question and passages from their documents go to Anthropic. Where the server has no model
 there is no switch, except to turn off one that was left on. It is not part of "Reset my preferences".

@@ -18,10 +18,16 @@ class EvaluationResult:
 
 
 def evaluate_generated_question(question_text: str, options: list[str], correct_answer: str) -> EvaluationResult:
+    """A fill-in-the-gap candidate."""
+    if len(question_text.strip()) >= MIN_QUESTION_LENGTH and "_____" not in question_text:
+        return EvaluationResult(False, "Question text is missing a blank")
+    return evaluate_written_question(question_text, options, correct_answer)
+
+
+def evaluate_written_question(question_text: str, options: list[str], correct_answer: str) -> EvaluationResult:
+    """The checks every question must pass, whoever wrote it."""
     if len(question_text.strip()) < MIN_QUESTION_LENGTH:
         return EvaluationResult(False, "Question text is too short")
-    if "_____" not in question_text:
-        return EvaluationResult(False, "Question text is missing a blank")
     if len(options) != 4:
         return EvaluationResult(False, "Must have exactly four options")
     if any(not option.strip() for option in options):

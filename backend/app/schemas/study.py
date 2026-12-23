@@ -22,5 +22,6 @@ class StudyChatResponse(BaseModel):
     model: str
     used_llm: bool  # true only when a language model wrote `answer`
     notice: str | None  # one plain sentence about why it did not, or what was left out
+    level_name: str | None  # the level a model was asked to write for, if it wrote and the person has one
     sources: list[SourceExcerpt]
     prompt: str

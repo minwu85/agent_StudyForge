@@ -1346,8 +1346,29 @@ fallbacks and notices; the tutor's claim; migration; app tests; injected bugs; l
 **Not in this step:** the study plan (`0.22.2`); tutor answers counting towards skill levels (they do not today); streaming.
 **The real call is still unverified: no key has been added.**
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+**Status: done.** The plan above was built as written.
+
+**Problems and solutions**
+
+| Problem | Solution |
+| --- | --- |
+| The first backend run had 2 failures: hand-made fakes in the older orchestrator and response tests lacked the new fields | added the fields; no app change |
+| The new migration test failed: it gave SQLite a date as text | gave it a `datetime`; the mistake was in the test |
+| The backend suite took about 105 s instead of the usual 30 s | importing FastAPI alone took 2.3 s on this machine at the time; no stray processes. No code cause found |
+| Injected bugs, gap 1: the difficulty could be dropped before the fill-in-the-gap builder without any test noticing (the generator, and then the tutor) | tests record the difficulty each question was built for |
+| Gap 2: the topic could be left out of the level lookup, because the test's overall level gave the same difficulty | the test now uses levels where the two differ |
+| Gap 3: a passage used by the model could be used again for a fill-in question | the test now checks the three source pages differ |
+| Gap 4: the context limit for question writing was untested | a test with a small limit |
+| Gap 5: a wrong tutor answer need not reset the count of right ones | a right, wrong, right test |
+
+**Tests:** 929 backend and 756 frontend (93 and 9 new); type check, lint and build clean. 64 injected bugs, all caught after
+closing the 5 gaps.
+
+**Checked in the browser** (SQLite, a fake model, 375px, light and dark): the Settings warning and switch, "My level" giving
+easy to a Beginner, the written-by line and the partial notice, a tutor turn with its hint, the original passage and the next
+turn closed again, and "for your level (Beginner)" on the Study page. **Not checked:** the real API (no key), and PostgreSQL.
+
+**Next steps:** `0.22.2`, the personal study plan. Owner: add a key to try the real model.
 
 ---
 

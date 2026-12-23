@@ -225,7 +225,7 @@ def raising(exception):
     [
         (raising(httpx.ReadTimeout("slow")), "The AI service took too long to answer."),
         (raising(httpx.ConnectError("down")), "The AI service could not be reached."),
-        (lambda: FakeModel.reply("half", stop_reason="refusal"), "The AI service declined to answer this question."),
+        (lambda: FakeModel.reply("half", stop_reason="refusal"), "The AI service declined to answer."),
         (lambda: httpx.Response(401, json={}), "The server's AI key was not accepted."),
         (lambda: httpx.Response(403, json={}), "The server's AI key was not accepted."),
         (lambda: httpx.Response(429, json={}), "The AI service is busy right now."),
@@ -282,7 +282,7 @@ def test_at_the_daily_limit_nothing_more_is_sent_until_the_next_day(opted_in, co
     first, second, third = ask(opted_in, course), ask(opted_in, course), ask(opted_in, course)
 
     assert (first["used_llm"], second["used_llm"], third["used_llm"]) == (True, True, False)
-    assert third["notice"] == "You have used today's 2 AI answers. They come back tomorrow (UTC)."
+    assert third["notice"] == "You have used today's 2 AI requests. They come back tomorrow (UTC)."
     assert len(model.requests) == 2 and usage(db)[0].requests == 2
 
     monkeypatch.setattr(ai_service, "_today", lambda: date(2026, 12, 24))

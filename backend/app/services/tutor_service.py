@@ -6,6 +6,8 @@ from app.models.question import AnswerOption, Difficulty
 from app.models.tutor import TutorSession, TutorSessionStatus, TutorTurn
 from app.repositories import tutor_repository
 from app.schemas.tutor import TutorAnswerRequest, TutorAnswerResponse, TutorSessionCreateRequest
+from app.services import skill_service
+from app.services import skill_rating as rating
 
 
 def _turn_from_generated(session: TutorSession, generated: tutor_agent.GeneratedTurn, turn_order: int) -> TutorTurn:
@@ -24,18 +26,21 @@ def _turn_from_generated(session: TutorSession, generated: tutor_agent.Generated
         document_filename=generated.document_filename,
         page_number=generated.page_number,
         chunk_id=generated.chunk_id,
+        hint=generated.hint,
+        source_passage=generated.source_passage,
     )
 
 
 def create_session(db: Session, user_id: int, request: TutorSessionCreateRequest) -> TutorSession:
     # Column defaults only apply at flush, but the first turn reads session.difficulty immediately, so the
     # starting state is spelled out here rather than left to the defaults.
+    level = skill_service.level_for(db, user_id, request.topic)
     session = TutorSession(
         user_id=user_id,
         course_id=request.course_id,
         week_ids=request.week_ids,
         topic=request.topic,
-        difficulty=Difficulty.MEDIUM,
+        difficulty=rating.difficulty_for(level),
         correct_streak=0,
         incorrect_streak=0,
         questions_asked=0,
@@ -44,13 +49,17 @@ def create_session(db: Session, user_id: int, request: TutorSessionCreateRequest
         status=TutorSessionStatus.ACTIVE,
     )
 
-    generated = tutor_agent.generate_turn(db, user_id, request.course_id, request.week_ids, exclude_chunk_ids=[])
+    generated = tutor_agent.generate_turn(
+        db, user_id, request.course_id, request.week_ids, exclude_chunk_ids=[], difficulty=session.difficulty, level=level
+    )
     if generated is None:
         raise HTTPException(status_code=404, detail="No processed documents found for the selected weeks")
 
     session.used_chunk_ids = [generated.chunk_id]
     session.turns = [_turn_from_generated(session, generated, turn_order=0)]
-    return tutor_repository.save(db, session)
+    session = tutor_repository.save(db, session)
+    session.notice = generated.notice  # about this turn only, so it is not stored
+    return session
 
 
 def get_session(db: Session, user_id: int, session_id: int) -> TutorSession:
@@ -69,28 +78,40 @@ def submit_answer(db: Session, user_id: int, session_id: int, request: TutorAnsw
     if current_turn.student_answer is not None:
         raise HTTPException(status_code=400, detail="This question has already been answered")
 
-    is_correct = request.selected_answer == current_turn.correct_answer
-    current_turn.student_answer = request.selected_answer
-    current_turn.is_correct = is_correct
+    turn_id, correct_answer = current_turn.id, current_turn.correct_answer
+    is_correct = request.selected_answer == correct_answer
+    correct_streak = session.correct_streak + 1 if is_correct else 0
+    incorrect_streak = 0 if is_correct else session.incorrect_streak + 1
+
+    previous_difficulty = session.difficulty
+    new_difficulty = tutor_agent.adapt_difficulty(previous_difficulty, correct_streak, incorrect_streak)
+    difficulty_changed = new_difficulty != previous_difficulty
+    if difficulty_changed:
+        correct_streak = incorrect_streak = 0
+
+    # The next turn is made before anything about this answer is saved: a model call takes seconds and commits its usage
+    # count, and if it went wrong half-way the session must not be left answered with nothing to follow.
+    generated = tutor_agent.generate_turn(
+        db,
+        user_id,
+        session.course_id,
+        session.week_ids,
+        exclude_chunk_ids=session.used_chunk_ids,
+        difficulty=new_difficulty,
+        level=skill_service.level_for(db, user_id, session.topic),
+    )
+    # Claimed with one conditional update, so of two submits made while the next turn was being written only one counts.
+    if not tutor_repository.claim_answer(db, turn_id, request.selected_answer, is_correct):
+        db.rollback()
+        raise HTTPException(status_code=400, detail="This question has already been answered")
 
     session.questions_asked += 1
     if is_correct:
         session.questions_correct += 1
-        session.correct_streak += 1
-        session.incorrect_streak = 0
-    else:
-        session.incorrect_streak += 1
-        session.correct_streak = 0
-
-    previous_difficulty = session.difficulty
-    new_difficulty = tutor_agent.adapt_difficulty(session.difficulty, session.correct_streak, session.incorrect_streak)
-    difficulty_changed = new_difficulty != previous_difficulty
-    if difficulty_changed:
-        session.correct_streak = 0
-        session.incorrect_streak = 0
+    session.correct_streak = correct_streak
+    session.incorrect_streak = incorrect_streak
     session.difficulty = new_difficulty
 
-    generated = tutor_agent.generate_turn(db, user_id, session.course_id, session.week_ids, exclude_chunk_ids=session.used_chunk_ids)
     if generated is None:
         session.status = TutorSessionStatus.ENDED
     else:
@@ -98,10 +119,11 @@ def submit_answer(db: Session, user_id: int, session_id: int, request: TutorAnsw
         session.turns.append(_turn_from_generated(session, generated, turn_order=len(session.turns)))
 
     session = tutor_repository.save(db, session)
+    session.notice = generated.notice if generated else None
 
     return TutorAnswerResponse(
         is_correct=is_correct,
-        correct_answer=current_turn.correct_answer,
+        correct_answer=correct_answer,
         previous_difficulty=previous_difficulty,
         new_difficulty=new_difficulty,
         difficulty_changed=difficulty_changed,
@@ -122,6 +144,12 @@ def get_hint(db: Session, user_id: int, session_id: int) -> str:
     letters = list(AnswerOption)
     answer = options[letters.index(current_turn.correct_answer)]
 
+    hint = current_turn.hint
+    if hint is None:
+        # Masking works for one missing word; a model's options can be whole sentences, where it would say nothing.
+        written = current_turn.source_passage is not None
+        hint = "Look back at the original passage: the answer is in it." if written else tutor_agent.build_hint(answer)
+
     current_turn.hint_used = True
     tutor_repository.save_turn(db, current_turn)
-    return tutor_agent.build_hint(answer)
+    return hint

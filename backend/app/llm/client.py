@@ -39,4 +39,5 @@ class LlmError(Exception):
 
 
 class LlmClient(Protocol):
-    def complete(self, system: str, user: str) -> LlmResult: ...
+    def complete(self, system: str, user: str, schema: dict | None = None) -> LlmResult:
+        """With a JSON schema, the reply's text is JSON held to it."""

@@ -29,10 +29,11 @@ def _registry(calls=None, weak=None, strong=None, recommendation=None, fail=None
     tool(
         "generate_questions",
         lambda course_id, difficulty, count: SimpleNamespace(
-            requested=count, accepted=[SimpleNamespace(question_text="Q1 _____"), SimpleNamespace(question_text="Q2 _____")]
+            requested=count, accepted=[SimpleNamespace(question_text="Q1 _____"), SimpleNamespace(question_text="Q2 _____")],
+            difficulty=SimpleNamespace(value=difficulty or "easy"), notice=None, written_by=None,
         ),
     )
-    tool("start_tutor_session", lambda course_id: SimpleNamespace(id=12))
+    tool("start_tutor_session", lambda course_id: SimpleNamespace(id=12, notice=None))
     tool(
         "get_weak_topics",
         lambda: SimpleNamespace(weak_topics=weak or [], strong_topics=strong or [], recommendation=recommendation),
@@ -73,7 +74,10 @@ def test_quiz_request_passes_parsed_count_and_difficulty_to_the_tool():
 
 def test_quiz_request_with_nothing_accepted_says_so():
     empty = ToolRegistry()
-    empty.register(Tool("generate_questions", "x", lambda course_id, difficulty, count: SimpleNamespace(requested=count, accepted=[])))
+    nothing = lambda course_id, difficulty, count: SimpleNamespace(
+        requested=count, accepted=[], difficulty=SimpleNamespace(value="medium"), notice=None, written_by=None
+    )
+    empty.register(Tool("generate_questions", "x", nothing))
 
     result = orchestrator.handle("Generate 4 questions", 1, empty, RunTrace())
 
@@ -130,12 +134,12 @@ def test_a_failing_tool_gives_a_friendly_failed_result_and_a_failed_step():
 @pytest.mark.parametrize(
     "message, count, difficulty",
     [
-        ("generate questions", 5, "medium"),
-        ("quiz me with 10 questions", 10, "medium"),
+        ("generate questions", 5, None),
+        ("quiz me with 10 questions", 10, None),
         ("Give me 3 hard questions", 3, "hard"),
         ("make 7 easy mcqs", 7, "easy"),
-        ("create 500 questions", 20, "medium"),  # capped
-        ("create 0 questions", 1, "medium"),  # floored
+        ("create 500 questions", 20, None),  # capped
+        ("create 0 questions", 1, None),  # floored
     ],
 )
 def test_quiz_parameter_extraction(message, count, difficulty):

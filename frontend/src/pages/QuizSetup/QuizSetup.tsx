@@ -29,7 +29,7 @@ export function QuizSetup() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [genDifficulty, setGenDifficulty] = useState<Difficulty>('medium')
+  const [genDifficulty, setGenDifficulty] = useState<Difficulty | ''>('') // '' is "My level"
   const [genCount, setGenCount] = useState(5)
   const [genTopic, setGenTopic] = useState('')
   const [generating, setGenerating] = useState(false)
@@ -111,7 +111,7 @@ export function QuizSetup() {
         course_id: course.id,
         week_ids: selectedWeekIds.size > 0 ? Array.from(selectedWeekIds) : null,
         topic: genTopic.trim() || null,
-        difficulty: genDifficulty,
+        difficulty: genDifficulty || null,
         question_count: genCount,
       })
       setGenResult(result)
@@ -137,8 +137,8 @@ export function QuizSetup() {
         </div>
         <p className="text-sm text-stone-600 mb-4">
           Turns your uploaded documents into new questions for the weeks selected below (or all weeks, if
-          none are selected) — retrieval + rule-based evaluation run for real; the questions themselves are
-          fill-in-the-gap ones made on this server, not written by a language model.
+          none are selected). With AI answers on in Settings a language model writes them; otherwise they are
+          fill-in-the-gap questions made on this server. "My level" picks the difficulty from your skill level.
         </p>
 
         <div className="grid grid-cols-2 gap-3 mb-3">
@@ -147,9 +147,10 @@ export function QuizSetup() {
             <select
               id="gen-difficulty"
               value={genDifficulty}
-              onChange={(e) => setGenDifficulty(e.target.value as Difficulty)}
+              onChange={(e) => setGenDifficulty(e.target.value as Difficulty | '')}
               className="w-full rounded-md border border-stone-300 px-2 py-1.5 text-sm bg-white"
             >
+              <option value="">My level</option>
               {GENERATE_DIFFICULTIES.map((d) => (
                 <option key={d} value={d}>
                   {d[0].toUpperCase() + d.slice(1)}
@@ -201,6 +202,19 @@ export function QuizSetup() {
               {genResult.requested === 1 ? '' : 's'} accepted
               {genResult.rejected.length > 0 && `, ${genResult.rejected.length} rejected`}.
             </p>
+            {genResult.accepted.length > 0 && (
+              <p className="mt-1 text-xs text-stone-500">
+                Difficulty: {genResult.difficulty}.{' '}
+                {genResult.written_by
+                  ? `${genResult.model_count} written by ${genResult.written_by}.`
+                  : 'Fill-in-the-gap questions made on this server.'}
+              </p>
+            )}
+            {genResult.notice && (
+              <p role="status" className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                {genResult.notice}
+              </p>
+            )}
             {genResult.accepted.length > 0 && (
               <ul className="mt-2 space-y-1 text-stone-700 list-disc list-inside">
                 {genResult.accepted.map((q) => (

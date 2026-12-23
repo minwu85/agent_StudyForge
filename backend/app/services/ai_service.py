@@ -15,13 +15,14 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.llm.anthropic_client import AnthropicClient
-from app.llm.client import LlmError
+from app.llm.client import LlmError, LlmResult
 from app.models.user import User
-from app.prompts.study_prompts import STUDY_SYSTEM_PROMPT, build_study_user_message
+from app.prompts.study_prompts import build_study_user_message, study_system_prompt
 from app.rag import generation
 from app.rag.retriever import RetrievedChunk
 from app.repositories import llm_usage_repository
 from app.schemas.ai import AiStatus
+from app.services import skill_service
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,11 @@ NOT_SET_UP = "AI answers are not set up on this server, so this is the closest p
 NOT_SWITCHED_ON = "AI answers are off for your account. You can turn them on in Settings."
 
 
+class DailyLimitReached(Exception):
+    def __init__(self, limit: int):
+        super().__init__(f"You have used today's {limit} AI requests. They come back tomorrow (UTC).")
+
+
 @dataclass(frozen=True)
 class Answer:
     text: str
@@ -41,6 +47,8 @@ class Answer:
     used_llm: bool
     notice: str | None
     sent: list[RetrievedChunk]  # the passages that were (or would be) sent to the model
+    system: str  # the instructions that were (or would be) sent with them
+    level: int | None  # the person's level those instructions were written for
 
 
 def _today() -> date:
@@ -88,42 +96,47 @@ def passages_that_fit(chunks: list[RetrievedChunk], max_chars: int) -> list[Retr
     return fitted
 
 
-def _failure_notice(error: LlmError) -> str:
+def reason_for(error: LlmError | DailyLimitReached) -> str:
+    """One plain sentence saying why the model gave nothing."""
+    if isinstance(error, DailyLimitReached):
+        return str(error)
     if error.reason == LlmError.TIMEOUT:
-        why = "The AI service took too long to answer."
-    elif error.reason == LlmError.NETWORK:
-        why = "The AI service could not be reached."
-    elif error.reason == LlmError.REFUSED:
-        why = "The AI service declined to answer this question."
-    elif error.reason == LlmError.BAD_KEY or error.status in (401, 403):
-        why = "The server's AI key was not accepted."
-    elif error.status == 429:
-        why = "The AI service is busy right now."
-    else:
-        why = "The AI service could not answer."
-    return f"{why} This is the closest passage from your material instead."
+        return "The AI service took too long to answer."
+    if error.reason == LlmError.NETWORK:
+        return "The AI service could not be reached."
+    if error.reason == LlmError.REFUSED:
+        return "The AI service declined to answer."
+    if error.reason == LlmError.BAD_KEY or error.status in (401, 403):
+        return "The server's AI key was not accepted."
+    if error.status == 429:
+        return "The AI service is busy right now."
+    return "The AI service could not answer."
 
 
-def answer(db: Session, user_id: int, question: str, chunks: list[RetrievedChunk]) -> Answer:
-    sent = passages_that_fit(chunks, settings.llm_max_context_chars)
-
-    def closest(notice: str | None) -> Answer:
-        return Answer(generation.extractive_answer(chunks), generation.NO_MODEL_NAME, False, notice, sent)
-
-    if not chunks:  # nothing to ground an answer on, so nothing is sent anywhere
-        return closest(None)
-    if not server_available():
-        return closest(NOT_SET_UP)
+def unavailable_reason(db: Session, user_id: int) -> str | None:
+    """Why the model may not be used for this person at all, or None when it may."""
+    if not server_available():  # asked first: when there is no model the database is not touched
+        return NOT_SET_UP
     user = db.get(User, user_id)
     if user is None or not user.ai_enabled:
-        return closest(NOT_SWITCHED_ON)
+        return NOT_SWITCHED_ON
+    return None
+
+
+def call_model(db: Session, user_id: int, system: str, message: str, schema: dict | None = None) -> LlmResult:
+    """The only way anything is sent to a model: checks both switches, counts the request, records the tokens.
+
+    Raises DailyLimitReached or LlmError. Commits, so nothing unfinished should be pending in `db`.
+    """
+    if unavailable_reason(db, user_id):
+        raise PermissionError("The language model is not switched on for this person.")
 
     day = _today()
     limit = settings.llm_daily_limit_per_user
     allowed = llm_usage_repository.reserve(db, user_id, day, limit)
     db.commit()  # counted before the call, and no transaction stays open while it runs
     if not allowed:
-        return closest(f"You have used today's {limit} AI answers. They come back tomorrow (UTC).")
+        raise DailyLimitReached(limit)
 
     client = AnthropicClient(
         api_key=_api_key(),
@@ -134,18 +147,42 @@ def answer(db: Session, user_id: int, question: str, chunks: list[RetrievedChunk
         transport=transport,
     )
     try:
-        result = client.complete(STUDY_SYSTEM_PROMPT, build_study_user_message(question, sent))
+        result = client.complete(system, message, schema)
     except LlmError as error:
         logger.warning("The language model gave no answer: %s", error)
         llm_usage_repository.add_tokens(db, user_id, day, error.input_tokens, error.output_tokens)
         db.commit()
-        return closest(_failure_notice(error))
+        raise
 
     llm_usage_repository.add_tokens(db, user_id, day, result.input_tokens, result.output_tokens)
     db.commit()
+    return result
+
+
+def answer(db: Session, user_id: int, question: str, chunks: list[RetrievedChunk]) -> Answer:
+    sent = passages_that_fit(chunks, settings.llm_max_context_chars)
+    level = skill_service.level_for(db, user_id) if chunks else None
+    system = study_system_prompt(level)
+
+    def closest(notice: str | None) -> Answer:
+        return Answer(generation.extractive_answer(chunks), generation.NO_MODEL_NAME, False, notice, sent, system, level)
+
+    if not chunks:  # nothing to ground an answer on, so nothing is sent anywhere
+        return closest(None)
+    unavailable = unavailable_reason(db, user_id)
+    if unavailable:
+        return closest(unavailable)
+
+    try:
+        result = call_model(db, user_id, system, build_study_user_message(question, sent))
+    except DailyLimitReached as error:
+        return closest(str(error))
+    except LlmError as error:
+        return closest(f"{reason_for(error)} This is the closest passage from your material instead.")
+
     notes = []
     if len(sent) < len(chunks):
         notes.append(f"Only the {len(sent)} best of {len(chunks)} passages fit and were used.")
     if result.truncated:
         notes.append("The answer was cut off at the length limit.")
-    return Answer(result.text, result.model, True, " ".join(notes) or None, sent)
+    return Answer(result.text, result.model, True, " ".join(notes) or None, sent, system, level)

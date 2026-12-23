@@ -14,6 +14,8 @@ export interface StudyChatResponse {
   used_llm: boolean
   /** One plain sentence about why none did, or what was left out. */
   notice: string | null
+  /** The level a model was asked to write for. */
+  level_name: string | null
   sources: SourceExcerpt[]
   prompt: string
 }

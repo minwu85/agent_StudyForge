@@ -17,7 +17,6 @@ from app.tools.registry import RunTrace, ToolError, ToolRegistry
 
 DEFAULT_QUESTION_COUNT = 5
 MAX_QUESTION_COUNT = 20
-DEFAULT_DIFFICULTY = "medium"
 
 
 class Intent(str, Enum):
@@ -79,7 +78,7 @@ def classify_intent(message: str) -> Intent:
 @dataclass
 class QuizParams:
     count: int = DEFAULT_QUESTION_COUNT
-    difficulty: str = DEFAULT_DIFFICULTY
+    difficulty: str | None = None  # None: the difficulty that suits the person's level
 
 
 def extract_quiz_params(message: str) -> QuizParams:
@@ -127,13 +126,17 @@ def _quiz(message: str, course_id: int, registry: ToolRegistry, trace: RunTrace)
     params = extract_quiz_params(message)
     response = registry.call("generate_questions", trace, course_id=course_id, difficulty=params.difficulty, count=params.count)
     accepted = len(response.accepted)
-    reply = f"Generated {accepted} of {response.requested} {params.difficulty} question(s) from your material and added them to your question bank."
+    difficulty = response.difficulty.value
+    reply = f"Generated {accepted} of {response.requested} {difficulty} question(s) from your material and added them to your question bank."
     if accepted == 0:
         reply += " Nothing was accepted: check that this course has processed documents."
+    if response.notice:
+        reply += f" ({response.notice})"
     data = {
         "requested": response.requested,
         "accepted": accepted,
-        "difficulty": params.difficulty,
+        "difficulty": difficulty,
+        "written_by": response.written_by,
         "questions": [q.question_text for q in response.accepted[:5]],
     }
     return OrchestratorResult(Intent.QUIZ, AGENT_FOR_INTENT[Intent.QUIZ], reply, data=data)
@@ -142,6 +145,8 @@ def _quiz(message: str, course_id: int, registry: ToolRegistry, trace: RunTrace)
 def _tutor(message: str, course_id: int, registry: ToolRegistry, trace: RunTrace) -> OrchestratorResult:
     session = registry.call("start_tutor_session", trace, course_id=course_id)
     reply = f"Started tutoring session #{session.id}. Open the Tutor page to work through it."
+    if session.notice:
+        reply += f" ({session.notice})"
     return OrchestratorResult(Intent.TUTOR, AGENT_FOR_INTENT[Intent.TUTOR], reply, data={"session_id": session.id})
 
 

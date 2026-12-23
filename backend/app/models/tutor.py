@@ -65,6 +65,9 @@ class TutorTurn(Base):
     student_answer: Mapped[AnswerOption | None] = mapped_column(Enum(AnswerOption), nullable=True)
     is_correct: Mapped[bool | None] = mapped_column(nullable=True)
     hint_used: Mapped[bool] = mapped_column(default=False)
+    # Set only for turns a language model wrote (0.22.1): its hint, and the passage its explanation explains.
+    hint: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_passage: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc))
 
     session: Mapped["TutorSession"] = relationship(back_populates="turns")

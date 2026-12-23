@@ -273,9 +273,10 @@ Off by default. **Two switches, both needed**, because a call costs the owner mo
 
 1. The server owner sets `LLM_ENABLED=true` and `ANTHROPIC_API_KEY` in `backend/.env`, then restarts the backend. The key
    comes from the Claude Console. It goes in that file only: never in the app, in chat or in git.
-2. Each person ticks **Use AI answers for my questions** in Settings (`users.ai_enabled`, off for every existing account).
+2. Each person ticks **Use AI for my answers and practice questions** in Settings (`users.ai_enabled`, off for every
+   existing account).
 
-An existing database needs `alembic upgrade head` first (migration `0006`).
+An existing database needs `alembic upgrade head` first (migrations `0006` and `0007`).
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -308,6 +309,39 @@ accounts × 50 requests a day: set a spend limit in the Console as well.
 
 **Not verified:** no call has been made to the real API. The tests use a fake transport.
 
+## Level-aware answers and questions (0.22.1)
+
+**Which level** (`skill_service.level_for`): the topic's own if it is rated, else the overall level (mean of rated topics,
+else the chosen starting level), else none.
+
+**Which difficulty** (`skill_rating.difficulty_for`), used when none is chosen: Beginner easy, Developing medium, Competent
+and above hard (reaching Advanced needs correct hard answers), no level medium. It applies to question generation
+(`difficulty` omitted), the Assistant (no difficulty word) and the start of a tutor session.
+
+**Fill-in-the-gap questions** change with difficulty through their wrong options: easy takes words unlike the answer, hard
+words like it (shared start or ending, similar length), medium any three. This is a heuristic, not a measured difficulty.
+
+**With AI answers on for the person**, `agents/question_writer.py` asks the model for JSON held to a schema
+(`output_config.format`), then checks every item: four different non-empty options, a correct index, a passage that was
+really sent, a question of at least 15 characters, no repeats. One request per batch (up to 20 questions) or per tutor
+turn, each counted against the daily limit. Explanations on the Study page and in the Assistant get a one-line instruction
+for the level.
+
+| Situation | Result |
+| --- | --- |
+| Model off or not opted in | fill-in-the-gap questions, no notice |
+| Model fails, refuses, sends nothing usable, or the limit is reached | fill-in-the-gap, with a `notice` saying why |
+| Model writes fewer questions than asked | the rest are fill-in-the-gap, with a `notice` |
+
+**Tutor turns** written by the model store `explanation`, the question, `hint` and `source_passage` (migration `0007`).
+A hint that contains the answer is dropped. On submit, the next turn is made **before** anything is saved, then the answer
+is claimed with one conditional update: a failed call leaves the question open, and of two submits only one counts (the
+other gets `400`; it may still have used a request).
+
+**Limits of this:** a model's question can be wrong or ambiguous even when it passes the checks, and it goes into the
+question bank like any other. Its "hard" is what it was asked for, not a measurement, and skill ratings trust it. Tutor
+answers do not count towards skill levels.
+
 **Why `retriever.py` exists separately from `vector_store.py`.** `vector_store.search_chunks` is
 the low-level pgvector query; `retriever.retrieve` is the "give me relevant material for this
 question" entry point other code should call — it's what `study_service` uses, and
@@ -336,8 +370,8 @@ QuestionGenerationResponse { requested, accepted[], rejected[] }
 This is the roadmap's "Quiz Agent → RAG → Generate question → Evaluation Agent → Valid? → Store"
 pipeline (section 5.2), fully wired end-to-end — retrieval, evaluation, and storage are all real.
 
-**Question generation is a documented stub, for the same reason as Phase 4's `generate_answer`**:
-no LLM is connected yet (no API key/cost). Rather than a placeholder that does nothing useful,
+**Without a model** (AI answers off, or the model could not be used; see
+[Level-aware answers and questions](#level-aware-answers-and-questions-0221) for the model path),
 `_build_cloze_question` builds a real, working multiple-choice question directly from the
 student's own material with a local heuristic:
 
@@ -345,18 +379,17 @@ student's own material with a local heuristic:
 2. Pick the longest non-stopword word in that sentence as the "answer" and blank it out
    (`"... uses a *heap* to..." → "... uses a _____ to..."`).
 3. Draw three distractors from the pool of similarly-extracted terms across *all* selected
-   chunks (so distractors are plausible same-domain vocabulary, not random noise).
+   chunks (so distractors are plausible same-domain vocabulary, not random noise), unlike the
+   answer for easy, like it for hard, any for medium (`0.22.1`).
 
 This produces genuinely gradeable cloze questions without calling a model, and it exercises the
-real evaluation and storage steps — unlike Phase 4's stub, which just echoes a passage back.
-Swapping in a real LLM later is scoped to `_build_cloze_question`'s body only: everything around
-it (chunk selection, evaluation, storage, the API contract) stays the same.
+real evaluation and storage steps.
 
 **Evaluation is rule-based, not LLM-based** (roadmap section 19's "Rule-based evaluation" layer):
 `evaluate_generated_question` checks structure only (four distinct non-empty options, a valid
 correct answer, a non-trivial question). It says nothing about whether the question is
 *pedagogically* good — that's the roadmap's "LLM evaluation" layer (question quality, ambiguity,
-difficulty), left for when a real model is wired up.
+difficulty), not built: model-written questions get the same structural checks.
 
 **Generated questions are ordinary `Question` rows** — the only difference from hand-seeded ones
 is a populated `source_document_id` (nullable FK to `documents`), so accepted questions
@@ -373,7 +406,7 @@ POST /api/tutor/sessions ({course_id, week_ids?, topic?})
         │    reuses quiz_agent's _select_chunks + _build_cloze_question + evaluation_agent —
         │    a "turn" is one chunk's full, unblanked content (the explanation) plus a cloze
         │    question built from a sentence inside it (the check question)
-        ↓ TutorSession created (difficulty starts at MEDIUM) with its first TutorTurn
+        ↓ TutorSession created (difficulty from the person's level, `0.22.1`) with its first TutorTurn
         ↓
 TutorSessionPublic { ..., turns: [ { explanation, question_text, option_a..d, ... } ] }
         (no correct_answer in the response — hidden while a turn is unanswered, same principle as
@@ -400,13 +433,10 @@ POST /api/tutor/sessions/{id}/hint
 
 This is the roadmap's Tutor Agent loop (section 5.3: explain → question → evaluate → identify
 misunderstanding → hint → next question → adjust difficulty), and its adaptive-difficulty example
-(section 9) — both wired end-to-end without an LLM. **No new generation stub was needed**: the
-Tutor Agent doesn't call a model at all, even a stubbed one — it reuses Phase 5's cloze-question
-stub as-is (importing `quiz_agent._build_cloze_question` etc. directly, since both agents live in
+(section 9). Without a model (see [Level-aware answers and questions](#level-aware-answers-and-questions-0221) for
+turns written by one) the Tutor Agent reuses Phase 5's cloze-question builder (importing `quiz_agent._build_cloze_question` etc. directly, since both agents live in
 the same `agents/` package) and adds real, rule-based logic on top: streak tracking, difficulty
-adaptation, and answer checking. The "teaching" content itself (the `explanation` field) is simply
-the chunk's original, unmodified text — a real passage from the student's own material, not
-model-generated — so there's nothing to stub there either.
+adaptation, and answer checking. In such a turn the `explanation` field is the chunk's original, unmodified text.
 
 **Why a `TutorTurn` table instead of reusing `Question`.** A turn needs fields a `Question` row
 doesn't: `student_answer`/`is_correct` (per-attempt, not shareable across students the way a quiz
@@ -855,7 +885,7 @@ frontend never computes or trusts a score itself.
 | GET    | `/api/questions/topics`       | Topics with question counts + available difficulties |
 | GET    | `/api/questions/topics/overview` | Per topic: count, count by difficulty, the weeks it sits in, how many questions came from uploaded documents, and up to three sample question texts (stage 16) |
 | POST   | `/api/quizzes`                | Create a quiz (random question selection by topic/difficulty/week_ids filters) |
-| POST   | `/api/quizzes/generate-questions` | Quiz Agent: `{course_id, week_ids?, topic?, difficulty, question_count}` → generates cloze questions from uploaded documents, runs them through the rule-based evaluation agent, stores accepted ones |
+| POST   | `/api/quizzes/generate-questions` | Quiz Agent: `{course_id, week_ids?, topic?, difficulty?, question_count (1 to 20)}` → questions from uploaded documents, written by the model or fill-in-the-gap, checked and stored; returns the difficulty used, `written_by`, `model_count`, `notice` |
 | GET    | `/api/quizzes/{id}`           | Fetch a quiz (answers hidden until completed)         |
 | PATCH  | `/api/quizzes/{id}`           | `{title?, archived?}`: rename (null or blank clears it) and archive or restore (0.20.3) |
 | DELETE | `/api/quizzes/{id}`           | Delete the quiz, its answers and its mistake-log rows; topic memory is kept (0.20.3) |
