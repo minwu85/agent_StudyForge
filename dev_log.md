@@ -1314,6 +1314,43 @@ SQLite only.
 
 ---
 
+## 0.22.1 Level-aware answers and questions
+**Date:** 2026-12-23 | **Status:** in progress
+
+### Plan
+The skill level (0.21.x) starts to change what a person gets: explanations, practice questions and the tutor.
+
+**Decisions**
+1. **Which level:** the topic's own if it has been rated, else the overall level (mean of rated topics, else the chosen
+   starting level), else none. With no level everything behaves as before.
+2. **Level to difficulty:** Beginner easy, Developing medium, Competent and above **hard**. Competent gets hard because reaching
+   Advanced needs correct hard answers, so anything less would leave them stuck. Used whenever no difficulty is chosen: the
+   generator's new default "My level", the Assistant without a difficulty word, and the start of a tutor session.
+3. **Difficulty has to mean something.** Today "hard" is only a label on the same fill-in-the-gap question, and skill ratings
+   trust the label. The wrong options are now picked by resemblance to the answer: unlike it for easy, like it for hard, any
+   for medium. This is a heuristic, not a measure of difficulty.
+4. **Explanations at level:** one instruction added to the system prompt (Study page and Assistant). The level name is sent to
+   Anthropic with the passages; the Settings warning says so, and now names questions and explanations too.
+5. **Model-written questions** when the person has AI answers on: one request per batch or tutor turn, JSON held to a schema
+   (`output_config.format`), then checked here (four different options, a correct one, a real passage). Anything that fails
+   falls back to fill-in-the-gap questions, with a sentence saying why. Each request counts against the daily limit.
+6. **Tutor:** with AI on, the model explains the passage at the person's level and writes the question and hint; the original
+   passage stays one click away. Migration `0007` adds `tutor_turns.hint` and `tutor_turns.source_passage`. A model call takes
+   seconds, so the next turn is made **before** anything is saved, and the answer is then claimed with one conditional update,
+   so a failed call cannot leave a session stuck and two submits cannot both count.
+7. **Bounds:** generation takes 1 to 20 questions and a topic of up to 120 characters (both unbounded today).
+
+**Tests planned:** the level and difficulty rules; the distractor choice; the request with a schema; every bad model reply;
+fallbacks and notices; the tutor's claim; migration; app tests; injected bugs; live check with a fake model.
+
+**Not in this step:** the study plan (`0.22.2`); tutor answers counting towards skill levels (they do not today); streaming.
+**The real call is still unverified: no key has been added.**
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
