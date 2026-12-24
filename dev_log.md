@@ -1421,6 +1421,7 @@ against a real quiz; the page, the Home box and its fallback; injected bugs; a b
 | 5 more unnoticed: exactly 70% in a reason; order by date (the test names happened to sort the same way); a negative "due in"; a topic's own level and the overall one in the plan | a test or a better test for each |
 | Live check: sign-in bounced back with a 500 and a 401 | the scratch server shared one SQLite connection, a known fault of it; Home now makes three requests at once. Given a file database with a connection per request, neither came back |
 | With one task, "See the whole plan" sat beside the Start button | on its own line |
+| **Open:** on the clean checkout of the feature commit, the first frontend run had 1 failure of 773. The output was filtered and the test's name was lost | not reproduced in 10 further runs there (3 of them with the backend suite running alongside). Cause unknown, not fixed. Keep the full output of clean-checkout runs from now on |
 
 **Tests:** 968 backend and 773 frontend (39 and 17 new); type check, lint and build clean. 45 injected bugs, all caught or
 explained above.
