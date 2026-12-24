@@ -1498,6 +1498,40 @@ itself never does; the browser's back and forward can.
 
 ---
 
+## 0.23.1 Interaction audit
+
+**Status:** in progress. Planned 2026-12-25.
+
+**What:** find and fix faults that appear when the app is used quickly or in an unusual order.
+
+**Found by reading the code** (each to be reproduced by a failing test before it is fixed)
+
+| # | Fault | Planned fix |
+| --- | --- | --- |
+| 1 | Leaving a page while it waits for the server does not stop it: the answer later jumps you to a quiz or results (quiz setup, retake, practise mistakes, exam submit and load, placement skip) | a navigate that does nothing once its page is gone |
+| 2 | A tutor hint that arrives late is shown under the next question | ignore a hint asked for another question |
+| 3 | On the last exam question "Next" turns into "Submit Exam" in the same place, so a double click can hand the exam in | the button opens the review panel; the panel's submit ignores a repeated click |
+| 4 | A to D and F still answer the exam behind the menu or the search box | no shortcuts while a dialog or menu is open |
+| 5 | Clicking blank space in a dialog drops focus, and Escape stops working | keep focus inside the dialog |
+| 6 | The account menu stays open under the search box, and one Escape closes both | close the menu when focus leaves it |
+| 7 | Deleting a document takes one click, has no error message and can be sent twice | ask first, one request at a time, say when it fails |
+| 8 | Confirmation boxes drop keyboard focus; a double click may land on "Yes"; "sign out everywhere" can be sent twice | focus the safe button, give focus back on cancel, ignore repeated clicks, one request at a time |
+| 9 | A new page opens scrolled to where the last one was; pages shift sideways when a scrollbar appears; a lifted card can flicker under a resting pointer | scroll to the top on a new page (not on back), reserve the scrollbar's space, keep the card's hover area |
+
+**Behaviour change:** handing in an exam always shows the review panel, even with everything answered. Until now that case
+handed in at once.
+
+**Not in this step:** exam answers are still lost if you leave the page (needs a decision about saving them); Home content
+pushing down as it loads belongs to the `0.24.0` dashboard; the page behind a dialog can still be scrolled.
+
+**Tests planned:** one failing test per fault first, injected bugs, a browser check for what a component test cannot see
+(double click on a confirmation, hover, scroll).
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
