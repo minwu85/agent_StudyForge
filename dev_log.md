@@ -1435,6 +1435,44 @@ and coming-up lists, no sideways scroll. **Not checked:** PostgreSQL. A review t
 
 ---
 
+## 0.23.0 Motion system
+
+**Status:** in progress. Planned 2026-12-25.
+
+**What:** consistent animation when the person does something, all off under "reduce motion".
+
+**Research** (web search summaries; versions not checked against release notes)
+
+| Option | For | Against | Choice |
+| --- | --- | --- | --- |
+| Plain CSS keyframes and transitions | no dependency; cannot leave the app half way between states | no closing animations without extra JavaScript | **chosen** |
+| [Motion](https://motion.dev/blog/do-you-still-need-framer-motion) (framer-motion) | closing and layout animations | a new dependency of roughly 50 to 60 kB | no |
+| [View Transitions API](https://web.dev/blog/same-document-view-transitions-are-now-baseline-newly-available) | animates between pages | React Router needs its data router for it; a transition in progress cannot be interrupted | no |
+
+The earlier timing research (roadmap) stands: 100 to 150 ms for presses, 150 to 250 ms for menus, about 500 ms at most for
+feedback; animate transform and opacity; honour `prefers-reduced-motion`.
+
+**Decisions**
+1. Shared durations and one easing curve as CSS variables. Every animation sits inside
+   `@media (prefers-reduced-motion: no-preference)`, so asking for less motion gets none.
+2. **Press:** buttons shrink slightly. **Pages:** a short fade on a new path. **Lists:** rows arrive one after another.
+3. **Dialogs and menus** animate in. They still close at once: delaying removal would leave a moment where focus and clicks
+   land on something that is going away.
+4. **Feedback:** in the Tutor the right answer pulses and a wrong choice shakes; colour and words already say it. A level-up
+   gets a small burst. Score ring, accuracy bars and the daily goal ring fill up.
+5. **Found while reading:** `animate-rise` keeps its last frame (`both`). A kept transform can hold `position: fixed`
+   children inside the animated box and keeps a stacking layer. It changes to `backwards`, and no animation may keep its end.
+
+**Not in this step:** closing animations, sounds, an in-app motion switch. The wider interaction audit is `0.23.1`.
+
+**Tests planned:** a check over the stylesheet (everything behind the media query, nothing kept after the end, only cheap
+properties, no unused or undefined class); the feedback classes; injected bugs; a browser check that the animations run.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
