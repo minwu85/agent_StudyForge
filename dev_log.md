@@ -1372,6 +1372,49 @@ turn closed again, and "for your level (Beginner)" on the Study page. **Not chec
 
 ---
 
+## 0.22.2 Personal study plan
+
+**Status:** in progress. Planned 2026-12-24.
+
+**What:** a list of what to study today, worked out from the person's own results, on a new `/plan` page and on Home.
+
+**Research** (web search summaries, not full papers): planners described online mostly weight weak topics and bring failed ones
+back sooner. [Anki's FAQ](https://faqs.ankiweb.net/what-spaced-repetition-algorithm) and the
+[spaced-repetition benchmark](https://expertium.github.io/Benchmark.html) cover SM-2 and FSRS, which keep state for every
+single card.
+
+**Architectures compared**
+
+| Option | For | Against | Choice |
+| --- | --- | --- | --- |
+| Worked out from existing data on each request | always matches the data; no migration; easy to test and explain | the list moves as work is done; nothing to tick off by hand | **chosen** |
+| A stored plan per day | stable, tickable | a new table kept in step with quizzes and mistakes | no |
+| A language model writes the plan | natural wording | not repeatable, costs a request, sends the learning history away | no |
+| FSRS or SM-2 per question | better recall prediction for flashcards | needs per-card state; this app practises by topic | no |
+| Fixed review boxes per topic (Leitner style) | a few lines, explainable | coarse | **chosen** |
+
+**Decisions**
+1. **Review boxes**, rebuilt from submitted quizzes. A day counts as passed for a topic with at least 70% right (the weak-topic
+   threshold). Box = passed days in a row, ending at the latest. It comes back after 1, 2, 4, 7 or 14 days (box 0 to 4+).
+2. **Today, at most 4 tasks, in this order:** the unfinished quiz; open mistakes; due topics (failed last time first, then
+   lowest score, then most overdue); one topic never practised (lowest known level first); uploading notes if there are none.
+   Nothing due means nothing invented: the page says so and when the next review is.
+3. **Difficulty** follows the topic's level (`0.22.1`), and is left out of the link when the topic has no question at that
+   difficulty, which would otherwise give an empty quiz.
+4. **Home:** the "Your next step" box becomes "Today" with the first 3 tasks, so two different suggestions cannot appear
+   side by side. If the plan cannot be loaded, the old next step shows.
+5. Each task says why it is there. Days are UTC, as on the dashboard. `GET /api/plan`, private like every other route.
+
+**Not in this step:** an exam date or time budget (`1.3.0`), model-written wording, notifications.
+
+**Tests planned:** the box and due-date rules and the task order as pure functions; the route with two people; the links
+against a real quiz; the page, the Home box and its fallback; injected bugs; a browser check.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
