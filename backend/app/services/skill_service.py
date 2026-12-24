@@ -134,6 +134,13 @@ def level_for(db: Session, user_id: int, topic: str | None = None) -> int | None
     return _overall(skill_repository.list_levels(db, user_id), skill_repository.get_profile(db, user_id)).level
 
 
+def topic_levels(db: Session, user_id: int) -> tuple[dict[str, int], int | None]:
+    """The same rule as `level_for`, for every topic at once: the rated topics' levels and the overall one."""
+    rows = skill_repository.list_levels(db, user_id)
+    overall = _overall(rows, skill_repository.get_profile(db, user_id)).level
+    return {row.topic: row.level for row in rows}, overall
+
+
 def get_skills(db: Session, user_id: int) -> SkillsResponse:
     profile = skill_repository.get_profile(db, user_id)
     rows = {row.topic: row for row in skill_repository.list_levels(db, user_id)}

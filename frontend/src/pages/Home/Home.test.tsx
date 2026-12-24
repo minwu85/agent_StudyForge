@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as dashboardApi from '../../services/dashboardApi'
+import * as planApi from '../../services/planApi'
 import * as skillApi from '../../services/skillApi'
+import { plan, task } from '../../test/planData'
 import { event, skills } from '../../test/skillData'
 import type { DashboardResponse, QuizHistoryItem } from '../../types/Dashboard'
 import { ACCENTS } from '../../components/ui/accents'
@@ -12,6 +14,8 @@ import { Home } from './Home'
 
 vi.mock('../../services/dashboardApi', () => ({ getDashboard: vi.fn() }))
 const getDashboard = vi.mocked(dashboardApi.getDashboard)
+vi.mock('../../services/planApi', () => ({ getPlan: vi.fn() }))
+const getPlan = vi.mocked(planApi.getPlan)
 vi.mock('../../services/skillApi', () => ({ getSkills: vi.fn(), setOverallLevel: vi.fn(), skipPlacement: vi.fn(), markEventsSeen: vi.fn() }))
 const getSkills = vi.mocked(skillApi.getSkills)
 const skipPlacement = vi.mocked(skillApi.skipPlacement)
@@ -39,6 +43,8 @@ beforeEach(() => {
   window.localStorage.clear()
   getDashboard.mockReset()
   getDashboard.mockResolvedValue(dashboard())
+  // Without a plan the banner shows the dashboard's own suggestion; the plan has its tests at the end.
+  getPlan.mockReset().mockRejectedValue(new Error('no plan'))
   getSkills.mockReset().mockResolvedValue(skills({ placement: { status: 'completed', run_id: null } }))
   skipPlacement.mockReset().mockResolvedValue({ status: 'skipped', run_id: null })
 })
@@ -137,7 +143,7 @@ describe('Home dashboard', () => {
 
     const jump = screen.getByRole('region', { name: 'All sections' })
     const hrefs = within(jump).getAllByRole('link').map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/assistant', '/documents', '/study', '/tutor', '/topics', '/quiz/setup', '/coding', '/mistakes', '/history', '/progress', '/skills'])
+    expect(hrefs).toEqual(['/assistant', '/documents', '/study', '/tutor', '/topics', '/quiz/setup', '/coding', '/mistakes', '/plan', '/history', '/progress', '/skills'])
   })
 
   it('colours each section tile like its sidebar entry, so a section is one colour everywhere', async () => {
@@ -212,5 +218,75 @@ describe('Home dashboard', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Could not load your dashboard/)
     expect(screen.queryByRole('region', { name: 'Your numbers' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Start a New Quiz' })).toHaveAttribute('href', '/quiz/setup')
+  })
+})
+
+describe("Home: today's plan", () => {
+  const today = async () => screen.findByRole('group', { name: 'Today' })
+
+  it('takes the place of the single suggestion, showing the first task with a button and two more as links', async () => {
+    getPlan.mockResolvedValue(
+      plan({
+        tasks: [
+          task({ title: 'Fix your mistakes', reason: '3 questions.', link: '/mistakes' }),
+          task(),
+          task({ title: 'Start Heaps', link: '/quiz/setup?topic=Heaps' }),
+          task({ title: 'Upload your notes', link: '/documents' }),
+        ],
+      }),
+    )
+    renderHome()
+
+    const box = await today()
+
+    expect(within(box).getByRole('link', { name: 'Start: Fix your mistakes' })).toHaveAttribute('href', '/mistakes')
+    expect(box).toHaveTextContent('3 questions.')
+    expect(within(box).getByRole('link', { name: /Then: Review Databases/ })).toHaveAttribute(
+      'href',
+      '/quiz/setup?topic=Databases&difficulty=easy',
+    )
+    expect(within(box).getByRole('link', { name: /Then: Start Heaps/ })).toBeInTheDocument()
+    expect(box).not.toHaveTextContent('Upload your notes')
+    expect(within(box).getByRole('link', { name: 'See the whole plan' })).toHaveAttribute('href', '/plan')
+    expect(screen.queryByText('Practice Data Structures')).not.toBeInTheDocument()
+    expect(screen.queryByText('Your next step')).not.toBeInTheDocument()
+  })
+
+  it('says when nothing is due, and what comes back next', async () => {
+    getPlan.mockResolvedValue(
+      plan({ tasks: [], upcoming: [{ topic: 'Heaps', due_in_days: 1, score_percentage: 80, level_name: null }] }),
+    )
+    renderHome()
+
+    const box = await today()
+
+    expect(box).toHaveTextContent('Nothing is due today. Next: Heaps, tomorrow.')
+    expect(within(box).getAllByRole('link')).toHaveLength(1)
+  })
+
+  it('names nothing next when there is nothing', async () => {
+    getPlan.mockResolvedValue(plan({ tasks: [] }))
+    renderHome()
+
+    expect(await today()).not.toHaveTextContent('Next:')
+  })
+
+  it('still shows the plan when the rest of the dashboard cannot be loaded', async () => {
+    getDashboard.mockRejectedValue(new Error('offline'))
+    getPlan.mockResolvedValue(plan())
+    renderHome()
+
+    expect(await today()).toHaveTextContent('Review Databases')
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+  })
+
+  it('does not flash the old suggestion while the plan is on its way', async () => {
+    getPlan.mockReturnValue(new Promise(() => {}))
+    renderHome()
+
+    await screen.findByRole('region', { name: 'Your numbers' })
+
+    expect(screen.queryByText('Practice Data Structures')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Today' })).not.toBeInTheDocument()
   })
 })

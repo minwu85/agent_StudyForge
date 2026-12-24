@@ -799,6 +799,24 @@ cascade to all of that person's data).
 - The evaluation run history (`GET /api/evaluation/runs`) is owner-only; starting a run stays open to any signed-in user and
   uses their own documents.
 
+## Study plan (0.22.2)
+
+`services/study_plan_service.py`, worked out on each `GET /api/plan` from submitted quizzes, levels, mistakes, documents
+and the unfinished quiz. No table, no migration, no model.
+
+**Review boxes** (per topic): a UTC day is passed when at least 70% of that day's answers on the topic were right. The box
+is the number of passed days in a row ending at the latest; the topic comes back after 1, 2, 4, 7 or 14 days (box 0 to 4+).
+
+**Today's tasks, at most 4, in order:** the unfinished quiz; open mistakes; due topics (failed last time first, then lowest
+score, then most overdue); one topic never practised (lowest known level first); uploading notes if there is no document.
+When the list is full, the new topic keeps its place and the extra reviews wait, shown as due under `upcoming`.
+
+A topic link carries the difficulty for the topic's level (`0.22.1`), only when the person has a question at it. A topic
+with no questions left is not listed.
+
+**Limits:** a day with a single right answer counts as passed, so the schedule is only as good as the practice behind it.
+Days are UTC. Tutor answers and the coding exercises are not counted.
+
 ## Skill levels (0.21.0)
 
 An Elo-style rating per person and topic, shown as five levels: Beginner, Developing, Competent, Advanced, Expert. The maths is
@@ -896,6 +914,7 @@ frontend never computes or trusts a score itself.
 | GET    | `/api/results/{id}/review`    | Per-question breakdown with correct answers + explanations |
 | POST   | `/api/study/chat`             | `{question, course_id, top_k?}` → retrieved sources + the constructed prompt + an answer (a model's, or the closest passage) |
 | GET    | `/api/ai`                     | Whether AI answers are set up and switched on for you, the model, today's count and the limit (0.22.0) |
+| GET    | `/api/plan`                   | Today's study plan: at most 4 tasks with reasons and links, what was practised today, when each topic comes back (0.22.2) |
 | PUT    | `/api/ai`                     | `{enabled}` → your own switch; `409` when turning it on with no model set up (0.22.0) |
 | POST   | `/api/tutor/sessions`         | Tutor Agent: `{course_id, week_ids?, topic?}` → starts a session with its first explanation + question |
 | GET    | `/api/tutor/sessions/{id}`    | Fetch a tutor session (all turns so far, with answers hidden on the current unanswered one) |

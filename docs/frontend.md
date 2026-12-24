@@ -385,6 +385,11 @@ wrote the questions and why some were made on the server. The Tutor marks a mode
 original passage in a "Show the original passage" disclosure, and shows the reason when a turn was made here instead. The
 Study page adds "for your level (…)" under a model-written answer.
 
+**Study plan (0.22.2).** `/plan` (`pages/Plan`, in the sidebar under Track) lists today's tasks with why each is there, what
+was practised today and when each topic comes back. On Home, `components/plan/TodayBox` replaces the single "Your next
+step" box with the first 3 tasks; if the plan cannot be loaded the old next step shows, and nothing is shown in its place
+while it is loading.
+
 **Settings, "AI answers"** (`components/settings/AiAnswers.tsx`): the person's own switch, `GET`/`PUT /api/ai`. Before it
 is switched on it says that the question and passages from their documents go to Anthropic. Where the server has no model
 there is no switch, except to turn off one that was left on. It is not part of "Reset my preferences".

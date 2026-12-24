@@ -12,6 +12,7 @@ import { History } from "./pages/History/History";
 import { Home } from "./pages/Home/Home";
 import { Mistakes } from "./pages/Mistakes/Mistakes";
 import { NotFound } from "./pages/NotFound/NotFound";
+import { Plan } from "./pages/Plan/Plan";
 import { Profile } from "./pages/Profile/Profile";
 import { Progress } from "./pages/Progress/Progress";
 import { Quiz } from "./pages/Quiz/Quiz";
@@ -38,6 +39,7 @@ export function AppRoutes() {
             <Route path="/documents" element={<Documents />} />
             <Route path="/study" element={<Study />} />
             <Route path="/tutor" element={<Tutor />} />
+            <Route path="/plan" element={<Plan />} />
             <Route path="/history" element={<History />} />
             <Route path="/mistakes" element={<Mistakes />} />
             <Route path="/progress" element={<Progress />} />

@@ -16,7 +16,7 @@ each step gets and when the whole suite runs.
 ## Status: all ten roadmap stages built (v0.10) + database-backed tests (v0.11) + frontend tests (v0.12) + a dashboard, history and keyboard navigation (v0.13) + a mistakes notebook, review panel, daily goal, CSV export and dark mode (v0.14 to v0.14.4) + accessibility checks, a Settings page, a 404 page, Coding history and a debug pass (v0.15 to v0.15.4) + a testing policy, a topic breakdown and a Topics page (v0.16 to v0.16.2); not yet run on Postgres
 
 A working quiz app, a full RAG pipeline, three agents behind an orchestrator and tool registry, and an
-evaluation framework, an optional coding sandbox and 1685 tests at the last run of both suites (`v0.22.1`: 929 backend, 756 frontend; see `docs/testing.md`): React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
+evaluation framework, an optional coding sandbox and 1741 tests at the last run of both suites (`v0.22.2`: 968 backend, 773 frontend; see `docs/testing.md`): React frontend, FastAPI backend, PostgreSQL + pgvector. Questions belong to a course and a week; users can upload their own PDFs,
 which get extracted, chunked, embedded locally, and made semantically searchable; a `/study` page
 retrieves relevant material for a question and builds the exact grounded-answer prompt the
 roadmap describes; the Quiz Agent turns those same uploaded documents into new practice questions;
@@ -58,6 +58,8 @@ verification status.
   checks understanding with a Quiz Agent-style question, and raises/lowers difficulty based on
   your last two answers, starting from your skill level. With AI answers on, the model explains the passage for that
   level and the original stays one click away; otherwise the "explanation" is your own unmodified document text
+- **Study plan** (`/plan` and a "Today" box on Home): the unfinished quiz, open mistakes, topics due for review and one new
+  topic, each with the reason. A topic you pass comes back after longer each time. Rules only, no model
 - **Personalised Memory**: every quiz submission updates a per-topic `LearningProfile` (accuracy,
   recommended difficulty) and logs wrong answers as `Mistake`s; the Progress page's new "Learning
   memory" section surfaces weak/strong topics, a one-line recommendation, and a "Practice this

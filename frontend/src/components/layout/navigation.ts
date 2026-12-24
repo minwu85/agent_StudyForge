@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Bot,
+  CalendarCheck,
   ClipboardList,
   Code,
   FileText,
@@ -56,6 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Track',
     items: [
+      { to: '/plan', label: 'Study plan', icon: CalendarCheck, accent: 'sky', end: false },
       { to: '/history', label: 'History', icon: History, accent: 'violet', end: false },
       { to: '/progress', label: 'Progress', icon: BarChart3, accent: 'teal', end: false },
       { to: '/skills', label: 'My levels', icon: Medal, accent: 'amber', end: false },
@@ -85,6 +87,7 @@ export const COMMANDS: Command[] = [
   { label: 'Upload a document', to: '/documents', icon: Upload, keywords: 'pdf notes lecture file add' },
   { label: 'Practice my mistakes', to: '/mistakes', icon: NotebookPen, keywords: 'wrong errors notebook review again retry' },
   { label: 'Review my past quizzes', to: '/history', icon: History, keywords: 'retake resume previous old' },
+  { label: "See today's study plan", to: '/plan', icon: CalendarCheck, keywords: 'schedule next review what should i do' },
   { label: 'See my levels', to: '/skills', icon: Medal, keywords: 'skill level beginner expert rating placement' },
   { label: 'Take the placement quiz', to: '/skills/placement', icon: Medal, keywords: 'level test start skill find my level' },
   { label: 'See my weak topics', to: '/progress', icon: BarChart3, keywords: 'memory mistakes recommendation' },

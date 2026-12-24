@@ -1374,7 +1374,7 @@ turn closed again, and "for your level (Beginner)" on the Study page. **Not chec
 
 ## 0.22.2 Personal study plan
 
-**Status:** in progress. Planned 2026-12-24.
+**Status:** done. Planned and built 2026-12-24.
 
 **What:** a list of what to study today, worked out from the person's own results, on a new `/plan` page and on Home.
 
@@ -1410,8 +1410,27 @@ single card.
 **Tests planned:** the box and due-date rules and the task order as pure functions; the route with two people; the links
 against a real quiz; the page, the Home box and its fallback; injected bugs; a browser check.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+**Problems and solutions**
+
+| Problem | Solution |
+| --- | --- |
+| A new route was added to `main.py` without its import | caught at the first import; added |
+| One plan test expected no level after a quiz | a quiz rates its topic, so the level is right; the test was wrong |
+| The contrast guard failed: the check icon's green was too light | a darker shade |
+| Injected bug not noticed: the "failed first" part of the sort could be removed | it did nothing, since sorting by score already puts failed topics first; removed from the code |
+| 5 more unnoticed: exactly 70% in a reason; order by date (the test names happened to sort the same way); a negative "due in"; a topic's own level and the overall one in the plan | a test or a better test for each |
+| Live check: sign-in bounced back with a 500 and a 401 | the scratch server shared one SQLite connection, a known fault of it; Home now makes three requests at once. Given a file database with a connection per request, neither came back |
+| With one task, "See the whole plan" sat beside the Start button | on its own line |
+
+**Tests:** 968 backend and 773 frontend (39 and 17 new); type check, lint and build clean. 45 injected bugs, all caught or
+explained above.
+
+**Checked in the browser** (SQLite, desktop and 375px, light and dark): the Today box, the plan page with its practised-today
+and coming-up lists, no sideways scroll. **Not checked:** PostgreSQL. A review task was not clicked through in the browser
+(nothing was due on the day); a test makes a real quiz from a plan link.
+
+**Next steps:** `0.23.0`, the motion system, then `0.23.1`, an interaction audit.
+
 
 ---
 

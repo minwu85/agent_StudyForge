@@ -18,6 +18,7 @@ const EXPECTED = [
   ['Quiz', '/quiz/setup'],
   ['Mistakes', '/mistakes'],
   ['Coding', '/coding'],
+  ['Study plan', '/plan'],
   ['History', '/history'],
   ['Progress', '/progress'],
   ['My levels', '/skills'],

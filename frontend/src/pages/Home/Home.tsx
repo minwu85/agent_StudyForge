@@ -23,13 +23,16 @@ import { ScoreBadge } from '../../components/common/ScoreBadge'
 import { ActivityStrip } from '../../components/dashboard/ActivityStrip'
 import { DailyGoal } from '../../components/dashboard/DailyGoal'
 import { StatTile } from '../../components/dashboard/StatTile'
+import { TodayBox } from '../../components/plan/TodayBox'
 import { LevelPrompt } from '../../components/skills/LevelPrompt'
 import { LevelUpNotice } from '../../components/skills/LevelUpNotice'
 import { ACCENTS, type Accent } from '../../components/ui/accents'
 import { formatDate, greeting } from '../../lib/format'
 import { useSkills } from '../../lib/useSkills'
 import { getDashboard } from '../../services/dashboardApi'
+import { getPlan } from '../../services/planApi'
 import type { DashboardResponse } from '../../types/Dashboard'
+import type { PlanResponse } from '../../types/Plan'
 
 const QUICK_LINKS: { to: string; icon: typeof Bot; title: string; description: string; accent: Accent }[] = [
   { to: '/assistant', icon: Bot, title: 'Assistant', description: 'Ask in plain words; the right agent handles it.', accent: 'sky' },
@@ -40,6 +43,7 @@ const QUICK_LINKS: { to: string; icon: typeof Bot; title: string; description: s
   { to: '/quiz/setup', icon: ClipboardList, title: 'Quiz', description: 'A timed exam by week, topic or difficulty.', accent: 'leaf' },
   { to: '/coding', icon: Code, title: 'Coding', description: 'Write Python and get it tested.', accent: 'sky' },
   { to: '/mistakes', icon: NotebookPen, title: 'Mistakes', description: 'Questions you got wrong, and a quiz to fix them.', accent: 'rose' },
+  { to: '/plan', icon: CalendarCheck, title: 'Study plan', description: 'What to review today, and what comes back when.', accent: 'sky' },
   { to: '/history', icon: History, title: 'History', description: 'Every quiz you have taken, to review or retake.', accent: 'violet' },
   { to: '/progress', icon: BarChart3, title: 'Progress', description: 'Scores over time and weak topics.', accent: 'teal' },
   { to: '/skills', icon: Medal, title: 'My levels', description: 'Your level in each topic, and a short quiz to find it.', accent: 'amber' },
@@ -56,11 +60,16 @@ export function Home() {
   const [error, setError] = useState<string | null>(null)
   // Levels are a bonus on this page: if they cannot be loaded, nothing here says so.
   const { skills, reload: reloadSkills } = useSkills()
+  // undefined while loading; null when there is no plan to show, and the dashboard's next step stands in for it.
+  const [plan, setPlan] = useState<PlanResponse | null | undefined>(undefined)
 
   useEffect(() => {
     getDashboard()
       .then(setData)
       .catch(() => setError('Could not load your dashboard. Is the backend running? The pages below still work once it is.'))
+    getPlan()
+      .then(setPlan)
+      .catch(() => setPlan(null))
   }, [])
 
   return (
@@ -84,7 +93,9 @@ export function Home() {
           </div>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-white md:text-4xl [--on:emerald-700]">Welcome to StudyForge</h1>
 
-          {data ? (
+          {plan ? (
+            <TodayBox plan={plan} />
+          ) : plan === null && data ? (
             <div className="mt-6 max-w-xl rounded-2xl border border-white/20 bg-white/10 p-5 backdrop-blur-sm">
               <p className="text-xs font-semibold uppercase tracking-wide text-white [--on:emerald-700]">Your next step</p>
               <p className="mt-1 text-lg font-semibold text-white [--on:emerald-700]">{data.next_step.title}</p>
