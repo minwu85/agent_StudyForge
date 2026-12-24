@@ -204,7 +204,10 @@ export function Quiz() {
 
       <div className="rounded-lg border border-stone-200 bg-white p-6">
         <div className="flex items-start justify-between gap-4">
-          <p className="text-lg font-medium text-stone-900">{current.question.question_text}</p>
+          {/* Only the words are keyed: remounting the whole card would drop focus from its buttons. */}
+          <p key={current.question.id} className="motion-fade text-lg font-medium text-stone-900">
+            {current.question.question_text}
+          </p>
           <button
             onClick={toggleFlag}
             className={`shrink-0 rounded px-2 py-1 text-xs font-medium border ${

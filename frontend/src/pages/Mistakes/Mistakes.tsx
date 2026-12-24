@@ -150,7 +150,7 @@ export function Mistakes() {
             </button>
           </div>
 
-          <ul className="space-y-4">
+          <ul className="motion-stagger space-y-4">
             {items.map((mistake) => (
               <li key={mistake.question.id} className="rounded-xl border border-stone-200 bg-white p-5">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">

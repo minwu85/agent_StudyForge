@@ -73,3 +73,18 @@ describe('LevelUpNotice', () => {
     expect(screen.queryByRole('region', { name: 'Level up' })).not.toBeInTheDocument()
   })
 })
+
+describe('LevelUpNotice: the celebration', () => {
+  it('bursts once around the icon, as decoration nobody has to hear or click', () => {
+    render(<LevelUpNotice events={[event(1, 'Databases', 3)]} />)
+
+    const burst = screen.getByTestId('burst')
+
+    expect(burst).toHaveAttribute('aria-hidden', 'true')
+    expect(burst).toHaveClass('pointer-events-none')
+    expect(burst.children).toHaveLength(12)
+    expect(burst).toHaveTextContent('')
+    const ends = [...burst.children].map((piece) => (piece as HTMLElement).style.getPropertyValue('--burst-x') + ' ' + (piece as HTMLElement).style.getPropertyValue('--burst-y'))
+    expect(new Set(ends).size).toBe(12)
+  })
+})

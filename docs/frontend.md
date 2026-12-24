@@ -37,6 +37,28 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
   `corner="bottom-left" | "top-right"` just rotates the same artwork 180° rather than drawing it
   twice.
 
+## Motion (0.23.0)
+
+All of it is in `index.css`, as plain CSS. Durations are `--motion-base` (200 ms) and `--motion-slow` (450 ms).
+
+| Class | Used for |
+| --- | --- |
+| `motion-page` | a new page fades in (keyed by the path in `Layout.tsx`, so a query-string change does not replay it) |
+| `motion-fade`, `motion-pop`, `motion-sheet` | dialog backdrops; dialogs, confirmations and menus; the phone menu |
+| `motion-stagger` | list rows arrive one after another (the delay stops growing at the ninth) |
+| `motion-right`, `motion-wrong` | the Tutor's answer buttons |
+| `motion-celebrate`, `motion-burst` | the level-up notice (`components/ui/Burst.tsx`, decoration only) |
+| `motion-grow`, `motion-draw`, `motion-ring` | accuracy bars, score ring, daily goal ring |
+
+Rules, checked by `test/motion.test.ts`:
+
+- Anything that moves is inside `@media (prefers-reduced-motion: no-preference)`. On Windows that preference follows
+  *Settings, Accessibility, Visual effects, Animation effects*: with it off, the app does not animate.
+- No animation keeps its last frame: a kept transform traps `position: fixed` children.
+- Pressing a button only dims it. A button that shrinks loses clicks near its edge.
+- Keyframes use `transform`, `opacity` and `stroke-dashoffset` only, and nothing runs longer than 700 ms.
+- Dialogs close at once; there are no closing animations.
+
 ## Pages
 
 ```text

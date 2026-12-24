@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { scoreBand } from '../../lib/format'
 
 const STROKE: Record<'strong' | 'ok' | 'weak', string> = {
@@ -23,9 +24,10 @@ export function ScoreRing({ percentage }: { percentage: number }) {
           fill="none"
           strokeWidth="10"
           strokeLinecap="round"
-          className={STROKE[scoreBand(clamped)]}
+          className={`motion-draw ${STROKE[scoreBand(clamped)]}`}
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - clamped / 100)}
+          style={{ '--ring-length': circumference } as CSSProperties}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">

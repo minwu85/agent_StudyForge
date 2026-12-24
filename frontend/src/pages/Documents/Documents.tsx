@@ -127,7 +127,7 @@ export function Documents() {
           </button>
         </form>
 
-        <div className="mt-6 space-y-3">
+        <div className="motion-stagger mt-6 space-y-3">
           {documents.length === 0 && <p className="text-sm text-stone-500">No documents uploaded yet.</p>}
           {documents.map((doc) => (
             <div

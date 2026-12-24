@@ -131,7 +131,7 @@ export function Topics() {
           generate some from the Quiz page.
         </p>
       ) : (
-        <div className="space-y-4">
+        <div className="motion-stagger space-y-4">
           {topics.map((topic) => (
             <TopicCard
               key={topic.topic}

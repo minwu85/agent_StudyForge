@@ -226,7 +226,9 @@ export function Tutor() {
       </div>
 
       <div className="rounded-lg border border-stone-200 bg-white p-6">
-        <p className="text-lg font-medium text-stone-900 mb-5">{turn.question_text}</p>
+        <p key={turn.id} className="motion-fade text-lg font-medium text-stone-900 mb-5">
+          {turn.question_text}
+        </p>
 
         <div className="space-y-2">
           {options.map(([key, text]) => {
@@ -241,9 +243,9 @@ export function Tutor() {
                 onClick={() => setSelectedOption(key)}
                 className={`w-full flex items-center gap-3 rounded-md border px-4 py-3 text-left transition-colors ${
                   isCorrectOption
-                    ? 'border-emerald-500 bg-emerald-50'
+                    ? 'motion-right border-emerald-500 bg-emerald-50'
                     : isWrongSelected
-                      ? 'border-red-400 bg-red-50'
+                      ? 'motion-wrong border-red-400 bg-red-50'
                       : isSelected
                         ? 'border-leaf-500 bg-leaf-50'
                         : 'border-stone-200 hover:bg-stone-50'
@@ -280,7 +282,7 @@ export function Tutor() {
             </button>
           </div>
         ) : (
-          <div className="mt-5">
+          <div className="animate-rise mt-5">
             <p className={`text-sm font-medium ${result.is_correct ? 'text-emerald-700' : 'text-red-600'}`}>
               {result.is_correct ? 'Correct!' : `Not quite — the correct answer was ${result.correct_answer}.`}
             </p>

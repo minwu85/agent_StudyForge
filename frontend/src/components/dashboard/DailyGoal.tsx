@@ -34,7 +34,7 @@ export function DailyGoal({ done }: { done: number }) {
               fill="none"
               strokeWidth="7"
               strokeLinecap="round"
-              className={reached ? 'stroke-emerald-600' : 'stroke-leaf-500'}
+              className={`motion-ring ${reached ? 'stroke-emerald-600' : 'stroke-leaf-500'}`}
               strokeDasharray={CIRCUMFERENCE}
               strokeDashoffset={CIRCUMFERENCE * (1 - fraction)}
             />

@@ -28,7 +28,7 @@ export function MobileMenu({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end bg-stone-900/40 md:hidden"
+      className="motion-fade fixed inset-0 z-50 flex items-end bg-stone-900/40 md:hidden"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -38,7 +38,7 @@ export function MobileMenu({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-label="Menu"
         onKeyDown={onKeyDown}
-        className="animate-rise max-h-[85vh] w-full overflow-y-auto rounded-t-2xl border-t border-stone-200 bg-white p-4 pb-8"
+        className="motion-sheet max-h-[85vh] w-full overflow-y-auto rounded-t-2xl border-t border-stone-200 bg-white p-4 pb-8"
       >
         <div className="mb-3 flex items-center justify-between">
           <p className="text-sm font-semibold text-stone-900">All pages</p>

@@ -17,7 +17,7 @@ export function TopicAccuracyBars({ data }: { data: TopicAccuracy[] }) {
           </div>
           <div className="h-2 rounded-full bg-stone-100 overflow-hidden">
             <div
-              className="h-full rounded-full bg-leaf-500"
+              className="motion-grow h-full rounded-full bg-leaf-500"
               style={{ width: `${Math.max(2, Math.min(100, t.accuracy_percentage))}%` }}
             />
           </div>

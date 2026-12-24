@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../../auth/AuthProvider'
 import { Layout } from './Layout'
@@ -229,5 +229,38 @@ describe('Layout theme toggle', () => {
     await user.click(screen.getAllByRole('button', { name: 'Switch to light mode' })[1])
     expect(document.documentElement.dataset.theme).toBe('light')
     expect(window.localStorage.getItem('studyforge.theme')).toBe('light')
+  })
+})
+
+describe('Layout page changes', () => {
+  it('starts the fade again on a new path, and leaves the page alone when only the query changes', async () => {
+    const user = userEvent.setup({ delay: null })
+    render(
+      <MemoryRouter initialEntries={['/study']}>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route
+                path="*"
+                element={
+                  <>
+                    <Link to="/study?topic=Heaps">same page</Link>
+                    <Link to="/tutor">other page</Link>
+                  </>
+                }
+              />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+    const page = () => screen.getByRole('main').querySelector('.motion-page') as HTMLElement
+    const first = page()
+
+    await user.click(screen.getByRole('link', { name: 'same page' }))
+    expect(page()).toBe(first)
+
+    await user.click(screen.getByRole('link', { name: 'other page' }))
+    expect(page()).not.toBe(first)
   })
 })

@@ -171,7 +171,10 @@ function Shell() {
 
         <main className="flex-1 pt-20 pb-24 md:pt-8 md:pb-8 px-4 py-8 md:px-10">
           <div className="max-w-5xl mx-auto w-full">
-            <Outlet />
+            {/* Keyed by the path, so the fade runs on every new page. A change of query string alone keeps the page. */}
+            <div key={pathname} className="motion-page">
+              <Outlet />
+            </div>
           </div>
         </main>
       </div>

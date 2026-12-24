@@ -104,9 +104,16 @@ body {
   --color-amber-900: #fef3c7;
 }
 
-/* Depth and motion (0.17.0). Everything that moves is switched off below for people who ask for less motion. */
+/*
+ * Depth and motion (0.17.0; motion system 0.23.0). Every animation and moving transition is inside
+ * `prefers-reduced-motion: no-preference`, so someone who asks for less motion gets none. No animation keeps its last
+ * frame (`forwards`, `both`): a kept transform would trap `position: fixed` children inside the animated box.
+ */
 :root {
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 28px -14px rgb(0 0 0 / 0.18);
+  --motion-base: 200ms;
+  --motion-slow: 450ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes rise {
@@ -114,35 +121,172 @@ body {
     opacity: 0;
     transform: translateY(8px);
   }
-  to {
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes sheet {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes pulse-right {
+  50% {
+    transform: scale(1.025);
+  }
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+@keyframes celebrate {
+  30% {
+    transform: scale(1.3) rotate(-14deg);
+  }
+  60% {
+    transform: scale(0.95) rotate(8deg);
+  }
+}
+@keyframes burst {
+  from {
     opacity: 1;
-    transform: none;
+    transform: translate(0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--burst-x), var(--burst-y)) scale(0.4);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: var(--ring-length);
   }
 }
 
-.animate-rise {
-  animation: rise 0.4s ease-out both;
+/* A burst piece is only ever seen while its animation runs. */
+.motion-burst {
+  opacity: 0;
 }
 
-.lift {
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
-}
 .lift:hover {
-  transform: translateY(-2px);
   box-shadow: var(--shadow-card);
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
   .animate-rise {
-    animation: none;
+    animation: rise var(--motion-slow) ease-out backwards;
   }
-  .lift,
+  .motion-page,
+  .motion-fade {
+    animation: fade var(--motion-base) ease-out backwards;
+  }
+  .motion-pop {
+    animation: pop var(--motion-base) var(--motion-ease) backwards;
+  }
+  .motion-sheet {
+    animation: sheet var(--motion-base) var(--motion-ease) backwards;
+  }
+
+  /* Rows arrive one after another; from the ninth on they share a delay, so a long list is never slow. */
+  .motion-stagger > * {
+    animation: rise var(--motion-base) var(--motion-ease) backwards;
+  }
+  .motion-stagger > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .motion-stagger > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .motion-stagger > :nth-child(4) {
+    animation-delay: 120ms;
+  }
+  .motion-stagger > :nth-child(5) {
+    animation-delay: 160ms;
+  }
+  .motion-stagger > :nth-child(6) {
+    animation-delay: 200ms;
+  }
+  .motion-stagger > :nth-child(7) {
+    animation-delay: 240ms;
+  }
+  .motion-stagger > :nth-child(8) {
+    animation-delay: 280ms;
+  }
+  .motion-stagger > :nth-child(n + 9) {
+    animation-delay: 320ms;
+  }
+
+  .motion-right {
+    animation: pulse-right var(--motion-slow) ease-out;
+  }
+  .motion-wrong {
+    animation: shake var(--motion-slow) ease-out;
+  }
+  .motion-celebrate {
+    animation: celebrate var(--motion-slow) ease-out 2;
+  }
+  .motion-burst {
+    animation: burst 700ms ease-out;
+  }
+  .motion-grow {
+    transform-origin: left;
+    animation: grow var(--motion-slow) var(--motion-ease) backwards;
+  }
+  .motion-draw {
+    animation: draw var(--motion-slow) var(--motion-ease) backwards;
+  }
+  .motion-ring {
+    transition: stroke-dashoffset var(--motion-slow) var(--motion-ease);
+  }
+
+  .lift {
+    transition:
+      transform var(--motion-base) ease,
+      box-shadow var(--motion-base) ease,
+      border-color var(--motion-base) ease;
+  }
   .lift:hover {
-    transform: none;
-    transition: none;
+    transform: translateY(-2px);
+  }
+}
+
+/* Tailwind's own transitions (colours, the arrow that slides on hover) happen at once for those who ask. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+  }
+}
+
+/*
+ * Pressing a button dims it, for everyone: nothing moves. It must not shrink or shift: that pulls its edge out from
+ * under the pointer, and a click near the edge is lost. In the base layer, so a utility class can still override it.
+ */
+@layer base {
+  button:not(:disabled):active,
+  a.lift:active {
+    opacity: 0.75;
   }
 }
 

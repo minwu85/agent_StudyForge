@@ -158,6 +158,8 @@ describe('Tutor page: answering', () => {
     expect(submitTutorAnswer).toHaveBeenCalledWith(5, { selected_answer: 'A' })
     expect(await screen.findByText('Correct!')).toBeInTheDocument()
     expect(screen.getByText(/Passage number 1/)).toBeInTheDocument() // still on the answered question
+    expect(screen.getByRole('button', { name: /alpha0/ })).toHaveClass('motion-right')
+    expect(screen.getByRole('button', { name: /beta0/ })).not.toHaveClass('motion-right', 'motion-wrong')
 
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
@@ -182,6 +184,9 @@ describe('Tutor page: answering', () => {
     await user.click(screen.getByRole('button', { name: 'Submit answer' }))
 
     expect(await screen.findByText('Not quite — the correct answer was C.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /beta0/ })).toHaveClass('motion-wrong')
+    expect(screen.getByRole('button', { name: /gamma0/ })).toHaveClass('motion-right')
+    expect(screen.getByRole('button', { name: /alpha0/ })).not.toHaveClass('motion-right', 'motion-wrong')
   })
 
   it.each([

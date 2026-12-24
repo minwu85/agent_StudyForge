@@ -73,7 +73,7 @@ export function UserMenu() {
         <div
           role="menu"
           aria-label="Account"
-          className="animate-rise absolute right-0 z-30 mt-2 w-64 rounded-xl border border-stone-200 bg-white p-2 shadow-(--shadow-card)"
+          className="motion-pop origin-top-right absolute right-0 z-30 mt-2 w-64 rounded-xl border border-stone-200 bg-white p-2 shadow-(--shadow-card)"
         >
           <div className="px-3 py-2">
             <p className="truncate text-sm font-semibold text-stone-900">{user.display_name}</p>

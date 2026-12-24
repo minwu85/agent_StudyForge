@@ -77,7 +77,7 @@ export function AccountRow({
         <div
           role="alertdialog"
           aria-label={asking === 'demote' ? `Make ${name} a member?` : `Turn off ${name}?`}
-          className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2"
+          className="motion-pop mt-3 flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2"
         >
           <p className="text-sm text-red-700">{question}</p>
           <button

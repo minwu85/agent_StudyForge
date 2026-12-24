@@ -474,7 +474,7 @@ export function History() {
             />
             Select all on this page
           </label>
-          <ul className="space-y-3">
+          <ul className="motion-stagger space-y-3">
             {items.map((quiz) => (
               <QuizRow
                 key={quiz.id}

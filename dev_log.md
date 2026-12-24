@@ -1437,7 +1437,7 @@ and coming-up lists, no sideways scroll. **Not checked:** PostgreSQL. A review t
 
 ## 0.23.0 Motion system
 
-**Status:** in progress. Planned 2026-12-25.
+**Status:** done. Planned and built 2026-12-25.
 
 **What:** consistent animation when the person does something, all off under "reduce motion".
 
@@ -1468,8 +1468,33 @@ feedback; animate transform and opacity; honour `prefers-reduced-motion`.
 **Tests planned:** a check over the stylesheet (everything behind the media query, nothing kept after the end, only cheap
 properties, no unused or undefined class); the feedback classes; injected bugs; a browser check that the animations run.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+1. **The press effect lost clicks.** Decision 2 said buttons shrink. In the browser, a real click 4 px inside the left edge
+   of a Tutor answer did nothing: pressing shrank the button by 9 px a side, so the release landed outside it. No
+   component test could have shown this.
+2. **The first stylesheet check had a hole.** It looked only at `animation` and `transition`, so moving the press rule
+   outside the reduced-motion block went unnoticed (the one injected bug that survived).
+3. **The test machine has Windows animation effects turned off,** so the browser asks for reduced motion and showed no
+   animation at all. That is the intended behaviour, but it hides the work from anyone with the same setting.
+
+### Solutions
+1. Pressing now only dims (`opacity: 0.75`), for everyone, as nothing moves. A check allows only `opacity` under
+   `:active` and rejects `active:scale-*` and similar classes. The same click registered afterwards.
+2. The check now covers transforms too.
+3. For the browser check the two media queries were flipped in the page, not in the code. Fade, rise, pop, shake, pulse,
+   burst and celebrate all ran, none were left running, no transform stayed behind, and there was no sideways scroll at
+   375 px.
+
+**Checks:** 784 frontend tests, types, lint and build clean; 19 injected bugs, 1 gap closed. The `opacity` press replaces
+the unused `--motion-fast` duration. Not checked: how the animations look to the eye (checked by name and end state), the
+phone menu's slide, the confirmation boxes, the ring and bar fills on a real page.
+
+**Behaviour change:** the page is rebuilt when only an address parameter changes (`/quiz/1` to `/quiz/2`), which the app
+itself never does; the browser's back and forward can.
+
+### Next steps
+- `0.23.1` interaction audit. One item already known: the card lift on hover (since `0.17.0`) moves a card 2 px away from a
+  pointer resting on its bottom edge.
 
 ---
 

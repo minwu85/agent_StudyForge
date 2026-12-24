@@ -49,7 +49,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-stone-900/40 px-4 pt-[15vh]"
+      className="motion-fade fixed inset-0 z-50 flex items-start justify-center bg-stone-900/40 px-4 pt-[15vh]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -58,7 +58,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="w-full max-w-lg overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl"
+        className="motion-pop w-full max-w-lg overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl"
         onKeyDown={onKeyDown}
       >
         <div className="flex items-center gap-2 border-b border-stone-100 px-4">

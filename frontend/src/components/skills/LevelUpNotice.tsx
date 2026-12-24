@@ -1,5 +1,6 @@
 import { PartyPopper } from 'lucide-react'
 import { useState } from 'react'
+import { Burst } from '../ui/Burst'
 import { markEventsSeen } from '../../services/skillApi'
 import type { SkillEvent } from '../../types/Skill'
 
@@ -32,10 +33,11 @@ export function LevelUpNotice({ events }: { events: SkillEvent[] }) {
   }
 
   return (
-    <section aria-label="Level up" className="animate-rise rounded-2xl border border-amber-300 bg-amber-50 p-5">
+    <section aria-label="Level up" className="animate-rise overflow-hidden rounded-2xl border border-amber-300 bg-amber-50 p-5">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
-          <PartyPopper className="h-5 w-5" aria-hidden="true" />
+        <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+          <PartyPopper className="motion-celebrate h-5 w-5" aria-hidden="true" />
+          <Burst />
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-stone-900">

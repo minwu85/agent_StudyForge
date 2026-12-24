@@ -120,7 +120,7 @@ export function QuizRow({
         <div
           role="alertdialog"
           aria-label={`Delete ${quiz.display_title}?`}
-          className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2"
+          className="motion-pop mt-3 flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2"
         >
           <p className="text-sm text-red-700">Delete this quiz? This cannot be undone.</p>
           <button
