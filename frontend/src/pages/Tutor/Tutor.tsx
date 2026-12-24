@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getCourses, getWeeks } from '../../services/courseApi'
 import { createTutorSession, getTutorHint, submitTutorAnswer } from '../../services/tutorApi'
 import type { CoursePublic, WeekSummary } from '../../types/Course'
@@ -23,6 +23,7 @@ export function Tutor() {
   const [result, setResult] = useState<TutorAnswerResponse | null>(null)
   const [hint, setHint] = useState<string | null>(null)
   const [hintLoading, setHintLoading] = useState(false)
+  const hintRequest = useRef(0)
 
   useEffect(() => {
     getCourses()
@@ -56,7 +57,7 @@ export function Tutor() {
       setTurnIndex(0)
       setResult(null)
       setSelectedOption(null)
-      setHint(null)
+      dropHint()
     } catch {
       setError('Could not start a tutoring session — make sure the selected weeks have uploaded, processed documents.')
     } finally {
@@ -81,23 +82,31 @@ export function Tutor() {
 
   async function handleHint() {
     if (!session || hintLoading) return
+    const mine = ++hintRequest.current
     setHintLoading(true)
     setError(null)
     try {
       const response = await getTutorHint(session.id)
-      setHint(response.hint)
+      if (mine === hintRequest.current) setHint(response.hint)
     } catch {
-      setError('Could not get a hint for this question.')
+      if (mine === hintRequest.current) setError('Could not get a hint for this question.')
     } finally {
-      setHintLoading(false)
+      if (mine === hintRequest.current) setHintLoading(false)
     }
+  }
+
+  // A hint still on its way belongs to the question it was asked for, not to whichever is on screen when it lands.
+  function dropHint() {
+    hintRequest.current += 1
+    setHintLoading(false)
+    setHint(null)
   }
 
   function handleContinue() {
     setTurnIndex((i) => i + 1)
     setResult(null)
     setSelectedOption(null)
-    setHint(null)
+    dropHint()
     setError(null)
   }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { usePageNavigate } from '../../hooks/usePageNavigate'
 import { formatDate } from '../../lib/format'
 import { getMistakes, practiceMistakes } from '../../services/mistakesApi'
 import type { AnswerOption } from '../../types/Question'
@@ -19,7 +20,7 @@ function optionText(mistake: OpenMistake, letter: AnswerOption): string {
 }
 
 export function Mistakes() {
-  const navigate = useNavigate()
+  const navigate = usePageNavigate()
   const [topic, setTopic] = useState('')
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [failedTopic, setFailedTopic] = useState<string | null>(null)

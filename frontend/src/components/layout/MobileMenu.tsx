@@ -37,6 +37,7 @@ export function MobileMenu({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
+        tabIndex={-1}
         onKeyDown={onKeyDown}
         className="motion-sheet max-h-[85vh] w-full overflow-y-auto rounded-t-2xl border-t border-stone-200 bg-white p-4 pb-8"
       >

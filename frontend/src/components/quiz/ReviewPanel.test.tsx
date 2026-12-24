@@ -116,3 +116,20 @@ describe('ReviewPanel', () => {
     expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus()
   })
 })
+
+describe('ReviewPanel: clicking blank space', () => {
+  it.each([
+    ['inside the box', () => screen.getByRole('heading', { name: 'Ready to hand in?' })],
+    ['on the dimmed page around it', () => screen.getByRole('dialog').parentElement as HTMLElement],
+  ])('%s keeps focus in the dialog, so Escape still goes back', async (_, where) => {
+    const user = userEvent.setup()
+    const onBack = vi.fn()
+    render(<ReviewPanel items={[]} submitting={false} onBack={onBack} onJump={vi.fn()} onSubmit={vi.fn()} />)
+
+    await user.click(where())
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+    await user.keyboard('{Escape}')
+
+    expect(onBack).toHaveBeenCalled()
+  })
+})

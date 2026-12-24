@@ -22,7 +22,7 @@ export function trapTab(
   if (!container.contains(active)) {
     event.preventDefault()
     first.focus()
-  } else if (event.shiftKey && active === first) {
+  } else if (event.shiftKey && (active === first || active === container)) {
     event.preventDefault()
     last.focus()
   } else if (!event.shiftKey && active === last) {

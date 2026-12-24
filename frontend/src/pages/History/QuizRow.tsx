@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { isRepeatClick } from '../../lib/clicks'
 import { ScoreBadge } from '../../components/common/ScoreBadge'
 import { formatDate, formatDuration, quizSetupLink } from '../../lib/format'
 import type { QuizHistoryItem } from '../../types/Dashboard'
@@ -35,6 +36,7 @@ export function QuizRow({
 }) {
   const [draft, setDraft] = useState<string | null>(null) // not null while renaming
   const [confirming, setConfirming] = useState(false)
+  const [kept, setKept] = useState(false) // kept after being asked: focus goes back to "Delete"
 
   const saveName = (e: React.FormEvent) => {
     e.preventDefault()
@@ -118,14 +120,17 @@ export function QuizRow({
 
       {confirming ? (
         <div
+          key="confirm"
           role="alertdialog"
           aria-label={`Delete ${quiz.display_title}?`}
           className="motion-pop mt-3 flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2"
         >
           <p className="text-sm text-red-700">Delete this quiz? This cannot be undone.</p>
           <button
-            onClick={() => {
+            onClick={(e) => {
+              if (isRepeatClick(e)) return
               setConfirming(false)
+              setKept(false)
               actions.remove()
             }}
             disabled={busy}
@@ -133,12 +138,20 @@ export function QuizRow({
           >
             Yes, delete
           </button>
-          <button onClick={() => setConfirming(false)} className={SECONDARY}>
+          <button
+            autoFocus
+            onClick={(e) => {
+              if (isRepeatClick(e)) return
+              setConfirming(false)
+              setKept(true)
+            }}
+            className={SECONDARY}
+          >
             Keep it
           </button>
         </div>
       ) : (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div key="actions" className="mt-3 flex flex-wrap gap-2">
           {quiz.status === 'completed' ? (
             <>
               <Link to={`/results/${quiz.id}`} className={SECONDARY}>
@@ -176,6 +189,7 @@ export function QuizRow({
             </button>
           )}
           <button
+            autoFocus={kept}
             onClick={() => setConfirming(true)}
             disabled={busy}
             className="rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"

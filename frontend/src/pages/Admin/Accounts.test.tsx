@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { MemoryRouter } from 'react-router-dom'
@@ -330,5 +330,32 @@ describe('things that must not cross over', () => {
     expect(screen.queryByText('Late extra')).not.toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Loading…' })).not.toBeInTheDocument() // the button is not stuck
+  })
+})
+
+describe('the accounts page: confirmations', () => {
+  it('focus the safe button, give focus back on cancel, and ignore the second click of a double click', async () => {
+    const user = userEvent.setup({ delay: null })
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Turn off Ana' }))
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, turn off' }), { detail: 2 })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }), { detail: 2 })
+    expect(changeAccount).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Turn off Ana' })).toHaveFocus()
+  })
+
+  it('gives focus back to "Make member" when that was the question', async () => {
+    const user = userEvent.setup({ delay: null })
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Make Olga a member' }))
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByRole('button', { name: 'Make Olga a member' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Turn off Olga' })).not.toHaveFocus()
   })
 })

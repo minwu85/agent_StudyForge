@@ -192,6 +192,11 @@ body {
   box-shadow: var(--shadow-card);
 }
 
+/* The scrollbar's space is always kept, so pages do not shift sideways when one appears. */
+html {
+  scrollbar-gutter: stable;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .animate-rise {
     animation: rise var(--motion-slow) ease-out backwards;
@@ -260,6 +265,7 @@ body {
   }
 
   .lift {
+    position: relative;
     transition:
       transform var(--motion-base) ease,
       box-shadow var(--motion-base) ease,
@@ -267,6 +273,12 @@ body {
   }
   .lift:hover {
     transform: translateY(-2px);
+  }
+  /* The card has moved up from under a pointer resting on its bottom edge: keep hovering it there, or it flickers. */
+  .lift:hover::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 -3px 0;
   }
 }
 

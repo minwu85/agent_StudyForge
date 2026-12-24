@@ -1,6 +1,7 @@
 import { UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { isRepeatClick } from '../../lib/clicks'
 import { useAuth } from '../../auth/useAuth'
 import { AuthField, PasswordField } from '../../components/auth/AuthField'
 import { ACCENTS, type Accent } from '../../components/ui/accents'
@@ -162,9 +163,12 @@ function Sessions() {
   const { logout } = useAuth()
   const navigate = useNavigate()
   const [asking, setAsking] = useState(false)
+  const [kept, setKept] = useState(false) // cancelled: focus goes back to the button that asked
+  const [ending, setEnding] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const confirm = async () => {
+    setEnding(true)
     setError(null)
     try {
       await logoutAll()
@@ -172,6 +176,7 @@ function Sessions() {
       navigate('/login', { replace: true })
     } catch (problem) {
       setError(messageFrom(problem, `Could not sign out: ${FAILED}.`))
+      setEnding(false)
     }
   }
 
@@ -188,12 +193,19 @@ function Sessions() {
           <p className="text-sm font-medium text-stone-800">This signs you out on every device, including this one.</p>
           {error && <Message kind="error">{error}</Message>}
           <div className="flex gap-2">
-            <button onClick={confirm} className="rounded-xl bg-red-800 px-4 py-2 text-sm font-semibold text-white hover:bg-red-900">
+            <button
+              onClick={(e) => !isRepeatClick(e) && void confirm()}
+              disabled={ending}
+              className="rounded-xl bg-red-800 px-4 py-2 text-sm font-semibold text-white hover:bg-red-900 disabled:opacity-50"
+            >
               Yes, sign out everywhere
             </button>
             <button
-              onClick={() => {
+              autoFocus
+              onClick={(e) => {
+                if (isRepeatClick(e)) return
                 setAsking(false)
+                setKept(true)
                 setError(null)
               }}
               className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100"
@@ -204,6 +216,7 @@ function Sessions() {
         </div>
       ) : (
         <button
+          autoFocus={kept}
           onClick={() => setAsking(true)}
           className="mt-4 rounded-xl border border-stone-300 px-4 py-2 text-sm font-medium text-stone-800 hover:bg-stone-100"
         >

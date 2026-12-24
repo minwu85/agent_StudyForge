@@ -112,3 +112,21 @@ describe('the motion system', () => {
     }
   })
 })
+
+describe('the page holding still', () => {
+  it('keeps room for the scrollbar, so pages do not shift sideways', () => {
+    expect(ALL.find((d) => d.property === 'scrollbar-gutter')).toMatchObject({ within: ['html'], value: 'stable' })
+  })
+
+  it('keeps a lifted card under the pointer: its hover area reaches down as far as it rose', () => {
+    const lift = ALL.find((d) => d.property === 'transform' && d.within.includes('.lift:hover'))
+    const rise = Number(lift?.value.match(/translateY\(-(\d+)px\)/)?.[1])
+    const under = (property: string) => ALL.find((d) => d.property === property && d.within.includes('.lift:hover::after'))?.value
+    expect(rise).toBeGreaterThan(0)
+    expect(under('content')).toBe("''")
+    expect(under('position')).toBe('absolute')
+    // From the bottom of the padding box, past the 1px border, down by at least the rise.
+    expect(-Number(under('inset')?.split(' ')[2]?.replace('px', ''))).toBeGreaterThanOrEqual(rise + 1)
+    expect(ALL.some((d) => d.property === 'position' && d.value === 'relative' && d.within.includes('.lift'))).toBe(true)
+  })
+})

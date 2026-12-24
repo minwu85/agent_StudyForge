@@ -1,11 +1,12 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, Link } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as courseApi from '../../services/courseApi'
 import * as quizApi from '../../services/quizApi'
 import type { QuestionGenerationResponse, QuizPublic } from '../../types/Quiz'
 import { QuizSetup } from './QuizSetup'
+import { deferred } from '../../test/deferred'
 
 vi.mock('../../services/courseApi', () => ({ getCourses: vi.fn(), getWeeks: vi.fn() }))
 vi.mock('../../services/quizApi', () => ({ getTopics: vi.fn(), createQuiz: vi.fn(), generateQuestions: vi.fn() }))
@@ -251,5 +252,30 @@ describe('Quiz setup: the Quiz Agent panel', () => {
 
     expect(await within(panel()).findByText(/Could not generate questions/)).toBeInTheDocument()
     expect(within(panel()).getByRole('button', { name: 'Generate questions from my documents' })).toBeEnabled()
+  })
+})
+
+describe('Quiz setup: leaving while it waits', () => {
+  it('does not pull you into a quiz that arrives after you have gone', async () => {
+    const user = userEvent.setup({ delay: null })
+    const slow = deferred<QuizPublic>()
+    createQuiz.mockReturnValue(slow.promise)
+    render(
+      <MemoryRouter initialEntries={['/quiz/setup']}>
+        <Link to="/elsewhere">leave</Link>
+        <Routes>
+          <Route path="/quiz/setup" element={<QuizSetup />} />
+          <Route path="/quiz/:quizId" element={<p>Quiz started</p>} />
+          <Route path="/elsewhere" element={<p>Elsewhere</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await vi.waitFor(() => expect(startButton()).toBeEnabled())
+    await user.click(startButton())
+    await user.click(screen.getByRole('link', { name: 'leave' }))
+    await act(async () => slow.resolve({ id: 99 } as QuizPublic))
+
+    expect(screen.getByText('Elsewhere')).toBeInTheDocument()
   })
 })

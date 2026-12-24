@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { usePageNavigate } from '../../hooks/usePageNavigate'
 import { LevelBadge } from '../../components/skills/LevelBadge'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { messageFrom, statusOf } from '../../lib/apiError'
@@ -10,7 +11,7 @@ import type { PlacementState } from '../../types/Skill'
 const OPTIONS: AnswerOption[] = ['A', 'B', 'C', 'D']
 
 export function Placement() {
-  const navigate = useNavigate()
+  const navigate = usePageNavigate()
   const [state, setState] = useState<PlacementState | null>(null)
   const [picked, setPicked] = useState<AnswerOption | null>(null)
   const [busy, setBusy] = useState(false)

@@ -1500,7 +1500,7 @@ itself never does; the browser's back and forward can.
 
 ## 0.23.1 Interaction audit
 
-**Status:** in progress. Planned 2026-12-25.
+**Status:** done. Planned and built 2026-12-25.
 
 **What:** find and fix faults that appear when the app is used quickly or in an unusual order.
 
@@ -1527,8 +1527,33 @@ pushing down as it loads belongs to the `0.24.0` dashboard; the page behind a di
 **Tests planned:** one failing test per fault first, injected bugs, a browser check for what a component test cannot see
 (double click on a confirmation, hover, scroll).
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+All nine faults in the table were reproduced: 32 tests failed on the old code, each for the fault it names. The tutor one
+had a second symptom: the next question's hint button stayed on "Thinking…". Found while fixing:
+
+1. **A browser double click lands on "Keep it",** so guarding only "Yes" left the question opening and shutting at once.
+2. **The bulk delete focus worked by accident.** React reused the "Delete selected" button as "Keep them"; the injected
+   bugs that removed the focus code survived.
+3. **A "give focus back" flag could fire later** and take focus from a checkbox or from another question.
+4. **Documents' "Delete" button stays mounted,** so `autoFocus` did not run again when it was kept.
+5. Six injected bugs survived the first tests (also: no strict-mode test for the new hook, no late-error test, no keyboard
+   confirm test, and the scroll test never changed only the query after going back).
+
+### Solutions
+`hooks/usePageNavigate.ts` and `lib/clicks.ts` are new; `docs/frontend.md` has the rules that came out of this. Both
+answers to a question ignore a repeated click, the button sets are keyed, and the flag is cleared once used. Two guards
+that only repeated `disabled` were removed.
+
+**Checks:** 822 frontend tests, types, lint and build clean; 50 injected bugs, all caught after 6 gaps were closed. In a
+browser: a real double click on "Delete" leaves the question open and deletes nothing; a double click on "Submit Exam"
+opens the panel and hands nothing in; after a click on a dialog's blank space Escape still closes it and focus returns;
+a card stays lifted with the pointer in the strip it left; new pages open at the top with a constant width. The double
+click from "Next" into "Submit Exam" did not happen in the browser at the size tried (the button moved), so only the
+component test covers it. Not tried in a browser: touch screens, where a double tap may not be counted as two clicks.
+
+### Next steps
+- Open, needs a decision: exam answers are lost on leaving the page, and the timer starts again on return.
+- Home content still moves as it loads (`0.24.0` dashboard). After a row is deleted, focus goes to the page.
 
 ---
 

@@ -1,11 +1,12 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, Link } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as mistakesApi from '../../services/mistakesApi'
 import type { OpenMistake, OpenMistakesResponse } from '../../types/Mistakes'
 import type { QuizPublic } from '../../types/Quiz'
 import { Mistakes } from './Mistakes'
+import { deferred } from '../../test/deferred'
 
 vi.mock('../../services/mistakesApi', () => ({ getMistakes: vi.fn(), practiceMistakes: vi.fn() }))
 const getMistakes = vi.mocked(mistakesApi.getMistakes)
@@ -211,5 +212,29 @@ describe('Mistakes page', () => {
     getMistakes.mockResolvedValueOnce({ ...ALL, items: [] })
     await user.click(screen.getByRole('button', { name: 'Networks (1)' }))
     expect(await screen.findByText('No open mistakes in Networks.')).toBeInTheDocument()
+  })
+})
+
+describe('Mistakes page: leaving while it waits', () => {
+  it('does not pull you back to a practice quiz that arrives after you have gone', async () => {
+    const user = userEvent.setup({ delay: null })
+    const slow = deferred<QuizPublic>()
+    practiceMistakes.mockReturnValue(slow.promise)
+    render(
+      <MemoryRouter initialEntries={['/mistakes']}>
+        <Link to="/elsewhere">leave</Link>
+        <Routes>
+          <Route path="/mistakes" element={<Mistakes />} />
+          <Route path="/quiz/:quizId" element={<p>Exam page</p>} />
+          <Route path="/elsewhere" element={<p>Elsewhere</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Practice 3 questions' }))
+    await user.click(screen.getByRole('link', { name: 'leave' }))
+    await act(async () => slow.resolve(QUIZ))
+
+    expect(screen.getByText('Elsewhere')).toBeInTheDocument()
   })
 })

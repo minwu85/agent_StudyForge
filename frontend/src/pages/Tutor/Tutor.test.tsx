@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as courseApi from '../../services/courseApi'
@@ -6,6 +6,7 @@ import * as tutorApi from '../../services/tutorApi'
 import type { Difficulty } from '../../types/Question'
 import type { TutorAnswerResponse, TutorSessionPublic, TutorTurnPublic } from '../../types/Tutor'
 import { Tutor } from './Tutor'
+import { deferred } from '../../test/deferred'
 
 vi.mock('../../services/courseApi', () => ({ getCourses: vi.fn(), getWeeks: vi.fn() }))
 vi.mock('../../services/tutorApi', () => ({
@@ -356,5 +357,52 @@ describe('Tutor page: turns written by a language model', () => {
 
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(screen.getByRole('status')).toHaveTextContent('Made on this server instead.')
+  })
+})
+
+describe('Tutor page: a hint that arrives late', () => {
+  it('is not shown under the next question, which can still ask for its own', async () => {
+    const user = userEvent.setup({ delay: null })
+    const first = turn(0)
+    createTutorSession.mockResolvedValue(session([first]))
+    submitTutorAnswer.mockResolvedValue(
+      answerResponse(session([{ ...first, student_answer: 'A', is_correct: true }, turn(1)], { questions_asked: 1 })),
+    )
+    const slow = deferred<{ hint: string }>()
+    getTutorHint.mockReturnValue(slow.promise)
+    await startSession(user)
+
+    await user.click(await screen.findByRole('button', { name: 'Get a hint' }))
+    await user.click(screen.getByRole('button', { name: /alpha0/ }))
+    await user.click(screen.getByRole('button', { name: 'Submit answer' }))
+    await user.click(await screen.findByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('button', { name: 'Get a hint' })).toBeEnabled()
+
+    await act(async () => slow.resolve({ hint: 'hint for the first question' }))
+
+    expect(screen.queryByText(/hint for the first question/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Get a hint' })).toBeEnabled()
+  })
+})
+
+describe('Tutor page: a hint that fails late', () => {
+  it('does not put its error on the next question', async () => {
+    const user = userEvent.setup({ delay: null })
+    const first = turn(0)
+    createTutorSession.mockResolvedValue(session([first]))
+    submitTutorAnswer.mockResolvedValue(
+      answerResponse(session([{ ...first, student_answer: 'A', is_correct: true }, turn(1)], { questions_asked: 1 })),
+    )
+    let fail!: (reason: Error) => void
+    getTutorHint.mockReturnValue(new Promise((_, reject) => (fail = reject)))
+    await startSession(user)
+
+    await user.click(await screen.findByRole('button', { name: 'Get a hint' }))
+    await user.click(screen.getByRole('button', { name: /alpha0/ }))
+    await user.click(screen.getByRole('button', { name: 'Submit answer' }))
+    await user.click(await screen.findByRole('button', { name: 'Continue' }))
+    await act(async () => fail(new Error('offline')))
+
+    expect(screen.queryByText('Could not get a hint for this question.')).not.toBeInTheDocument()
   })
 })

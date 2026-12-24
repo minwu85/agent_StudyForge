@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isRepeatClick } from '../../lib/clicks'
 import { getCourses, getWeeks } from '../../services/courseApi'
 import { deleteDocument, getDocuments, searchDocuments, uploadDocument } from '../../services/documentApi'
 import type { CoursePublic, WeekSummary } from '../../types/Course'
@@ -20,6 +21,9 @@ export function Documents() {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [asking, setAsking] = useState<number | null>(null) // the document being asked about
+  const [kept, setKept] = useState<number | null>(null) // kept after being asked: focus goes back
+  const [deleting, setDeleting] = useState(false)
 
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
@@ -61,11 +65,20 @@ export function Documents() {
     }
   }
 
-  async function handleDelete(documentId: number) {
+  async function handleDelete(doc: DocumentPublic) {
     if (!course) return
-    await deleteDocument(documentId)
-    loadDocuments(course.id)
-    setResults(null)
+    setDeleting(true)
+    setError(null)
+    try {
+      await deleteDocument(doc.id)
+      setAsking(null)
+      loadDocuments(course.id)
+      setResults(null)
+    } catch {
+      setError(`Could not delete ${doc.filename}. Try again.`)
+    } finally {
+      setDeleting(false)
+    }
   }
 
   async function handleSearch(e: React.FormEvent) {
@@ -89,7 +102,11 @@ export function Documents() {
         <PageHeader path="/documents" title="Documents" />
         {course && <p className="text-sm text-stone-500 mb-6">{course.name}</p>}
 
-        {error && <p className="mb-4 text-red-600 text-sm">{error}</p>}
+        {error && (
+          <p role="alert" className="mb-4 text-red-600 text-sm">
+            {error}
+          </p>
+        )}
 
         <form onSubmit={handleUpload} className="rounded-lg border border-stone-200 bg-white p-5 space-y-4">
           <div>
@@ -132,7 +149,7 @@ export function Documents() {
           {documents.map((doc) => (
             <div
               key={doc.id}
-              className="flex items-center justify-between rounded-lg border border-stone-200 bg-white px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-4 py-3"
             >
               <div>
                 <p className="font-medium text-stone-900 text-sm">{doc.filename}</p>
@@ -149,10 +166,47 @@ export function Documents() {
               </div>
               <div className="flex items-center gap-3">
                 <span className={`rounded px-2 py-1 text-xs font-medium ${STATUS_STYLES[doc.status]}`}>{doc.status}</span>
-                <button onClick={() => handleDelete(doc.id)} className="text-xs text-stone-500 hover:text-red-600">
-                  Delete
-                </button>
+                {asking !== doc.id && (
+                  <button
+                    autoFocus={kept === doc.id}
+                    onClick={() => {
+                      setKept(null)
+                      setAsking(doc.id)
+                    }}
+                    aria-label={`Delete ${doc.filename}`}
+                    className="text-xs text-stone-500 hover:text-red-600"
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
+              {asking === doc.id && (
+                <div
+                  role="alertdialog"
+                  aria-label={`Delete ${doc.filename}?`}
+                  className="motion-pop flex w-full flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2"
+                >
+                  <p className="text-sm text-red-700">Delete this document? This cannot be undone.</p>
+                  <button
+                    onClick={(e) => !isRepeatClick(e) && void handleDelete(doc)}
+                    disabled={deleting}
+                    className="rounded-md bg-red-800 px-3 py-1 text-xs font-semibold text-white hover:bg-red-900 disabled:opacity-50"
+                  >
+                    Yes, delete
+                  </button>
+                  <button
+                    autoFocus
+                    onClick={(e) => {
+                      if (isRepeatClick(e)) return
+                      setAsking(null)
+                      setKept(doc.id)
+                    }}
+                    className="rounded-md border border-stone-300 bg-white px-3 py-1 text-xs font-medium hover:bg-stone-50"
+                  >
+                    Keep it
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

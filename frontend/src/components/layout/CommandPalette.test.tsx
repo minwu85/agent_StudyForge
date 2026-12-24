@@ -191,3 +191,26 @@ describe('navigation helpers', () => {
     expect(titleFor(path)).toBe(title)
   })
 })
+
+describe('CommandPalette: clicking its blank space', () => {
+  it('keeps focus in the dialog, so Escape still closes it', async () => {
+    const user = userEvent.setup()
+    const { onClose } = renderPalette()
+
+    await user.click(screen.getByText('Esc'))
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+    await user.keyboard('{Escape}')
+
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('keeps Shift+Tab inside from there', async () => {
+    const user = userEvent.setup()
+    renderPalette()
+
+    await user.click(screen.getByText('Esc'))
+    await user.tab({ shift: true })
+
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+  })
+})

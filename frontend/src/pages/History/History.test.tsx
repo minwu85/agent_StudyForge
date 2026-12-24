@@ -1,12 +1,13 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, Link } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as csv from '../../lib/csv'
 import * as dashboardApi from '../../services/dashboardApi'
 import * as quizApi from '../../services/quizApi'
 import type { QuizHistoryItem, QuizHistoryResponse } from '../../types/Dashboard'
 import { History } from './History'
+import { deferred } from '../../test/deferred'
 
 vi.mock('../../services/dashboardApi', () => ({ getHistory: vi.fn() }))
 vi.mock('../../services/quizApi', () => ({
@@ -861,5 +862,100 @@ describe('an empty list when everything is archived', () => {
     await user.selectOptions(screen.getByLabelText('Archive'), 'only')
     expect(await screen.findByText('No quizzes match these filters.')).toBeInTheDocument()
     expect(screen.queryByText(/Choose “Archived”/)).not.toBeInTheDocument()
+  })
+})
+
+describe('History page: leaving and repeated clicks', () => {
+  it('does not pull you back to a retake that arrives after you have gone', async () => {
+    const user = userEvent.setup({ delay: null })
+    const slow = deferred<never>()
+    retakeQuiz.mockReturnValue(slow.promise)
+    render(
+      <MemoryRouter initialEntries={['/history']}>
+        <Link to="/elsewhere">leave</Link>
+        <Routes>
+          <Route path="/history" element={<History />} />
+          <Route path="/quiz/:quizId" element={<p>Exam page</p>} />
+          <Route path="/elsewhere" element={<p>Elsewhere</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await user.click((await screen.findAllByRole('button', { name: 'Retake' }))[0])
+    await user.click(screen.getByRole('link', { name: 'leave' }))
+    await act(async () => slow.resolve({ id: 88 } as never))
+
+    expect(screen.getByText('Elsewhere')).toBeInTheDocument()
+  })
+
+  it('puts focus on "Keep it" when asking, and back on "Delete" when kept', async () => {
+    const user = userEvent.setup({ delay: null })
+    renderPage()
+    const first = (await screen.findAllByRole('listitem'))[0]
+
+    await user.click(within(first).getByRole('button', { name: 'Delete' }))
+    expect(within(first).getByRole('button', { name: 'Keep it' })).toHaveFocus()
+
+    await user.click(within(first).getByRole('button', { name: 'Keep it' }))
+    expect(within(first).getByRole('button', { name: 'Delete' })).toHaveFocus()
+  })
+
+  it('ignores the second click of a double click on "Yes, delete"', async () => {
+    const user = userEvent.setup({ delay: null })
+    deleteQuiz.mockReset().mockResolvedValue(undefined as never)
+    renderPage()
+    const first = (await screen.findAllByRole('listitem'))[0]
+    await user.click(within(first).getByRole('button', { name: 'Delete' }))
+
+    fireEvent.click(within(first).getByRole('button', { name: 'Yes, delete' }), { detail: 2 })
+    fireEvent.click(within(first).getByRole('button', { name: 'Keep it' }), { detail: 2 })
+
+    expect(deleteQuiz).not.toHaveBeenCalled()
+    expect(within(first).getByRole('alertdialog')).toBeInTheDocument()
+  })
+
+  it('does the same for deleting several: safe button focused, repeated click ignored, focus given back', async () => {
+    const user = userEvent.setup({ delay: null })
+    renderPage()
+    await user.click(await screen.findByLabelText('Select all on this page'))
+
+    await user.click(screen.getByRole('button', { name: 'Delete selected' }))
+    expect(screen.getByRole('button', { name: 'Keep them' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }), { detail: 2 })
+    fireEvent.click(screen.getByRole('button', { name: 'Keep them' }), { detail: 2 })
+    expect(bulkQuizzes).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Keep them' }))
+    expect(screen.getByRole('button', { name: 'Delete selected' })).toHaveFocus()
+  })
+})
+
+describe('History page: confirming from the keyboard', () => {
+  it('deletes when "Yes, delete" is pressed with a key, which counts no clicks', async () => {
+    const user = userEvent.setup({ delay: null })
+    deleteQuiz.mockReset().mockResolvedValue(undefined as never)
+    renderPage()
+    const first = (await screen.findAllByRole('listitem'))[0]
+    await user.click(within(first).getByRole('button', { name: 'Delete' }))
+
+    await user.tab({ shift: true })
+    expect(within(first).getByRole('button', { name: 'Yes, delete' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    expect(deleteQuiz).toHaveBeenCalledExactlyOnceWith(2)
+  })
+
+  it('does not take focus back again when the selection bar next appears', async () => {
+    const user = userEvent.setup({ delay: null })
+    renderPage()
+    const all = await screen.findByLabelText('Select all on this page')
+    await user.click(all)
+    await user.click(screen.getByRole('button', { name: 'Delete selected' }))
+    await user.click(screen.getByRole('button', { name: 'Keep them' }))
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+
+    await user.click(all)
+
+    expect(all).toHaveFocus()
   })
 })

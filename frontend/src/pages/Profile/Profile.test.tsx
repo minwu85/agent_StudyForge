@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -8,6 +8,7 @@ import * as authApi from '../../services/authApi'
 import type { User } from '../../types/Auth'
 import { UserMenu } from '../../components/layout/UserMenu'
 import { Profile } from './Profile'
+import { deferred } from '../../test/deferred'
 
 vi.mock('../../services/authApi', () => ({
   getMe: vi.fn(),
@@ -240,5 +241,44 @@ describe('Profile page: sign out everywhere', () => {
 
     expect(await within(card).findByRole('alert')).toHaveTextContent(/Could not sign out/)
     expect(screen.queryByText('login page')).not.toBeInTheDocument()
+  })
+})
+
+describe('Profile page: signing out everywhere', () => {
+  const ask = async () => {
+    const user = userEvent.setup({ delay: null })
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Sign out everywhere' }))
+    return user
+  }
+
+  it('focuses the safe button and gives focus back on cancel', async () => {
+    const user = await ask()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByRole('button', { name: 'Sign out everywhere' })).toHaveFocus()
+  })
+
+  it('ignores the second click of a double click', async () => {
+    await ask()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, sign out everywhere' }), { detail: 2 })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }), { detail: 2 })
+
+    expect(logoutAll).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Yes, sign out everywhere' })).toBeInTheDocument()
+  })
+
+  it('sends one request however often it is pressed', async () => {
+    const slow = deferred<number>()
+    logoutAll.mockReturnValue(slow.promise)
+    const user = await ask()
+
+    await user.click(screen.getByRole('button', { name: 'Yes, sign out everywhere' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, sign out everywhere' }))
+
+    expect(logoutAll).toHaveBeenCalledTimes(1)
   })
 })

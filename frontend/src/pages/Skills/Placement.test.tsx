@@ -1,12 +1,13 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, type AxiosResponse } from 'axios'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, Link } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as skillApi from '../../services/skillApi'
 import { running } from '../../test/skillData'
 import type { PlacementState } from '../../types/Skill'
 import { Placement } from './Placement'
+import { deferred } from '../../test/deferred'
 
 vi.mock('../../services/skillApi', () => ({
   startPlacement: vi.fn(),
@@ -291,5 +292,29 @@ describe('Placement: the result', () => {
     expect(screen.queryByRole('region', { name: 'Placement question' })).not.toBeInTheDocument()
     expect(within(result).getByRole('link', { name: 'See my levels' })).toHaveAttribute('href', '/skills')
     expect(within(result).getByRole('link', { name: 'Start a quiz' })).toHaveAttribute('href', '/quiz/setup')
+  })
+})
+
+describe('Placement: leaving while it waits', () => {
+  it('does not send you home if you have already gone somewhere else', async () => {
+    const user = userEvent.setup({ delay: null })
+    const slow = deferred<{ status: 'skipped'; run_id: null }>()
+    skipPlacement.mockReturnValue(slow.promise)
+    render(
+      <MemoryRouter initialEntries={['/skills/placement']}>
+        <Link to="/elsewhere">leave</Link>
+        <Routes>
+          <Route path="/skills/placement" element={<Placement />} />
+          <Route path="/" element={<p>Home page</p>} />
+          <Route path="/elsewhere" element={<p>Elsewhere</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Skip it' }))
+    await user.click(screen.getByRole('link', { name: 'leave' }))
+    await act(async () => slow.resolve({ status: 'skipped', run_id: null }))
+
+    expect(screen.getByText('Elsewhere')).toBeInTheDocument()
   })
 })

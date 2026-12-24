@@ -1,10 +1,11 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, Link } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as quizApi from '../../services/quizApi'
 import type { QuizPublic } from '../../types/Quiz'
 import { Quiz } from './Quiz'
+import { deferred } from '../../test/deferred'
 
 vi.mock('../../services/quizApi', () => ({ getQuiz: vi.fn(), submitQuiz: vi.fn() }))
 
@@ -140,14 +141,16 @@ describe('Quiz page', () => {
     expect(screen.getByText('Third question?')).toBeInTheDocument()
   })
 
-  it('hands in straight away, with no panel, when everything is answered and nothing is flagged', async () => {
+  it('asks before handing in even when everything is answered and nothing is flagged', async () => {
     const user = userEvent.setup()
     renderQuiz()
-    await screen.findByText('First question?')
+    await screen.findByText(/Question 1 of/)
 
     await user.keyboard('a{ArrowRight}b{ArrowRight}c')
     await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
 
+    expect(submitQuiz).not.toHaveBeenCalled()
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Submit now' }))
     expect(await screen.findByText('Results page')).toBeInTheDocument()
     expect(submitQuiz).toHaveBeenCalledTimes(1)
   })
@@ -387,5 +390,89 @@ describe('Quiz keyboard shortcuts and progress', () => {
     } finally {
       box.remove()
     }
+  })
+})
+
+describe('Quiz page: quick and unusual use', () => {
+  it('is not handed in by a double click that runs from "Next" into "Submit Exam"', async () => {
+    const user = userEvent.setup()
+    renderQuiz()
+    await screen.findByText(/Question 1 of/)
+    await user.keyboard('a{ArrowRight}b{ArrowRight}c{ArrowLeft}')
+
+    await user.dblClick(screen.getByRole('button', { name: 'Next' }))
+
+    expect(submitQuiz).not.toHaveBeenCalled()
+  })
+
+  it('ignores a repeated click on the panel\'s own submit button', async () => {
+    const user = userEvent.setup()
+    renderQuiz()
+    await screen.findByText(/Question 1 of/)
+    await user.click(screen.getByRole('button', { name: 'Review & submit' }))
+    const submit = within(screen.getByRole('dialog')).getByRole('button', { name: /^Submit/ })
+
+    fireEvent.click(submit, { detail: 2 })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Back to exam' }), { detail: 2 })
+    expect(submitQuiz).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    fireEvent.click(submit, { detail: 1 })
+    expect(submitQuiz).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['a dialog', () => <div role="dialog" aria-modal="true" />],
+    ['a menu', () => <div role="menu" />],
+  ])('takes no shortcuts while %s is open over it', async (_, cover) => {
+    const user = userEvent.setup()
+    const over = cover()
+    const exam = (
+      <MemoryRouter initialEntries={['/quiz/7']}>
+        <Routes>
+          <Route path="/quiz/:quizId" element={<Quiz />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    const { rerender } = render(<>{exam}{over}</>)
+    await screen.findByText(/Question 1 of/)
+
+    await user.keyboard('af{ArrowRight}')
+    expect(screen.getByText(/Question 1 of 3/)).toHaveTextContent('0 answered')
+    expect(screen.getByText(/Question 1 of 3/)).not.toHaveTextContent('flagged')
+
+    rerender(<>{exam}</>)
+    await user.keyboard('a')
+    expect(screen.getByText(/Question 1 of 3/)).toHaveTextContent('1 answered')
+  })
+
+  it.each([
+    ['handing in', 'completed' as const],
+    ['loading', 'loading' as const],
+  ])('does not send you to the results if you left while it was %s', async (_, when) => {
+    const user = userEvent.setup()
+    const slow = deferred<ReturnType<typeof makeQuiz>>()
+    if (when === 'loading') getQuiz.mockReturnValue(slow.promise)
+    else submitQuiz.mockReturnValue(slow.promise)
+    render(
+      <MemoryRouter initialEntries={['/quiz/7']}>
+        <Link to="/elsewhere">leave</Link>
+        <Routes>
+          <Route path="/quiz/:quizId" element={<Quiz />} />
+          <Route path="/results/:quizId" element={<p>Results page</p>} />
+          <Route path="/elsewhere" element={<p>Elsewhere</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    if (when !== 'loading') {
+      await screen.findByText(/Question 1 of/)
+      await user.click(screen.getByRole('button', { name: 'Review & submit' }))
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Submit/ }))
+    }
+    await user.click(screen.getByRole('link', { name: 'leave' }))
+    await act(async () => slow.resolve(makeQuiz({ status: 'completed' })))
+
+    expect(screen.getByText('Elsewhere')).toBeInTheDocument()
   })
 })

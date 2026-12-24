@@ -1,6 +1,6 @@
 import { Menu, Moon, Search, Sun } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { useTheme } from '../../hooks/useTheme'
 import type { Theme } from '../../lib/theme'
 import { LeafDecoration } from '../common/LeafDecoration'
@@ -99,6 +99,15 @@ function Shell() {
   const { theme, toggle: toggleTheme } = useTheme()
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+
+  // A new page starts at the top. Going back leaves the position to the browser.
+  const navigationType = useNavigationType()
+  const lastPath = useRef(pathname)
+  useEffect(() => {
+    if (lastPath.current === pathname) return
+    lastPath.current = pathname
+    if (navigationType !== 'POP') window.scrollTo(0, 0)
+  }, [pathname, navigationType])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

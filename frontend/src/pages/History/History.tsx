@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Download, Search } from 'lucide-react'
+import { isRepeatClick } from '../../lib/clicks'
+import { usePageNavigate } from '../../hooks/usePageNavigate'
 import { downloadTextFile, historyToCsv } from '../../lib/csv'
 import { messageFrom } from '../../lib/apiError'
 import { useDebounced } from '../../lib/useDebounced'
@@ -60,8 +62,9 @@ export function History() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
+  const [keptSelected, setKeptSelected] = useState(false) // focus goes back to "Delete selected"
   const moreToken = useRef(0)
-  const navigate = useNavigate()
+  const navigate = usePageNavigate()
   const q = useDebounced(search.trim())
 
   // One key per combination of filters. A page of results is only ever shown for the key it was fetched for, so a
@@ -387,27 +390,37 @@ export function History() {
         >
           <p className="mr-2 text-sm font-medium text-stone-800">{selectedIds.length} selected</p>
           {confirmBulkDelete ? (
-            <>
+            // Keyed, so React never turns one of these buttons into one of the other set under the pointer or focus.
+            <Fragment key="confirm">
               <span className="text-sm text-red-700">
                 Delete {selectedIds.length === 1 ? 'this quiz' : `these ${selectedIds.length} quizzes`}? This cannot be
                 undone.
               </span>
               <button
-                onClick={() => bulk('delete', selectedIds)}
+                onClick={(e) => {
+                  if (isRepeatClick(e)) return
+                  setKeptSelected(false)
+                  void bulk('delete', selectedIds)
+                }}
                 disabled={working}
                 className="rounded-md bg-red-800 px-3 py-1 text-xs font-semibold text-white hover:bg-red-900 disabled:opacity-50"
               >
                 Yes, delete
               </button>
               <button
-                onClick={() => setConfirmBulkDelete(false)}
+                autoFocus
+                onClick={(e) => {
+                  if (isRepeatClick(e)) return
+                  setConfirmBulkDelete(false)
+                  setKeptSelected(true)
+                }}
                 className="rounded-md border border-stone-300 px-3 py-1 text-xs font-medium hover:bg-stone-50"
               >
                 Keep them
               </button>
-            </>
+            </Fragment>
           ) : (
-            <>
+            <Fragment key="actions">
               {archived !== 'only' && (
                 <button
                   onClick={() => bulk('archive', selectedIds)}
@@ -427,6 +440,8 @@ export function History() {
                 </button>
               )}
               <button
+                autoFocus={keptSelected}
+                onBlur={() => setKeptSelected(false)} // only the return from the question: never again later
                 onClick={() => setConfirmBulkDelete(true)}
                 disabled={working}
                 className="rounded-md border border-red-300 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
@@ -439,7 +454,7 @@ export function History() {
               >
                 Clear selection
               </button>
-            </>
+            </Fragment>
           )}
         </div>
       )}

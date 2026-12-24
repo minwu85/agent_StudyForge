@@ -58,6 +58,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
+        tabIndex={-1}
         className="motion-pop w-full max-w-lg overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl"
         onKeyDown={onKeyDown}
       >

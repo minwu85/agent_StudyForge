@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { isRepeatClick } from '../../lib/clicks'
 import { trapTab } from '../../lib/focusTrap'
 
 export interface ReviewItem {
@@ -54,11 +55,17 @@ export function ReviewPanel({
   )
 
   return (
-    <div className="motion-fade fixed inset-0 z-40 flex items-center justify-center bg-stone-900/40 px-4">
+    <div
+      className="motion-fade fixed inset-0 z-40 flex items-center justify-center bg-stone-900/40 px-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) e.preventDefault() // a click on the dimmed page must not take focus away
+      }}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Review your answers"
+        tabIndex={-1}
         onKeyDown={(e) => {
           trapTab(e, e.currentTarget)
           if (e.key === 'Escape') {
@@ -83,13 +90,13 @@ export function ReviewPanel({
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button
             ref={backRef}
-            onClick={onBack}
+            onClick={(e) => !isRepeatClick(e) && onBack()}
             className="rounded-md border border-stone-300 px-4 py-2 text-sm font-medium hover:bg-stone-50"
           >
             Back to exam
           </button>
           <button
-            onClick={onSubmit}
+            onClick={(e) => !isRepeatClick(e) && onSubmit()}
             disabled={submitting}
             className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
           >

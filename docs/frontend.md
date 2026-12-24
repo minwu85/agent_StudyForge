@@ -59,6 +59,20 @@ Rules, checked by `test/motion.test.ts`:
 - Keyframes use `transform`, `opacity` and `stroke-dashoffset` only, and nothing runs longer than 700 ms.
 - Dialogs close at once; there are no closing animations.
 
+## Interaction rules (0.23.1)
+
+Follow these when adding a page or a dialog.
+
+- **After waiting for the server, navigate with `usePageNavigate`,** not `useNavigate`: it does nothing once the page has
+  been left, so a slow answer cannot pull someone back.
+- **Tie a late answer to what asked for it** (the Tutor's hint is dropped if the question has changed).
+- **A question before something hard to undo:** focus the safe button, give focus back to the button that asked when it
+  is kept, and make both answers ignore a repeated click (`lib/clicks.ts`), because the second click of a double click
+  lands on whatever appeared. Key the two sets of buttons so React never turns one into the other.
+- **Dialogs** carry `tabIndex={-1}`, so a click on their blank space keeps focus, and Escape, inside.
+- **Window-wide shortcuts** do nothing while a dialog or menu is open (the exam checks for one).
+- **A new page starts at the top** (`Layout.tsx`); going back keeps the browser's position.
+
 ## Pages
 
 ```text

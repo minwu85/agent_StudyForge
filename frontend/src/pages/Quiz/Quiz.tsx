@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
+import { usePageNavigate } from '../../hooks/usePageNavigate'
 import { ReviewPanel } from '../../components/quiz/ReviewPanel'
 import { formatSeconds, useTimer } from '../../hooks/useTimer'
 import { getQuiz, submitQuiz } from '../../services/quizApi'
@@ -8,7 +9,7 @@ import type { QuizPublic } from '../../types/Quiz'
 
 export function Quiz() {
   const { quizId } = useParams<{ quizId: string }>()
-  const navigate = useNavigate()
+  const navigate = usePageNavigate()
 
   const [quiz, setQuiz] = useState<QuizPublic | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -66,12 +67,13 @@ export function Quiz() {
   const lastIndex = questions.length - 1
 
   // Keyboard shortcuts: A-D answer, left/right move, F flags. They never fire while typing in a field,
-  // together with Ctrl/Cmd/Alt (so browser and screen-reader shortcuts keep working), or while the review
-  // panel is open (it is a dialog, and a stray letter must not change an answer behind it).
+  // together with Ctrl/Cmd/Alt (so browser and screen-reader shortcuts keep working), or while a dialog or menu
+  // is open (the review panel, the search box, a menu): a stray letter must not change an answer behind it.
   useEffect(() => {
-    if (currentId === undefined || reviewing) return
+    if (currentId === undefined) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (document.querySelector('[aria-modal="true"], [role="menu"]')) return
       const target = e.target as HTMLElement | null
       if (target && (target.isContentEditable || ['TEXTAREA', 'SELECT'].includes(target.tagName))) return
       if (target?.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'radio') return
@@ -97,7 +99,7 @@ export function Quiz() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [currentId, lastIndex, reviewing])
+  }, [currentId, lastIndex])
 
   if (loadError) return <p className="text-red-600">{loadError}</p>
   if (!quiz || !current) return <p className="text-stone-500">Loading quiz…</p>
@@ -120,12 +122,6 @@ export function Quiz() {
     answered: answers[qq.question.id] !== undefined,
     flagged: flagged.has(qq.question.id),
   }))
-
-  // Hand in straight away only when there is nothing to double-check.
-  const requestSubmit = () => {
-    if (answeredCount < questions.length || flagged.size > 0) setReviewing(true)
-    else void handleSubmit()
-  }
 
   const options: [AnswerOption, string][] = [
     ['A', current.question.option_a],
@@ -267,8 +263,9 @@ export function Quiz() {
             Next
           </button>
         ) : (
+          /* Opens the panel rather than handing in: this button appears where "Next" was, under a clicking finger. */
           <button
-            onClick={requestSubmit}
+            onClick={() => setReviewing(true)}
             disabled={submitting}
             className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
           >

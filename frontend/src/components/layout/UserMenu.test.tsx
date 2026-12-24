@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -120,5 +120,36 @@ describe('UserMenu', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out')
     expect(screen.getByRole('menu')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+})
+
+describe('UserMenu: when focus moves away', () => {
+  it('closes, so nothing is left open under a dialog or behind the page', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <UserMenu />
+          <input aria-label="somewhere else" />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+    await user.click(await accountButton())
+
+    act(() => screen.getByLabelText('somewhere else').focus())
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('stays open while focus is inside it, and when a click lands on its plain text', async () => {
+    const user = userEvent.setup()
+    renderMenu()
+    await user.click(await accountButton())
+
+    await user.tab()
+    expect(screen.getByRole('menuitem', { name: 'Profile' })).toHaveFocus()
+    await user.click(screen.getByText('ana@example.com'))
+
+    expect(screen.getByRole('menu')).toBeInTheDocument()
   })
 })

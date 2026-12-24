@@ -58,7 +58,15 @@ export function UserMenu() {
   }
 
   return (
-    <div ref={wrapper} className="relative">
+    <div
+      ref={wrapper}
+      className="relative"
+      // Focus going elsewhere closes the menu, so it is never left open under the search box. A click on the menu's
+      // own plain text moves focus nowhere (no related target) and keeps it.
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
+      }}
+    >
       <button
         ref={button}
         onClick={() => setOpen((o) => !o)}

@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../../auth/AuthProvider'
 import { Layout } from './Layout'
@@ -262,5 +262,45 @@ describe('Layout page changes', () => {
 
     await user.click(screen.getByRole('link', { name: 'other page' }))
     expect(page()).not.toBe(first)
+  })
+})
+
+describe('Layout: where a new page starts', () => {
+  it('scrolls to the top on a new page, but not on back or when only the query changes', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    const user = userEvent.setup({ delay: null })
+    function Page() {
+      const navigate = useNavigate()
+      return (
+        <>
+          <Link to="/tutor">other page</Link>
+          <Link to="?week=2">same page</Link>
+          <button onClick={() => void navigate(-1)}>go back</button>
+        </>
+      )
+    }
+    render(
+      <MemoryRouter initialEntries={['/study']}>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="*" element={<Page />} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+    expect(scrollTo).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('link', { name: 'other page' }))
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0)
+
+    await user.click(screen.getByRole('link', { name: 'same page' }))
+    await user.click(screen.getByRole('button', { name: 'go back' }))
+    await user.click(screen.getByRole('button', { name: 'go back' }))
+    // Still not after going back and then changing only the query, which is a new entry on the same page.
+    await user.click(screen.getByRole('link', { name: 'same page' }))
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    scrollTo.mockRestore()
   })
 })

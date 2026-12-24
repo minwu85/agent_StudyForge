@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isRepeatClick } from '../../lib/clicks'
 import { formatDate } from '../../lib/format'
 import type { AdminUser, AdminUserChange } from '../../types/Admin'
 
@@ -24,11 +25,13 @@ export function AccountRow({
   onChange: (change: AdminUserChange) => void
 }) {
   const [asking, setAsking] = useState<Asking>(null)
+  const [kept, setKept] = useState<Asking>(null) // cancelled: focus goes back to the button that asked
   const owner = account.role === 'admin'
   const name = account.display_name
 
   const confirm = (change: AdminUserChange) => {
     setAsking(null)
+    setKept(null)
     onChange(change)
   }
 
@@ -75,26 +78,36 @@ export function AccountRow({
 
       {asking ? (
         <div
+          key="confirm"
           role="alertdialog"
           aria-label={asking === 'demote' ? `Make ${name} a member?` : `Turn off ${name}?`}
           className="motion-pop mt-3 flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2"
         >
           <p className="text-sm text-red-700">{question}</p>
           <button
-            onClick={() => confirm(asking === 'demote' ? { role: 'user' } : { is_active: false })}
+            onClick={(e) => !isRepeatClick(e) && confirm(asking === 'demote' ? { role: 'user' } : { is_active: false })}
             disabled={busy}
             className="rounded-md bg-red-800 px-3 py-1 text-xs font-semibold text-white hover:bg-red-900 disabled:opacity-50"
           >
             {asking === 'demote' ? 'Yes, make member' : 'Yes, turn off'}
           </button>
-          <button onClick={() => setAsking(null)} className={BUTTON}>
+          <button
+            autoFocus
+            onClick={(e) => {
+              if (isRepeatClick(e)) return
+              setKept(asking)
+              setAsking(null)
+            }}
+            className={BUTTON}
+          >
             Cancel
           </button>
         </div>
       ) : (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div key="actions" className="mt-3 flex flex-wrap gap-2">
           {owner ? (
             <button
+              autoFocus={kept === 'demote'}
               onClick={() => setAsking('demote')}
               disabled={busy}
               aria-label={`Make ${name} a member`}
@@ -114,6 +127,7 @@ export function AccountRow({
           )}
           {account.is_active ? (
             <button
+              autoFocus={kept === 'off'}
               onClick={() => setAsking('off')}
               disabled={busy}
               aria-label={`Turn off ${name}`}

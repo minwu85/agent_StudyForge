@@ -1,6 +1,7 @@
 import { Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { usePageNavigate } from '../../hooks/usePageNavigate'
 import { getCourses, getWeeks } from '../../services/courseApi'
 import { createQuiz, generateQuestions, getTopics } from '../../services/quizApi'
 import type { CoursePublic, WeekSummary } from '../../types/Course'
@@ -13,7 +14,7 @@ const GENERATE_DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard']
 const VALID_DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard']
 
 export function QuizSetup() {
-  const navigate = useNavigate()
+  const navigate = usePageNavigate()
   const [searchParams] = useSearchParams()
   const [course, setCourse] = useState<CoursePublic | null>(null)
   const [weeks, setWeeks] = useState<WeekSummary[]>([])
