@@ -1662,7 +1662,7 @@ plan arrive (the cards do not move). Not checked: PostgreSQL (still blocked), an
 
 ## 0.24.1 Text the server cannot store
 
-**Status:** planned 2026-12-25.
+**Status:** done. Planned and built 2026-12-25.
 
 **What:** fix the 500 noted under `0.24.0`. JSON can carry half of a surrogate pair (half an emoji), which cannot be
 encoded as UTF-8, so the database (or the search tokenizer) raises when it gets there.
@@ -1682,6 +1682,24 @@ wrong: it skipped the test database fixture and only showed that PostgreSQL is n
 
 **Tests planned (failing first):** every JSON route refuses both characters, walked from the application so a new route
 is covered; object keys and nested values; a whole emoji and ordinary text still pass; a rejected request changes nothing.
+
+### Problems
+1. The first probe for other fields ran against the real database settings, not the test database, so its crashes were
+   connection errors. The second shared one session across requests. Only the run on the test fixtures counts.
+2. The tests were written with the fix close behind and not watched failing first. Afterwards the fix was taken out:
+   55 of the 65 tests of that run failed.
+3. One injected bug first survived: nothing sent an unreadable body to a route that reads no body.
+
+### Solutions
+`app/api/text_guard.py`, registered once on the application. A test was added for the unreadable body.
+
+**Checks:** 10 injected bugs, all caught. Full backend suite on a clean checkout: 1055 passed. The frontend has not
+changed since `v0.24.0` (867 passed there), so it was not run again. Not checked: PostgreSQL (still blocked), and a
+running server with a browser (no screen changed; the tests drive the application itself).
+
+### Next steps
+- `0.25.0` message centre.
+- Text taken out of an uploaded PDF was not checked for the same characters.
 
 
 ---

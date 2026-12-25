@@ -890,6 +890,9 @@ frontend never computes or trusts a score itself.
 
 ## API
 
+Text with half of a surrogate pair (half an emoji) or a NUL cannot be stored. Any request with a JSON body that holds
+either is refused with `422` and a plain sentence, checked once for every route (`app/api/text_guard.py`, 0.24.1).
+
 | Method | Path                          | Purpose                                              |
 | ------ | ----------------------------- | ----------------------------------------------------- |
 | GET    | `/api/health`                 | Liveness check                                        |
