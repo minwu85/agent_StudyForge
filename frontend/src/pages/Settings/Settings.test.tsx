@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -213,5 +213,34 @@ describe('Settings inside the app shell', () => {
     await user.click(radio('Light'))
     expect(screen.getAllByRole('button', { name: 'Switch to dark mode' })).toHaveLength(2)
     expect(appliedTheme()).toBe('light')
+  })
+})
+
+describe('Settings page: the reset question', () => {
+  const ask = async () => {
+    const user = userEvent.setup()
+    window.localStorage.setItem(GOAL_KEY, '4')
+    renderSettings()
+    await user.click(screen.getByRole('button', { name: 'Reset my preferences' }))
+    return user
+  }
+
+  it('focuses the safe button, and gives focus back when cancelled', async () => {
+    const user = await ask()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByRole('button', { name: 'Reset my preferences' })).toHaveFocus()
+  })
+
+  it('ignores the second click of a double click on either answer', async () => {
+    await ask()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, reset' }), { detail: 2 })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }), { detail: 2 })
+
+    expect(window.localStorage.getItem(GOAL_KEY)).toBe('4')
+    expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 })

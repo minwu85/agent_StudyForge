@@ -1,6 +1,7 @@
 import { Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTheme } from '../../hooks/useTheme'
+import { isRepeatClick } from '../../lib/clicks'
 import { clampGoal, clearGoal, DEFAULT_GOAL, MAX_GOAL, MIN_GOAL, readGoal, writeGoal } from '../../lib/dailyGoal'
 import type { ThemeChoice } from '../../lib/theme'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -24,6 +25,7 @@ export function Settings() {
   const { choice, setChoice } = useTheme()
   const [goal, setGoal] = useState(readGoal)
   const [confirmingReset, setConfirmingReset] = useState(false)
+  const [kept, setKept] = useState(false) // cancelled: focus goes back to the button that asked
 
   const changeGoal = (delta: number) => {
     const next = clampGoal(goal + delta)
@@ -36,6 +38,7 @@ export function Settings() {
     clearGoal()
     setGoal(DEFAULT_GOAL)
     setConfirmingReset(false)
+    setKept(false)
   }
 
   return (
@@ -117,15 +120,23 @@ export function Settings() {
           {confirmingReset ? (
             <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
               <span>Reset your preferences?</span>
-              <button onClick={reset} className="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-900">
+              <button onClick={(e) => !isRepeatClick(e) && reset()} className="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-900">
                 Yes, reset
               </button>
-              <button onClick={() => setConfirmingReset(false)} className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50">
+              <button
+                autoFocus
+                onClick={(e) => {
+                  if (isRepeatClick(e)) return
+                  setConfirmingReset(false)
+                  setKept(true)
+                }}
+                className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50">
                 Cancel
               </button>
             </div>
           ) : (
             <button
+              autoFocus={kept}
               onClick={() => setConfirmingReset(true)}
               className="mt-3 rounded-md border border-stone-300 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
             >
