@@ -922,6 +922,8 @@ frontend never computes or trusts a score itself.
 | POST   | `/api/tutor/sessions/{id}/hint`   | Reveals a masked hint for the current unanswered turn                          |
 | GET    | `/api/progress`               | Completed-quiz count, average score, score-over-time trend, and accuracy by topic |
 | GET    | `/api/dashboard`              | Home page data: totals, streak, this week, material counts, the unfinished quiz, recent quizzes, a 14-day activity strip and one suggested next step |
+| GET    | `/api/preferences/dashboard`  | Your welcome note and which Home cards show in what order; the standard layout if nothing is saved (0.24.0) |
+| PUT    | `/api/preferences/dashboard`  | `{welcome_note, widgets: [{id, visible}]}`, both required; note up to 280 characters, known ids, no repeats (0.24.0). Migration `0008`: an existing database needs `alembic upgrade head` |
 | GET    | `/api/history`                | Your quizzes newest first, `?status=&topic=&q=&archived=exclude\|only\|include&limit=&offset=`, with `{total, items}`; items carry `title`, `display_title` (title, else topic, else "Mixed quiz") and `archived` (0.20.3) |
 | GET    | `/api/mistakes`               | Questions the student currently gets wrong, newest miss first, `?topic=`, with `{total, topics, items}` |
 | POST   | `/api/mistakes/practice`      | `{topic?, question_count?, time_limit_minutes?}` → a new quiz made from open mistakes (404 when there are none) |

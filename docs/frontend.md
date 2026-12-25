@@ -248,6 +248,13 @@ Home
                                the 14-day strip, material counts. If it fails the hero keeps "Start a New
                                Quiz" and the "Jump to" grid, and an amber alert appears (the page is never blank).
 
+Arranging Home (0.24.0)
+  → getDashboardPreferences()  GET /api/preferences/dashboard → welcome note (shown in the banner as text) and the cards
+        in order (lib/widgets.ts names them; small ones sit side by side). Cards appear once the numbers, the layout and
+        the levels have all answered or failed, so nothing rearranges. If the layout fails, the standard one shows and
+        there is no Customise button, so a save cannot overwrite the stored one.
+  Customise: CustomisePanel edits a copy; Move up/down and Show per card; one Save (PUT, both parts) or Cancel.
+
 Levels (0.21.1)
   → getSkills()               GET /api/skills   (useSkills; one load per page)
   Home: LevelUpNotice (unseen level-ups, once) and LevelPrompt (only while placement is "not started", no starting level is chosen

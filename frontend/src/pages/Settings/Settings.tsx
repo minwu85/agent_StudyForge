@@ -115,7 +115,7 @@ export function Settings() {
           <h2 className="text-sm font-semibold text-stone-700">Reset</h2>
           <p className="mt-1 text-xs text-stone-500">
             Puts the theme back to following your system and the daily goal back to {DEFAULT_GOAL}. Your quizzes,
-            mistakes and the AI answers switch are not touched.
+            mistakes, dashboard layout and the AI answers switch are not touched.
           </p>
           {confirmingReset ? (
             <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">

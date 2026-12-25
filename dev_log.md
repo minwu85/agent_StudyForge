@@ -1604,7 +1604,7 @@ the page showed the screen instead of handing in; "Hand in" gave the score and r
 
 ## 0.24.0 Personal dashboard
 
-**Status:** in progress. Planned 2026-12-25.
+**Status:** done. Planned and built 2026-12-25.
 
 **What:** write your own welcome note on Home; show, hide and reorder the Home widgets; saved on the account, so it
 follows you to another browser. Home also stops moving while it loads (left over from `0.23.1`).
@@ -1636,8 +1636,28 @@ customising is off, so a save cannot overwrite the stored one.
 **Tests planned:** reading and writing per person, validation, reconciling, the migration, then the Home page: order,
 hidden widgets, the editor, save and cancel, failures, and the note shown as plain text.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+1. Half of an emoji (a lone surrogate, only possible in a hand-made request) crashed the save with a 500.
+2. After Save, focus went back to the Customise button a tick late, because the redraw did not come from a click.
+3. Two injected bugs first survived: no stored value that was neither a list nor a string was tested, and one injection
+   was written so that it changed nothing.
+4. The injection runner hit its time limit in the middle of an injection, so it did not restore the file. The missing
+   line was put back; the runner checks every original is present once before it starts.
+
+### Solutions
+The note drops what the database cannot store. A layout effect moves focus in the same step as the redraw. A test was
+added and the bad injection rewritten.
+
+**Checks:** 45 injected bugs, all caught. In a browser on a demo database: moves kept focus and were announced; the
+saved note, order and hidden card survived a reload; the standard layout shows recent quizzes across with three cards in
+a row; no sideways scrolling at 320 and 1280 px; layout shift while loading 0.038, all of it in the banner as the note and
+plan arrive (the cards do not move). Not checked: PostgreSQL (still blocked), and Move buttons with a real screen reader.
+
+### Next steps
+- Found, not fixed (older than this step): the same half-character in a display name gives a 500 from `/api/auth/me`;
+  other free-text fields were not checked.
+- `0.25.0` message centre; its settings can join `user_preferences`.
+
 
 ---
 

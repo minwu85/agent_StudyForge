@@ -16,6 +16,14 @@ vi.mock('../../services/dashboardApi', () => ({ getDashboard: vi.fn() }))
 const getDashboard = vi.mocked(dashboardApi.getDashboard)
 vi.mock('../../services/planApi', () => ({ getPlan: vi.fn() }))
 const getPlan = vi.mocked(planApi.getPlan)
+vi.mock('../../services/preferenceApi', () => ({
+  // The standard layout; arranging it is covered in HomeLayout.test.tsx.
+  getDashboardPreferences: vi.fn(async () => ({
+    welcome_note: null,
+    widgets: ['numbers', 'recent', 'goal', 'activity', 'material', 'jump'].map((id) => ({ id, visible: true })),
+  })),
+  saveDashboardPreferences: vi.fn(),
+}))
 vi.mock('../../services/skillApi', () => ({ getSkills: vi.fn(), setOverallLevel: vi.fn(), skipPlacement: vi.fn(), markEventsSeen: vi.fn() }))
 const getSkills = vi.mocked(skillApi.getSkills)
 const skipPlacement = vi.mocked(skillApi.skipPlacement)
@@ -137,11 +145,11 @@ describe('Home dashboard', () => {
     expect(await screen.findByText(/Finish a quiz today to start one/)).toBeInTheDocument()
   })
 
-  it('still links to every section, so the page is useful before data arrives and when it fails', async () => {
+  it('still links to every section when the data cannot be loaded', async () => {
     getDashboard.mockRejectedValue(new Error('offline'))
     renderHome()
 
-    const jump = screen.getByRole('region', { name: 'All sections' })
+    const jump = await screen.findByRole('region', { name: 'All sections' })
     const hrefs = within(jump).getAllByRole('link').map((a) => a.getAttribute('href'))
     expect(hrefs).toEqual(['/assistant', '/documents', '/study', '/tutor', '/topics', '/quiz/setup', '/coding', '/mistakes', '/plan', '/history', '/progress', '/skills'])
   })
@@ -150,7 +158,7 @@ describe('Home dashboard', () => {
     getDashboard.mockRejectedValue(new Error('offline'))
     renderHome()
 
-    const jump = screen.getByRole('region', { name: 'All sections' })
+    const jump = await screen.findByRole('region', { name: 'All sections' })
     for (const link of within(jump).getAllByRole('link')) {
       const item = NAV_ITEMS.find((nav) => nav.to === link.getAttribute('href'))
       expect(item, `no sidebar entry for ${link.getAttribute('href')}`).toBeDefined()

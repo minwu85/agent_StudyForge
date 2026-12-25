@@ -11,6 +11,7 @@ from app.models.document import Document, DocumentChunk, DocumentStatus
 from app.models.evaluation import EvaluationMetric, EvaluationRun
 from app.models.llm import LlmUsage
 from app.models.memory import LearningProfile, Mistake
+from app.models.preferences import UserPreferences
 from app.models.question import AnswerOption, Difficulty, Question
 from app.models.quiz import Quiz, QuizQuestion, QuizStatus
 from app.models.skill import PlacementRun, SkillEvent, SkillLevel, SkillProfile
@@ -45,6 +46,7 @@ __all__ = [
     "TutorSessionStatus",
     "TutorTurn",
     "User",
+    "UserPreferences",
     "UserRole",
     "UserSession",
     "Week",

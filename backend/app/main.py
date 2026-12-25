@@ -14,6 +14,7 @@ from app.api.routes import (
     memory,
     mistakes,
     plan,
+    preferences,
     progress,
     questions,
     quizzes,
@@ -46,6 +47,7 @@ app.include_router(evaluation.router)
 app.include_router(memory.router)
 app.include_router(mistakes.router)
 app.include_router(plan.router)
+app.include_router(preferences.router)
 app.include_router(progress.router)
 app.include_router(questions.router)
 app.include_router(quizzes.router)

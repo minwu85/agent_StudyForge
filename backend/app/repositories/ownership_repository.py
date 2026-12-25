@@ -17,6 +17,7 @@ PRIVATE_TABLES = (
     "skill_events",
     "placement_runs",
     "llm_usage",
+    "user_preferences",
 )
 
 

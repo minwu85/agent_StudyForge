@@ -15,12 +15,14 @@ import {
   Medal,
   NotebookPen,
   Percent,
+  SlidersHorizontal,
   Sparkles,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ScoreBadge } from '../../components/common/ScoreBadge'
 import { ActivityStrip } from '../../components/dashboard/ActivityStrip'
+import { CustomisePanel } from '../../components/dashboard/CustomisePanel'
 import { DailyGoal } from '../../components/dashboard/DailyGoal'
 import { StatTile } from '../../components/dashboard/StatTile'
 import { TodayBox } from '../../components/plan/TodayBox'
@@ -29,10 +31,13 @@ import { LevelUpNotice } from '../../components/skills/LevelUpNotice'
 import { ACCENTS, type Accent } from '../../components/ui/accents'
 import { formatDate, greeting } from '../../lib/format'
 import { useSkills } from '../../lib/useSkills'
+import { SMALL_WIDGETS, STANDARD_LAYOUT } from '../../lib/widgets'
 import { getDashboard } from '../../services/dashboardApi'
 import { getPlan } from '../../services/planApi'
+import { getDashboardPreferences } from '../../services/preferenceApi'
 import type { DashboardResponse } from '../../types/Dashboard'
 import type { PlanResponse } from '../../types/Plan'
+import type { DashboardPreferences, WidgetId } from '../../types/Preferences'
 
 const QUICK_LINKS: { to: string; icon: typeof Bot; title: string; description: string; accent: Accent }[] = [
   { to: '/assistant', icon: Bot, title: 'Assistant', description: 'Ask in plain words; the right agent handles it.', accent: 'sky' },
@@ -59,7 +64,12 @@ export function Home() {
   const [data, setData] = useState<DashboardResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Levels are a bonus on this page: if they cannot be loaded, nothing here says so.
-  const { skills, reload: reloadSkills } = useSkills()
+  const { skills, failed: skillsFailed, reload: reloadSkills } = useSkills()
+  // The saved layout: undefined while loading, null when it could not be read.
+  const [preferences, setPreferences] = useState<DashboardPreferences | null | undefined>(undefined)
+  const [customising, setCustomising] = useState(false)
+  const customiseButton = useRef<HTMLButtonElement>(null)
+  const wasCustomising = useRef(false)
   // undefined while loading; null when there is no plan to show, and the dashboard's next step stands in for it.
   const [plan, setPlan] = useState<PlanResponse | null | undefined>(undefined)
 
@@ -70,7 +80,157 @@ export function Home() {
     getPlan()
       .then(setPlan)
       .catch(() => setPlan(null))
+    getDashboardPreferences()
+      .then(setPreferences)
+      .catch(() => setPreferences(null))
   }, [])
+
+  // Closing the panel gives focus back to the button that opened it (which was disabled while it was open).
+  useLayoutEffect(() => {
+    if (!customising && wasCustomising.current) customiseButton.current?.focus()
+    wasCustomising.current = customising
+  }, [customising])
+
+  // The cards appear once everything that decides what is on the page has answered, so nothing moves afterwards.
+  const ready = (data !== null || error !== null) && preferences !== undefined && (skills !== null || skillsFailed)
+  // Without the numbers only the section links can show, hidden or not: they are the way on.
+  const cards: WidgetId[] = !ready
+    ? []
+    : data
+      ? (preferences?.widgets ?? STANDARD_LAYOUT).filter((w) => w.visible).map((w) => w.id)
+      : ['jump']
+
+  const card = (id: WidgetId): ReactNode => {
+    if (id === 'jump') {
+      return (
+        <section aria-label="All sections">
+          <h2 className="text-sm font-semibold text-stone-700 mb-3">Jump to</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {QUICK_LINKS.map(({ to, icon: Icon, title, description, accent }, index) => (
+              <Link
+                key={to}
+                to={to}
+                style={{ animationDelay: `${index * 40}ms` }}
+                className={`animate-rise lift group flex items-start gap-3 rounded-2xl border border-stone-200 bg-white p-4 ${ACCENTS[accent].hover}`}
+              >
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${ACCENTS[accent].chip}`}>
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2 text-sm font-semibold text-stone-900">
+                    {title}
+                    <ArrowRight
+                      className="h-4 w-4 text-stone-500 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100"
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span className="block mt-0.5 text-xs text-stone-600">{description}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )
+    }
+    if (!data) return null
+    switch (id) {
+      case 'numbers':
+        return (
+          <section aria-label="Your numbers" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatTile accent="amber" icon={Flame} label="Day streak" value={String(data.streak_days)} hint={streakHint(data.streak_days)} />
+            <StatTile accent="sky" icon={CalendarCheck} label="Quizzes this week" value={String(data.quizzes_this_week)} hint="last 7 days" />
+            <StatTile
+              accent="teal"
+              icon={Percent}
+              label="Average score"
+              value={data.total_quizzes > 0 ? `${data.average_score_percentage}%` : '—'}
+              hint={`${data.total_quizzes} completed`}
+            />
+            <StatTile
+              accent="violet"
+              icon={Award}
+              label="Best score"
+              value={data.best_score_percentage !== null ? `${data.best_score_percentage}%` : '—'}
+            />
+          </section>
+        )
+      case 'recent':
+        return (
+          <section className="rounded-2xl border border-stone-200 bg-white p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-stone-700">Recent quizzes</h2>
+              <Link to="/history" className="text-xs font-medium text-leaf-700 hover:underline">
+                View all
+              </Link>
+            </div>
+            {data.recent_quizzes.length === 0 ? (
+              <p className="mt-4 text-sm text-stone-500">Nothing yet. Your finished quizzes will show up here.</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-stone-100">
+                {data.recent_quizzes.map((quiz) => (
+                  <li key={quiz.id}>
+                    <Link
+                      to={`/results/${quiz.id}`}
+                      className="flex items-center justify-between gap-3 py-2.5 hover:bg-stone-50 -mx-2 px-2 rounded-md"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-stone-800">
+                          {quiz.topic ?? 'Mixed topics'}
+                        </span>
+                        <span className="block text-xs text-stone-500">
+                          {formatDate(quiz.completed_at)} · {quiz.question_count} questions
+                        </span>
+                      </span>
+                      {quiz.score_percentage !== null && <ScoreBadge percentage={quiz.score_percentage} />}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )
+      case 'goal':
+        return <DailyGoal done={data.activity.at(-1)?.quizzes ?? 0} />
+      case 'activity':
+        return (
+          <section className="rounded-2xl border border-stone-200 bg-white p-5">
+            <h2 className="text-sm font-semibold text-stone-700 mb-3">Last 14 days</h2>
+            <ActivityStrip days={data.activity} />
+            <p className="mt-2 text-xs text-stone-500">Darker means more quizzes finished that day.</p>
+          </section>
+        )
+      case 'material':
+        return (
+          <section className="rounded-2xl border border-stone-200 bg-white p-5">
+            <h2 className="text-sm font-semibold text-stone-700 mb-3">Your material</h2>
+            <dl className="space-y-2 text-sm">
+              <div className="flex items-center justify-between">
+                <dt className="flex items-center gap-2 text-stone-500">
+                  <FileText className="h-4 w-4" aria-hidden="true" /> Documents ready
+                </dt>
+                <dd className="font-semibold text-stone-800">{data.documents_ready}</dd>
+              </div>
+              <div className="flex items-center justify-between">
+                <dt className="flex items-center gap-2 text-stone-500">
+                  <NotebookPen className="h-4 w-4" aria-hidden="true" /> Mistakes to review
+                </dt>
+                <dd className="font-semibold text-stone-800">
+                  <Link to="/mistakes" className="hover:underline">
+                    {data.open_mistakes}
+                  </Link>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between">
+                <dt className="flex items-center gap-2 text-stone-500">
+                  <Database className="h-4 w-4" aria-hidden="true" /> Questions in the bank
+                </dt>
+                <dd className="font-semibold text-stone-800">{data.questions_in_bank}</dd>
+              </div>
+            </dl>
+          </section>
+        )
+    }
+  }
 
   return (
     <div className="space-y-8">
@@ -93,9 +253,17 @@ export function Home() {
           </div>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-white md:text-4xl [--on:emerald-700]">Welcome to StudyForge</h1>
 
-          {plan ? (
+          {preferences?.welcome_note && (
+            <p className="mt-2 max-w-xl whitespace-pre-line break-words text-white [--on:emerald-700]">
+              {preferences.welcome_note}
+            </p>
+          )}
+
+          {plan === undefined || (plan === null && !data && !error) ? (
+            <div aria-hidden="true" className="mt-6 h-44 max-w-xl rounded-2xl border border-white/20 bg-white/10" />
+          ) : plan ? (
             <TodayBox plan={plan} />
-          ) : plan === null && data ? (
+          ) : data ? (
             <div className="mt-6 max-w-xl rounded-2xl border border-white/20 bg-white/10 p-5 backdrop-blur-sm">
               <p className="text-xs font-semibold uppercase tracking-wide text-white [--on:emerald-700]">Your next step</p>
               <p className="mt-1 text-lg font-semibold text-white [--on:emerald-700]">{data.next_step.title}</p>
@@ -129,135 +297,55 @@ export function Home() {
         </p>
       )}
 
-      {skills && (
+      {ready && skills && (
         <>
           <LevelUpNotice events={skills.events} />
           <LevelPrompt skills={skills} onDone={reloadSkills} />
         </>
       )}
 
-      {data && (
-        <>
-          <section aria-label="Your numbers" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatTile accent="amber" icon={Flame} label="Day streak" value={String(data.streak_days)} hint={streakHint(data.streak_days)} />
-            <StatTile accent="sky" icon={CalendarCheck} label="Quizzes this week" value={String(data.quizzes_this_week)} hint="last 7 days" />
-            <StatTile
-              accent="teal"
-              icon={Percent}
-              label="Average score"
-              value={data.total_quizzes > 0 ? `${data.average_score_percentage}%` : '—'}
-              hint={`${data.total_quizzes} completed`}
-            />
-            <StatTile
-              accent="violet"
-              icon={Award}
-              label="Best score"
-              value={data.best_score_percentage !== null ? `${data.best_score_percentage}%` : '—'}
-            />
-          </section>
-
-          <div className="grid grid-cols-1 items-start lg:grid-cols-3 gap-6">
-            <section className="lg:col-span-2 rounded-2xl border border-stone-200 bg-white p-5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-stone-700">Recent quizzes</h2>
-                <Link to="/history" className="text-xs font-medium text-leaf-700 hover:underline">
-                  View all
-                </Link>
-              </div>
-              {data.recent_quizzes.length === 0 ? (
-                <p className="mt-4 text-sm text-stone-500">Nothing yet. Your finished quizzes will show up here.</p>
-              ) : (
-                <ul className="mt-3 divide-y divide-stone-100">
-                  {data.recent_quizzes.map((quiz) => (
-                    <li key={quiz.id}>
-                      <Link
-                        to={`/results/${quiz.id}`}
-                        className="flex items-center justify-between gap-3 py-2.5 hover:bg-stone-50 -mx-2 px-2 rounded-md"
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium text-stone-800">
-                            {quiz.topic ?? 'Mixed topics'}
-                          </span>
-                          <span className="block text-xs text-stone-500">
-                            {formatDate(quiz.completed_at)} · {quiz.question_count} questions
-                          </span>
-                        </span>
-                        {quiz.score_percentage !== null && <ScoreBadge percentage={quiz.score_percentage} />}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <div className="space-y-6">
-              <DailyGoal done={data.activity.at(-1)?.quizzes ?? 0} />
-
-              <section className="rounded-2xl border border-stone-200 bg-white p-5">
-                <h2 className="text-sm font-semibold text-stone-700 mb-3">Last 14 days</h2>
-                <ActivityStrip days={data.activity} />
-                <p className="mt-2 text-xs text-stone-500">Darker means more quizzes finished that day.</p>
-              </section>
-
-              <section className="rounded-2xl border border-stone-200 bg-white p-5">
-                <h2 className="text-sm font-semibold text-stone-700 mb-3">Your material</h2>
-                <dl className="space-y-2 text-sm">
-                  <div className="flex items-center justify-between">
-                    <dt className="flex items-center gap-2 text-stone-500">
-                      <FileText className="h-4 w-4" aria-hidden="true" /> Documents ready
-                    </dt>
-                    <dd className="font-semibold text-stone-800">{data.documents_ready}</dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="flex items-center gap-2 text-stone-500">
-                      <NotebookPen className="h-4 w-4" aria-hidden="true" /> Mistakes to review
-                    </dt>
-                    <dd className="font-semibold text-stone-800">
-                      <Link to="/mistakes" className="hover:underline">
-                        {data.open_mistakes}
-                      </Link>
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="flex items-center gap-2 text-stone-500">
-                      <Database className="h-4 w-4" aria-hidden="true" /> Questions in the bank
-                    </dt>
-                    <dd className="font-semibold text-stone-800">{data.questions_in_bank}</dd>
-                  </div>
-                </dl>
-              </section>
-            </div>
-          </div>
-        </>
+      {ready && data && preferences && (
+        <div className="flex justify-end">
+          <button
+            ref={customiseButton}
+            type="button"
+            onClick={() => setCustomising(true)}
+            disabled={customising}
+            className="inline-flex items-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Customise
+          </button>
+        </div>
+      )}
+      {ready && data && preferences === null && (
+        <p className="text-right text-xs text-stone-500">Your saved layout could not be loaded, so this is the standard one.</p>
+      )}
+      {customising && preferences && (
+        <CustomisePanel
+          preferences={preferences}
+          onSaved={(saved) => {
+            setPreferences(saved)
+            setCustomising(false)
+          }}
+          onClose={() => setCustomising(false)}
+        />
       )}
 
-      <section aria-label="All sections">
-        <h2 className="text-sm font-semibold text-stone-700 mb-3">Jump to</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {QUICK_LINKS.map(({ to, icon: Icon, title, description, accent }, index) => (
-            <Link
-              key={to}
-              to={to}
-              style={{ animationDelay: `${index * 40}ms` }}
-              className={`animate-rise lift group flex items-start gap-3 rounded-2xl border border-stone-200 bg-white p-4 ${ACCENTS[accent].hover}`}
-            >
-              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${ACCENTS[accent].chip}`}>
-                <Icon className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center justify-between gap-2 text-sm font-semibold text-stone-900">
-                  {title}
-                  <ArrowRight
-                    className="h-4 w-4 text-stone-500 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100"
-                    aria-hidden="true"
-                  />
-                </span>
-                <span className="block mt-0.5 text-xs text-stone-600">{description}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
+      {!ready && (
+        <div role="status" aria-label="Loading your dashboard" className="h-96 rounded-2xl border border-stone-200 bg-white" />
+      )}
+      {ready && cards.length === 0 && (
+        <p className="rounded-2xl border border-stone-200 bg-white p-5 text-sm text-stone-600">
+          Everything is hidden. Use Customise to bring cards back.
+        </p>
+      )}
+      <div className="flex flex-wrap items-stretch gap-6">
+        {cards.map((id) => (
+          <div key={id} data-widget={id} className={SMALL_WIDGETS.has(id) ? 'min-w-0 flex-1 basis-64 *:h-full' : 'w-full'}>
+            {card(id)}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
