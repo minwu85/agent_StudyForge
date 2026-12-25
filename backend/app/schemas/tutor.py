@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.question import AnswerOption, Difficulty
 from app.models.tutor import TutorSessionStatus
@@ -8,8 +8,8 @@ from app.models.tutor import TutorSessionStatus
 
 class TutorSessionCreateRequest(BaseModel):
     course_id: int
-    week_ids: list[int] | None = None
-    topic: str | None = None
+    week_ids: list[int] | None = Field(default=None, max_length=100)
+    topic: str | None = Field(default=None, max_length=120)
 
 
 class TutorTurnPublic(BaseModel):

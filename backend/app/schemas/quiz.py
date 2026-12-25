@@ -21,11 +21,11 @@ def clean_title(value: str | None) -> str | None:
 
 class QuizCreateRequest(BaseModel):
     title: str | None = Field(default=None, max_length=MAX_TITLE)
-    topic: str | None = None
+    topic: str | None = Field(default=None, max_length=120)
     difficulty: Difficulty | None = None
-    week_ids: list[int] | None = None
-    question_count: int = 10
-    time_limit_minutes: int | None = None
+    week_ids: list[int] | None = Field(default=None, max_length=100)
+    question_count: int = Field(default=10, ge=1, le=200)
+    time_limit_minutes: int | None = Field(default=None, ge=1, le=600)
 
     @field_validator("title")
     @classmethod
@@ -90,7 +90,7 @@ class AnswerSubmission(BaseModel):
 
 
 class QuizSubmitRequest(BaseModel):
-    answers: list[AnswerSubmission]
+    answers: list[AnswerSubmission] = Field(max_length=1000)
 
 
 class QuizUpdateRequest(BaseModel):

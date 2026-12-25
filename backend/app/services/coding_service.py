@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.coding import CodeSubmission, CodingQuestion
+from app.models.user import User, UserRole
 from app.repositories import coding_repository
 from app.sandbox.feedback import build_feedback
 from app.sandbox.judge import judge
@@ -20,6 +21,7 @@ DISABLED_MESSAGE = (
     "Code execution is switched off. Set CODE_EXECUTION_ENABLED=true in backend/.env and restart the "
     "backend to turn it on (read the warning in docs/backend.md first)."
 )
+OWNER_ONLY_MESSAGE = "Only an owner of this server can run code."
 
 
 @dataclass
@@ -65,6 +67,11 @@ def is_enabled() -> bool:
     return settings.code_execution_enabled
 
 
+def may_run(user: User) -> bool:
+    """The code runs as the server's own user, so only an owner may run it, whoever has registered."""
+    return user.role == UserRole.ADMIN
+
+
 def to_public(question: CodingQuestion) -> CodingQuestionPublic:
     examples = [ExamplePublic(args=c["args"], expected=c["expected"]) for c in question.test_cases[:VISIBLE_CASE_COUNT]]
     return CodingQuestionPublic(
@@ -84,9 +91,12 @@ def get_question(db: Session, question_id: int) -> CodingQuestion:
     return question
 
 
-def submit(db: Session, user_id: int, question_id: int, code: str) -> CodeSubmissionPublic:
+def submit(db: Session, user: User, question_id: int, code: str) -> CodeSubmissionPublic:
     if not is_enabled():
         raise HTTPException(status_code=403, detail=DISABLED_MESSAGE)
+    if not may_run(user):
+        raise HTTPException(status_code=403, detail=OWNER_ONLY_MESSAGE)
+    user_id = user.id
     question = get_question(db, question_id)
 
     graded = grade(question.function_name, question.test_cases, code, settings.code_timeout_seconds, settings.code_max_output_bytes)

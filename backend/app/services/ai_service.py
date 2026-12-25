@@ -36,8 +36,9 @@ NOT_SWITCHED_ON = "AI answers are off for your account. You can turn them on in 
 
 
 class DailyLimitReached(Exception):
-    def __init__(self, limit: int):
-        super().__init__(f"You have used today's {limit} AI requests. They come back tomorrow (UTC).")
+    def __init__(self, limit: int, everyone: bool = False):
+        who = "The server has used today's AI requests for everyone" if everyone else f"You have used today's {limit} AI requests"
+        super().__init__(f"{who}. They come back tomorrow (UTC).")
 
 
 @dataclass(frozen=True)
@@ -133,10 +134,10 @@ def call_model(db: Session, user_id: int, system: str, message: str, schema: dic
 
     day = _today()
     limit = settings.llm_daily_limit_per_user
-    allowed = llm_usage_repository.reserve(db, user_id, day, limit)
+    allowed = llm_usage_repository.reserve(db, user_id, day, limit, total=settings.llm_daily_limit_total)
     db.commit()  # counted before the call, and no transaction stays open while it runs
     if not allowed:
-        raise DailyLimitReached(limit)
+        raise DailyLimitReached(limit, everyone=llm_usage_repository.used(db, user_id, day) < limit)
 
     client = AnthropicClient(
         api_key=_api_key(),

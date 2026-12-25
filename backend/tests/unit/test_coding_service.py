@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from app.api.routes import coding as coding_routes
 from app.models.coding import CodeSubmission, CodingQuestion
 from app.models.question import Difficulty
+from app.models.user import UserRole
 from app.sandbox.samples import SAMPLE_CODING_QUESTIONS, VISIBLE_CASE_COUNT
 from app.schemas.coding import CodeSubmitRequest, CodingQuestionSummary, SubmissionHistoryItem
 from app.services import coding_service
@@ -25,6 +26,9 @@ NEVER_RIGHT = "def double(n):\n    return -1\n"
 
 def grade(code):
     return coding_service.grade("double", CASES, code, 5.0, 10_000)
+
+
+OWNER = SimpleNamespace(id=7, role=UserRole.ADMIN)  # only an owner may run code (0.27.0)
 
 
 def test_visible_cases_show_their_values_and_hidden_ones_show_only_pass_or_fail():
@@ -66,16 +70,16 @@ def test_submitting_while_disabled_is_refused_before_anything_runs(monkeypatch):
     monkeypatch.setattr(coding_service, "judge", explode)
 
     with pytest.raises(HTTPException) as error:
-        coding_service.submit(None, 7, 1, DOUBLE)
+        coding_service.submit(None, OWNER, 1, DOUBLE)
 
     assert error.value.status_code == 403 and "CODE_EXECUTION_ENABLED" in error.value.detail
 
 
 def test_status_route_reports_the_setting(monkeypatch):
     monkeypatch.setattr(coding_service.settings, "code_execution_enabled", True)
-    assert coding_routes.status().enabled is True
+    assert coding_routes.status(OWNER).enabled is True
     monkeypatch.setattr(coding_service.settings, "code_execution_enabled", False)
-    assert coding_routes.status().enabled is False
+    assert coding_routes.status(OWNER).enabled is False
 
 
 def test_an_enabled_submission_is_judged_for_real_and_stored(monkeypatch):
@@ -92,7 +96,7 @@ def test_an_enabled_submission_is_judged_for_real_and_stored(monkeypatch):
     monkeypatch.setattr(coding_service.coding_repository, "get_question", lambda db, qid: question)
     monkeypatch.setattr(coding_service.coding_repository, "save_submission", save)
 
-    response = coding_service.submit(None, 7, 4, DOUBLE)
+    response = coding_service.submit(None, OWNER, 4, DOUBLE)
 
     (row,) = stored
     assert (row.coding_question_id, row.status, row.passed, row.total, row.code) == (4, "passed", 3, 3, DOUBLE)
@@ -103,7 +107,7 @@ def test_an_unknown_question_is_a_404(monkeypatch):
     monkeypatch.setattr(coding_service.settings, "code_execution_enabled", True)
     monkeypatch.setattr(coding_service.coding_repository, "get_question", lambda db, qid: None)
     with pytest.raises(HTTPException) as error:
-        coding_service.submit(None, 7, 99, DOUBLE)
+        coding_service.submit(None, OWNER, 99, DOUBLE)
     assert error.value.status_code == 404
 
 

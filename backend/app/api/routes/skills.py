@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, get_db
@@ -24,7 +24,7 @@ def get_skills(user: User = Depends(get_current_user), db: Session = Depends(get
 
 
 @router.put("/topics/{topic:path}", response_model=TopicSkill)
-def set_topic_level(topic: str, request: SetLevelRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def set_topic_level(topic: str = Path(max_length=120), *, request: SetLevelRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return skill_service.set_topic_level(db, user.id, topic, request.level)
 
 

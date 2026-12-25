@@ -21,8 +21,19 @@ class Settings(BaseSettings):
     session_days: int = 14
     session_cookie_name: str = "sf_session"
     session_cookie_secure: bool = False  # set true when the site is served over HTTPS
-    login_max_failures: int = 5
+    login_max_failures: int = 20  # wrong passwords in a row before the account itself locks (one address is held at 5)
     login_lock_minutes: int = 15
+    max_sessions_per_user: int = 10
+
+    # Security (0.27.0); the requirements are in docs/security.md.
+    environment: Literal["development", "production"] = "development"  # production refuses unsafe settings
+    allowed_hosts: str = "localhost,127.0.0.1,[::1]"  # host names this server answers to
+    allow_registration: bool = True  # the first account can always be created
+    max_body_bytes: int = 1024 * 1024
+    max_upload_bytes: int = 20 * 1024 * 1024
+    max_pdf_pages: int = 500
+    max_pdf_characters: int = 2_000_000
+    max_documents_per_user: int = 100
 
     # The language model (0.22.0) is OFF unless the owner sets both of the first two; each person must also switch AI
     # answers on for themselves. See docs/backend.md ("Language model"). The key is a secret: it is never logged or returned.
@@ -34,12 +45,17 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 90.0
     llm_max_context_chars: int = 24_000
     llm_daily_limit_per_user: int = 50
+    llm_daily_limit_total: int = 200  # for everyone together, so new accounts cannot multiply the bill
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def allowed_hosts_list(self) -> list[str]:
+        return [host.strip().lower() for host in self.allowed_hosts.split(",") if host.strip()]
 
 
 settings = Settings()

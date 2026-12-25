@@ -75,7 +75,7 @@ def test_a_bad_email_is_refused(client, email):
 
 def test_a_weak_or_blank_registration_is_refused_with_a_reason(client):
     short = register(client, password="short")
-    assert short.status_code == 422 and "at least 8" in short.json()["detail"]
+    assert short.status_code == 422 and "at least 12" in short.json()["detail"]
     same = register(client, email="same@example.com", password="same@example.com")
     assert same.status_code == 422 and "email" in same.json()["detail"]
     assert register(client, name="   ").status_code == 422
@@ -132,7 +132,13 @@ def test_an_unknown_email_still_costs_one_password_check(client, monkeypatch):
     assert len(calls) == 1
 
 
-def test_five_wrong_passwords_lock_the_account_even_against_the_right_one(client):
+@pytest.fixture
+def quick_lock(monkeypatch):
+    """An account lock below the five tries one address is allowed, to test the lock by itself (test_security does both)."""
+    monkeypatch.setattr(settings, "login_max_failures", 3)
+
+
+def test_enough_wrong_passwords_lock_the_account_even_against_the_right_one(client, quick_lock):
     register(client)
     other = another_browser()
     for _ in range(settings.login_max_failures):
@@ -143,7 +149,7 @@ def test_five_wrong_passwords_lock_the_account_even_against_the_right_one(client
     assert "Try again in 15 minutes" in locked.json()["detail"]
 
 
-def test_the_lock_ends_and_signing_in_works_again(client, db):
+def test_the_lock_ends_and_signing_in_works_again(client, db, quick_lock):
     register(client)
     other = another_browser()
     for _ in range(settings.login_max_failures):
@@ -155,7 +161,7 @@ def test_the_lock_ends_and_signing_in_works_again(client, db):
     assert login(other).status_code == 200
 
 
-def test_a_success_resets_the_count_of_failures(client):
+def test_a_success_resets_the_count_of_failures(client, quick_lock):
     register(client)
     other = another_browser()
     for _ in range(settings.login_max_failures - 1):
@@ -237,7 +243,7 @@ def test_changing_the_password_switches_the_password_and_ends_the_other_sessions
     assert login(another_browser(), password="a brand new one").status_code == 200
 
 
-def test_guessing_the_current_password_is_throttled_like_signing_in(client):
+def test_guessing_the_current_password_is_throttled_like_signing_in(client, quick_lock):
     register(client)
     for _ in range(settings.login_max_failures):
         assert client.post("/api/auth/change-password", json={"current_password": "x", "new_password": "a brand new one"}).status_code == 400

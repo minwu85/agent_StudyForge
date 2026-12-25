@@ -5,10 +5,12 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: studyforge
-      POSTGRES_PASSWORD: studyforge
+      # Set POSTGRES_PASSWORD in the environment to change it (before the database is first created), and use the same
+      # one in DATABASE_URL in backend/.env.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-studyforge}
       POSTGRES_DB: studyforge
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"  # this computer only, not the whole network
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

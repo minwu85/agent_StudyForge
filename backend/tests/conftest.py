@@ -5,6 +5,7 @@ import pytest
 from pydantic import SecretStr
 
 from app.config import settings
+from app.security.rate_limit import limiter
 from app.services import ai_service
 
 TEXTS = [
@@ -30,6 +31,17 @@ def chunks():
         )
         for index, text in enumerate(TEXTS)
     ]
+
+
+@pytest.fixture(autouse=True)
+def fresh_defences(monkeypatch):
+    """Rate limits count in memory, so each test starts from none; the test client calls itself `testserver` (0.27.0).
+
+    The other defences stay on, so every test goes through them. A developer's `.env` must not change that.
+    """
+    limiter.clear()
+    monkeypatch.setattr(settings, "allowed_hosts", "testserver,localhost,127.0.0.1,[::1]")
+    monkeypatch.setattr(settings, "allow_registration", True)
 
 
 @pytest.fixture(autouse=True)

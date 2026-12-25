@@ -70,3 +70,4 @@ class SubmissionHistoryItem(BaseModel):
 
 class CodingStatus(BaseModel):
     enabled: bool
+    allowed: bool  # whether this account may run code: owners only

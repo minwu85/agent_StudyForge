@@ -26,9 +26,22 @@ from app.api.routes import (
 )
 from app.api.text_guard import refuse_unstorable_text
 from app.config import settings
+from app.security import config_check
+from app.security.guard import RequestGuard, SecurityHeaders
 
-app = FastAPI(title="StudyForge API", dependencies=[Depends(refuse_unstorable_text)])
+config_check.enforce(settings)  # refuses to start rather than run unsafely
 
+_docs = settings.environment != "production"
+app = FastAPI(
+    title="StudyForge API",
+    dependencies=[Depends(refuse_unstorable_text)],
+    docs_url="/docs" if _docs else None,
+    redoc_url="/redoc" if _docs else None,
+    openapi_url="/openapi.json" if _docs else None,
+)
+
+# Middleware added last runs first: headers on everything, then CORS (so a refusal can be read by the app), then the guard.
+app.add_middleware(RequestGuard)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
@@ -36,6 +49,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(SecurityHeaders)
 
 app.include_router(admin_users.router)
 app.include_router(agent.router)

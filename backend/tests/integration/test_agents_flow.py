@@ -178,7 +178,7 @@ SUM_EVEN = "def sum_even(numbers):\n    return sum(n for n in numbers if n % 2 =
 
 
 def test_coding_is_off_by_default_and_submitting_is_refused(client, course):
-    assert client.get("/api/coding/status").json() == {"enabled": False}
+    assert client.get("/api/coding/status").json() == {"enabled": False, "allowed": False}
     first = client.get("/api/coding/questions").json()[0]
     response = client.post(f"/api/coding/questions/{first['id']}/submit", json={"code": SUM_EVEN})
     assert response.status_code == 403 and "CODE_EXECUTION_ENABLED" in response.json()["detail"]
@@ -195,8 +195,11 @@ def test_a_question_exposes_only_its_visible_examples(client, course):
 
 
 @pytest.fixture
-def coding_on(monkeypatch):
+def coding_on(monkeypatch, db, user):
     from app.services import coding_service
+
+    user.role = UserRole.ADMIN  # only an owner may run code (0.27.0)
+    db.commit()
 
     monkeypatch.setattr(coding_service.settings, "code_execution_enabled", True)
 

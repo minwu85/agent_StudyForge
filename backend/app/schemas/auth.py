@@ -62,9 +62,14 @@ class UpdateProfileRequest(BaseModel):
         return value
 
 
+# Far above anything real; they stop a stranger making the server chew on megabytes. New passwords are held to 128.
+MAX_EMAIL_IN = 320
+MAX_PASSWORD_IN = 1024
+
+
 class LoginRequest(BaseModel):
-    email: str
-    password: str
+    email: str = Field(max_length=MAX_EMAIL_IN)
+    password: str = Field(max_length=MAX_PASSWORD_IN)
 
     @field_validator("email")
     @classmethod
@@ -73,8 +78,8 @@ class LoginRequest(BaseModel):
 
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str
-    new_password: str
+    current_password: str = Field(max_length=MAX_PASSWORD_IN)
+    new_password: str = Field(max_length=MAX_PASSWORD_IN)
 
 
 class UserPublic(BaseModel):

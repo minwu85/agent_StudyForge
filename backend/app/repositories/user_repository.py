@@ -55,5 +55,13 @@ def delete_sessions_of(db: Session, user_id: int, keep_token_hash: str | None = 
     return db.execute(statement).rowcount or 0
 
 
+def keep_newest_sessions(db: Session, user_id: int, keep: int) -> None:
+    """Ends the oldest sessions of a user beyond `keep`."""
+    older = select(UserSession.id).where(UserSession.user_id == user_id).order_by(UserSession.id.desc()).offset(keep)
+    ids = list(db.scalars(older))
+    if ids:
+        db.execute(delete(UserSession).where(UserSession.id.in_(ids)))
+
+
 def delete_expired_sessions(db: Session, now: datetime) -> int:
     return db.execute(delete(UserSession).where(UserSession.expires_at < now)).rowcount or 0

@@ -73,7 +73,7 @@ def test_a_non_pdf_is_rejected(client, course, fake_embeddings):
 
 
 def test_a_corrupt_pdf_is_stored_as_failed_with_a_reason_not_a_server_error(client, course, fake_embeddings):
-    response = upload(client, course, b"this is not a pdf at all")
+    response = upload(client, course, b"%PDF-1.4\nbroken beyond this line")  # starts as a PDF does (0.27.0)
 
     assert response.status_code == 200
     document = response.json()

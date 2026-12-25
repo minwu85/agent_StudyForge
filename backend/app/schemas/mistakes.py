@@ -27,6 +27,6 @@ class OpenMistakesResponse(BaseModel):
 
 
 class PracticeMistakesRequest(BaseModel):
-    topic: str | None = None
+    topic: str | None = Field(default=None, max_length=120)
     question_count: int = Field(default=10, ge=1, le=50)
     time_limit_minutes: int | None = Field(default=None, ge=1, le=300)

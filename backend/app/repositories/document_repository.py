@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.document import Document
@@ -22,6 +22,10 @@ def list_documents(db: Session, user_id: int, course_id: int | None = None) -> l
     if course_id is not None:
         query = query.where(Document.course_id == course_id)
     return db.execute(query).unique().scalars().all()
+
+
+def count(db: Session, user_id: int) -> int:
+    return db.scalar(select(func.count()).select_from(Document).where(Document.user_id == user_id)) or 0
 
 
 def delete(db: Session, document: Document) -> None:

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, get_db
+from app.api.limits import per_account
 from app.models.user import User
 from app.schemas.quiz import (
     BulkQuizRequest,
@@ -14,6 +15,7 @@ from app.schemas.quiz import (
     QuizUpdateRequest,
 )
 from app.services import quiz_service
+from app.security.rate_limit import GENERATE
 
 router = APIRouter(prefix="/api/quizzes", tags=["quizzes"])
 
@@ -23,7 +25,7 @@ def create_quiz(request: QuizCreateRequest, user: User = Depends(get_current_use
     return quiz_service.create_quiz(db, user.id, request)
 
 
-@router.post("/generate-questions", response_model=QuestionGenerationResponse)
+@router.post("/generate-questions", response_model=QuestionGenerationResponse, dependencies=[Depends(per_account(GENERATE))])
 def generate_questions(request: QuestionGenerationRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return quiz_service.generate_questions(db, user.id, request)
 

@@ -61,13 +61,22 @@ def test_an_unreadable_hash_needs_rehashing():
     assert passwords.needs_rehash("not a hash") is True
 
 
-def test_a_new_password_needs_eight_to_128_characters():
-    passwords.check_new_password("12345678", "a@b.co")
-    passwords.check_new_password("x" * 128, "a@b.co")
-    with pytest.raises(passwords.PasswordRejected, match="at least 8"):
-        passwords.check_new_password("1234567", "a@b.co")
+def test_a_new_password_needs_twelve_to_128_characters():
+    passwords.check_new_password("harbour-lamp", "a@b.co")  # twelve
+    passwords.check_new_password(("harbour-lamp-" * 10)[:128], "a@b.co")
+    with pytest.raises(passwords.PasswordRejected, match="at least 12"):
+        passwords.check_new_password("harbour-lam", "a@b.co")
     with pytest.raises(passwords.PasswordRejected, match="at most 128"):
-        passwords.check_new_password("x" * 129, "a@b.co")
+        passwords.check_new_password(("harbour-lamp-" * 10)[:129], "a@b.co")
+
+
+@pytest.mark.parametrize(
+    "password",
+    ["correct horse battery", "a brand new one", "long-enough-pass-1", "Tr0ub4dor&3 horse", "密码很长而且不常见的一句话", "my cat sat on 9 mats"],
+)
+def test_an_ordinary_passphrase_is_accepted(password):
+    """The blocklist must not turn into composition rules by the back door."""
+    passwords.check_new_password(password, "ana@example.com", "Ana")
 
 
 def test_a_new_password_cannot_be_the_email_however_it_is_written():
