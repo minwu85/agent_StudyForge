@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
@@ -23,9 +23,10 @@ from app.api.routes import (
     study,
     tutor,
 )
+from app.api.text_guard import refuse_unstorable_text
 from app.config import settings
 
-app = FastAPI(title="StudyForge API")
+app = FastAPI(title="StudyForge API", dependencies=[Depends(refuse_unstorable_text)])
 
 app.add_middleware(
     CORSMiddleware,

@@ -30,8 +30,7 @@ class DashboardPreferencesUpdate(BaseModel):
     def _note(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        # The database can store neither a NUL nor half of a surrogate pair (half an emoji), so both are dropped.
-        note = value.encode("utf-8", "ignore").decode("utf-8").replace("\r\n", "\n").replace("\x00", "").strip()
+        note = value.replace("\r\n", "\n").strip()
         if len(note) > NOTE_MAX:
             raise ValueError(f"Keep the note to {NOTE_MAX} characters.")
         return note or None

@@ -50,7 +50,6 @@ def test_saving_again_changes_the_one_row(client, db):
         ("   ", None),
         ("", None),
         ("a\r\nb", "a\nb"),
-        ("nul\x00byte", "nulbyte"),
         ("<b>bold</b>", "<b>bold</b>"),  # kept as typed; the page shows it as text
     ],
 )
@@ -63,15 +62,6 @@ def test_the_note_may_be_280_characters_and_no_more(client):
     assert save(client, "  " + "x" * 280 + "  ").status_code == 200  # counted after trimming
     assert save(client, "x" * 281).status_code == 422
     assert client.get(URL).json()["welcome_note"] == "x" * 280
-
-
-def test_half_a_character_is_dropped_rather_than_breaking_the_database(client):
-    body = b'{"welcome_note": "a\\ud800b", "widgets": []}'  # half of an emoji, which only a hand-made request sends
-
-    response = client.put(URL, content=body, headers={"content-type": "application/json"})
-
-    assert response.status_code == 200
-    assert response.json()["welcome_note"] == "ab"
 
 
 @pytest.mark.parametrize(
