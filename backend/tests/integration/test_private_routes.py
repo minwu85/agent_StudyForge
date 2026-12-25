@@ -9,13 +9,14 @@ data, and every route that takes an id or lists things is checked from Bo's side
 import re
 
 import pytest
-from fastapi.routing import APIRoute
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.main import app
 from app.models.document import Document
 from app.models.question import Question
+from app.models.user import UserRole
 from app.rag import retriever, vector_store
 from app.rag.vector_store import owned_chunks
 from tests.integration.conftest import make_user, sign_in
@@ -30,10 +31,18 @@ PUBLIC = {
 
 
 def all_routes():
-    for route in app.routes:
-        if isinstance(route, APIRoute):
+    # FastAPI keeps an included router as one entry of app.routes; this walks into them (found at 0.27.0).
+    for route in iter_route_contexts(app.routes):
+        if route.path.startswith("/api/"):
             for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
-                yield method, route.path
+                yield method, route.path.replace(":path}", "}")  # the schema writes {topic:path} as {topic}
+
+
+def test_the_inventory_sees_the_whole_application():
+    """If the walk above stops finding routes, the test below would pass by checking nothing."""
+    found = set(all_routes())
+    assert len(found) >= 70
+    assert found == {(method.upper(), path) for path, operations in app.openapi()["paths"].items() for method in operations}
 
 
 @pytest.mark.parametrize("method, path", sorted(all_routes()))
@@ -210,10 +219,12 @@ def test_a_tutor_session_belongs_to_the_person_who_started_it(client, bo, course
 # --- coding --------------------------------------------------------------------------------------------------------------
 
 
-def test_code_submissions_are_private(client, bo, course, monkeypatch):
+def test_code_submissions_are_private(client, bo, db, user, course, monkeypatch):
     from app.services import coding_service
 
     monkeypatch.setattr(coding_service.settings, "code_execution_enabled", True)
+    user.role = UserRole.ADMIN  # only an owner may run code (0.27.0)
+    db.commit()
     question = client.get("/api/coding/questions").json()[0]
     code = client.get(f"/api/coding/questions/{question['id']}").json()["starter_code"]
     assert client.post(f"/api/coding/questions/{question['id']}/submit", json={"code": code}).status_code == 200
