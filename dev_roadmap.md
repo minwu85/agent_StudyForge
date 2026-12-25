@@ -14,7 +14,7 @@ A working study platform: question bank by course, week, topic and difficulty; t
 scoring; document upload, local embeddings and retrieval; quiz, tutor and coding agents behind an orchestrator; a
 learning memory; a dashboard, history, mistakes, progress and topics pages; light and dark themes; an accessibility
 and contrast test guard. React 19 + TypeScript + Vite + Tailwind v4 on the front, FastAPI + SQLAlchemy on the back
-(PostgreSQL + pgvector in production, SQLite in tests). 1922 tests at the last run of each suite (`0.24.1`: 1055 backend; `0.24.0`: 867 frontend).
+(PostgreSQL + pgvector in production, SQLite in tests). 2026 tests at the last run of each suite (`0.25.0`: 1109 backend, 917 frontend).
 
 **Known limits that this roadmap exists to fix:**
 
@@ -126,7 +126,7 @@ that every private route depends on (stages 19 and 20); preferences and messages
 | `0.23.2` | Keep exam answers | leaving an exam and coming back keeps answers, flags, place and remaining time | **done** |
 | `0.24.0` | Personal dashboard | the user's own welcome note; show, hide and reorder dashboard widgets; saved on the server | **done** |
 | `0.24.1` | Unstorable text | text the database cannot hold (half an emoji, NUL) is refused with 422 instead of crashing | **done** |
-| `0.25.0` | Message centre | notifications (goal reached, mistakes waiting, level ups) with a bell, an inbox, mark as read, and settings | in progress |
+| `0.25.0` | Message centre | notifications (goal reached, mistakes waiting, level ups) with a bell, an inbox, mark as read, and settings; the daily goal moved to the account | **done** |
 | `0.26.0` | Release candidate | accessibility sweep of the new pages, empty and error states everywhere, performance check, docs rewritten; **full test run** | planned |
 | `1.0.0` | Release | the completion criteria below, tagged | planned |
 

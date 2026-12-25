@@ -856,11 +856,26 @@ session; another person's run id is 404.
 **Known limits:** question ratings come from labels, so a rating is an estimate; the hard-answer gate and the one-step rule exist to
 keep it honest. Placement picks the lowest-numbered question among equals, so two people see the same first question.
 
+## Messages (0.25.0)
+
+`services/message_service.after_quiz` runs after a quiz has been handed in and saved, the only thing that changes
+levels, the goal count or the mistakes. It writes at most one message per level gained, one "goal reached" a day and one
+"mistakes waiting" a day, each in its own transaction, so a failure is logged and the hand-in stands.
+
+- Table `messages` (migration `0009`, owned by a user, in the ownership guard): `kind` (`level`, `goal`, `mistakes`),
+  `title`, `body`, `link` (a page of the app), `dedupe_key`, `created_at`, `read_at`; unique `(user_id, dedupe_key)`.
+- A kind the person switched off is not written. The switches and the daily goal are columns of `user_preferences`.
+- The mistakes message is said when a quiz had a wrong answer; while it is unread it keeps the current count, a new day
+  marks the older one read, and it is marked read once nothing is left to practise.
+- Reading a level message marks that level up as seen on Home, and "Got it" on Home reads the message.
+- "Read all" takes `up_to`, the newest id the page showed, so a message arriving meanwhile stays unread.
+- A day is a UTC day, as on the dashboard.
+
 ## Who owns what (0.20.1)
 
 Private data carries a nullable `user_id` (foreign key to `users`, `ON DELETE CASCADE`, indexed), declared once by the
 `Owned` mixin in `models/ownership.py`: `quizzes`, `mistakes`, `learning_profiles`, `tutor_sessions`, `code_submissions`,
-`agent_runs`, `documents`, `document_chunks` (copied from the document so retrieval can filter without a join) and
+`agent_runs`, `messages`, `documents`, `document_chunks` (copied from the document so retrieval can filter without a join) and
 `questions`. On `questions`, NULL means the shared library (seeded content); a question made from a user's document has
 that user. Courses, weeks, coding questions and evaluation runs stay shared. A learning profile is unique per
 `(user_id, topic)`, so two people can each practise "Sorting".
@@ -927,6 +942,14 @@ either is refused with `422` and a plain sentence, checked once for every route 
 | GET    | `/api/dashboard`              | Home page data: totals, streak, this week, material counts, the unfinished quiz, recent quizzes, a 14-day activity strip and one suggested next step |
 | GET    | `/api/preferences/dashboard`  | Your welcome note and which Home cards show in what order; the standard layout if nothing is saved (0.24.0) |
 | PUT    | `/api/preferences/dashboard`  | `{welcome_note, widgets: [{id, visible}]}`, both required; note up to 280 characters, known ids, no repeats (0.24.0). Migration `0008`: an existing database needs `alembic upgrade head` |
+| GET    | `/api/preferences/goal`       | `{daily_goal}`: quizzes a day, or null if never chosen (0.25.0) |
+| PUT    | `/api/preferences/goal`       | `{daily_goal}`, 1 to 10. Migration `0009`: an existing database needs `alembic upgrade head` |
+| GET    | `/api/messages`               | Your newest 50 messages and the unread count (0.25.0) |
+| GET    | `/api/messages/unread`        | `{unread}`, for the bell |
+| POST   | `/api/messages/{id}/read`     | Mark one read; someone else's is 404 |
+| POST   | `/api/messages/read-all`      | `{up_to}`: mark yours read, up to that id |
+| GET    | `/api/messages/settings`      | `{goal, mistakes, level}`: which kinds you get, all on to begin with |
+| PATCH  | `/api/messages/settings`      | Any of the three switches |
 | GET    | `/api/history`                | Your quizzes newest first, `?status=&topic=&q=&archived=exclude\|only\|include&limit=&offset=`, with `{total, items}`; items carry `title`, `display_title` (title, else topic, else "Mixed quiz") and `archived` (0.20.3) |
 | GET    | `/api/mistakes`               | Questions the student currently gets wrong, newest miss first, `?topic=`, with `{total, topics, items}` |
 | POST   | `/api/mistakes/practice`      | `{topic?, question_count?, time_limit_minutes?}` → a new quiz made from open mistakes (404 when there are none) |

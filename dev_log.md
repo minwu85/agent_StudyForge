@@ -1703,7 +1703,7 @@ running server with a browser (no screen changed; the tests drive the applicatio
 
 ## 0.25.0 Message centre
 
-**Status:** planned 2026-12-25.
+**Status:** done 2026-12-25.
 
 **What:** a bell in the header with an unread count, a Messages page, mark as read, and a switch for each kind of
 message: daily goal reached, mistakes waiting, level up.
@@ -1738,6 +1738,47 @@ colour alone ([PatternFly badge](https://www.patternfly.org/components/badge/acc
 **Tests planned:** each kind, its duplicates and its switch; a failing message leaves the quiz handed in; two people;
 read, read all, the level link both ways; migration; then the bell, the page (empty, error, marking, focus), the settings
 switches, the goal carried over and saved in order, and the older count arriving late.
+
+### Problems
+
+1. **Dark mode: the current page was dark green on near-black** (the bell on `/messages`, and already before this
+   release the current tab of the mobile bottom bar). Dark mode recolours `.text-leaf-800`, but
+   `aria-[current=page]:text-leaf-800` is a class of its own, and the contrast check reads only plain classes. Seen in
+   the browser.
+2. **At 320 px the header had no room for a fourth button:** the account button ran past the edge of the screen.
+3. **A new daily goal could be read back as the old one:** change it on Home, open Settings at once, and the read
+   overtook the save. Found reviewing the diff.
+4. **Five injected faults passed the tests:** yesterday's quizzes counting towards today's goal; a second goal message
+   stopped only by the unique key; "mistakes waiting" after an all-right quiz; no rollback after a write the database
+   refused; and Home showing its cards before the goal had arrived.
+5. **A test from `0.21.1` was flaky:** "goes away after Got it" looked for the card without waiting. It failed once in
+   the fault runner with its output shown; an earlier baseline failure there printed nothing, so its cause is not known.
+6. **Mistakes in my own tests and tools:** wrong column names in the migration test; a `beforeEach` that returned the
+   mock, which Vitest then called as a teardown; a daily-goal test that failed the first save before the second click
+   existed; a fault runner started with a time limit shorter than the run (stopped, no file left changed) that could not
+   print non-ASCII output.
+
+### Solutions
+
+1. A dark rule for each variant in use, and `test/darkVariants.test.ts`, which fails when one has none (own commit).
+2. The theme button is hidden below 360 px; the theme is still in Settings.
+3. Reading the goal waits for the saves still on their way.
+4. A test for each of the five; all five faults are now caught.
+5. The test waits for the card to leave (own commit).
+
+### Checks
+
+- 51 faults injected one at a time (26 backend, 25 frontend): 46 caught at first, the other 5 after the new tests.
+- In a browser against the real API on SQLite, with a demo account: a quiz handed in showed 3 unread; "Got it" on
+  Results took it to 2; mark one and mark all, with focus landing on the link and then the count line; dark theme;
+  320 px; the goal and a switch kept after a reload, and the goal on Home.
+- Clean checkout of the committed code: 1109 backend and 917 frontend tests passed, with type check, lint and build.
+- **Not checked:** PostgreSQL (the migration and the message writes have run on SQLite only), a screen reader, and two
+  tabs handing in at the same moment (the unique key is what guards that).
+
+### Next steps
+
+`alembic upgrade head` on an existing database. Next in the roadmap: `0.26.0`, the release candidate.
 
 
 ---

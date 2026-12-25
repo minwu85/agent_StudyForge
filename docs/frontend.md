@@ -90,6 +90,8 @@ Follow these when adding a page or a dialog.
 /progress       Progress     Quizzes completed, average score, a score-over-time chart, accuracy by
                               topic, and a Learning memory section (weak/strong topics, a practice
                               recommendation, recent mistakes)
+/messages       Messages     Goals reached, mistakes waiting and level ups, newest first, with mark one or all as read;
+                             reached from the bell in the header and the Track group of the sidebar (0.25.0)
 /coding         Coding       Write a Python function in a plain editor, run it against tests, see per-test
                               results and feedback (needs CODE_EXECUTION_ENABLED on the backend);
                               past attempts at the problem listed below the result (stage 15)
@@ -118,7 +120,7 @@ server does not answer; a 401 from any page signs the app out via the intercepto
                               a "suggested lower level" notice that changes nothing unless accepted
 /skills/placement Placement quiz  Levels (0.21.1): intro (about 8 questions, skippable), one question at a time with a step counter and
                               "Stop for now", resume after a refresh, and a result (level, right answers by topic)
-/settings       Settings     Theme (light, dark, or follow the system live), daily goal, keyboard shortcuts, and a
+/settings       Settings     Theme (light, dark, or follow the system live), daily goal, message switches, keyboard shortcuts, and a
                               confirmed reset of those two preferences (stage 15)
 /topics         Topics       What each topic holds: counts by difficulty, weeks, sample questions, your accuracy,
                               and practice links (stage 16)
@@ -200,7 +202,9 @@ frontend/src/
 │   └── Mistakes.ts           open mistake, topic count, practice request
 ├── lib/
 │   ├── format.ts             formatDate, formatDuration, scoreBand (70 / 40), greeting, quizSetupLink
-│   ├── dailyGoal.ts          the saved daily quiz goal (1 to 10, localStorage, safe when storage is blocked; clearGoal for Reset)
+│   ├── dailyGoal.ts          the daily quiz goal, kept on the account: load (carries an old browser value over once) and save, in order
+│   ├── useDailyGoal.ts       the goal for Home and Settings: shown at once, put back if the newest save fails
+│   ├── useUnreadCount.ts     the bell's number: a new page, window focus, and an announcement (messagesChanged.ts)
 │   ├── focusTrap.ts          trapTab: keeps Tab inside a dialog (review dialog and command palette, stage 15)
 │   ├── theme.ts              light, dark or system: the saved choice (nothing saved = system), the live system watcher; applied as data-theme on the page root
 │   ├── csv.ts                csvCell (quotes, and formulas defused), historyToCsv, downloadTextFile (UTF-8 with a byte-order mark)
@@ -210,6 +214,17 @@ frontend/src/
     ├── useTimer.ts            countdown hook used by the Quiz page's exam timer
     └── useTheme.ts            useThemeState (used once, by ThemeProvider) and useTheme (reads the shared theme, choice and toggle)
 ```
+
+## Messages and the bell (0.25.0)
+
+- The bell is a link, not a popup. Its name carries the number ("Messages, 2 unread"); the badge is hidden from screen
+  readers and shows at most "9+". There is no polling: the number is asked for again on a new page, when the window gets
+  focus, and when something announces a change (a hand-in, "Got it", a message read).
+- On the page an unread message says "New" as well as looking different. After a button disappears, focus moves to
+  the message's link or to the count line, unless the person has already moved on.
+- Below 360 px the header's theme button is hidden to make room; the theme is still in Settings.
+- Dark mode recolours some green text classes one by one, and a variant (`hover:`, `aria-[current=page]:`) is a class of
+  its own: `test/darkVariants.test.ts` fails when one in use has no dark rule.
 
 ## How a quiz attempt flows through the frontend
 
@@ -557,7 +572,7 @@ backend actually sends that shape (the backend's own response-schema tests cover
 | `pages/Mistakes/Mistakes.test.tsx` | 17 | **stage 14:** chips with counts, each mistake with its last answer, the right answer and the explanation, blank answers say so, singular and plural, filtering asks the server and keeps the chips, **a slow answer for an old topic is ignored and the old list is hidden while loading**, practice capped at ten and limited to the chosen topic, the button disabled while starting, a failed start keeps the list and can retry, both empty states, a load failure is an alert not the all-clear |
 | `pages/Results/Results.test.tsx` | 21 | score, message per band, time, review shown at once, topic breakdown weakest first, the practice link, filter counts and each filter, the active chip, the all-correct message, correct and wrong marks, flagged label, and a failing review keeping the score; **stage 15:** a hidden level-1 heading |
 | `components/dashboard/DailyGoal.test.tsx` | 6 | **stage 14:** starts at one a day, the ring fills in proportion and never runs past full, "reached" the moment the last quiz is done (not one later), raising and lowering remembered across a remount, limits of 1 and 10 |
-| `lib/dailyGoal.test.ts` | 9 | clamping to whole numbers from 1 to 10 (the limits are pinned as literals), the default, junk and out-of-range saved values, blocked storage on read and on write |
+| `lib/dailyGoal.test.ts` | n/a | the limits (pinned as literals), the account goal, the old browser value carried over once and forgotten, blocked storage, saves in order, a read that waits for them |
 | `services/mistakesApi.test.ts` | 4 | an empty or missing topic is not sent, a topic is, the practice request is posted as given |
 | `lib/format.test.ts`, `services/dashboardApi.test.ts` | 25, 4 | score bands at their edges, durations, dates, greetings, the Quiz Setup link; empty filters are not sent but an offset of 0 is |
 | `test/accessibility.test.tsx` | 16 | **every form control on eight pages has an accessible name** (History added in stage 13, Settings in stage 15), and **each of those pages has exactly one level-1 heading** (stage 15) |
