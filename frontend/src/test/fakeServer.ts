@@ -74,7 +74,7 @@ export const SERVER: Record<string, unknown> = {
       pages_needing_ocr: 0, chunk_count: 4, error_message: null, created_at: WHEN,
     },
   ],
-  '/coding/status': { enabled: true },
+  '/coding/status': { enabled: true, allowed: true },
   '/coding/questions': [{ id: 1, title: 'Sum of evens', difficulty: 'easy', function_name: 'sum_even' }],
   '/coding/questions/1': {
     id: 1, title: 'Sum of evens', difficulty: 'easy', function_name: 'sum_even', prompt: 'Write sum_even.',

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { messageFrom } from '../../lib/apiError'
 import { isRepeatClick } from '../../lib/clicks'
 import { useCourse } from '../../lib/useCourse'
 import { getWeeks } from '../../services/courseApi'
@@ -8,6 +9,9 @@ import type { ChunkSearchResult, DocumentPublic } from '../../types/Document'
 import { CourseProblem } from '../../components/ui/CourseProblem'
 import { LoadError } from '../../components/ui/LoadError'
 import { PageHeader } from '../../components/ui/PageHeader'
+
+// The server's default limit (MAX_UPLOAD_BYTES). The server decides; this only words a failure that got no answer.
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
 const STATUS_STYLES: Record<DocumentPublic['status'], string> = {
   pending: 'bg-stone-100 text-stone-600',
@@ -63,8 +67,11 @@ export function Documents() {
       await uploadDocument(course.id, selectedWeekId ? Number(selectedWeekId) : null, file)
       loadDocuments(course.id)
       if (fileInputRef.current) fileInputRef.current.value = ''
-    } catch {
-      setError('Upload failed. Only PDF files are supported right now.')
+    } catch (problem) {
+      // The server says which rule the file broke: not a PDF, too large, too many documents. A file far over the limit
+      // is cut off while still being sent, so the browser gets no answer to show.
+      const unanswered = file.size > MAX_UPLOAD_BYTES ? 'The file is larger than 20 MB.' : 'Upload failed. Is the backend running?'
+      setError(messageFrom(problem, unanswered))
     } finally {
       setUploading(false)
     }
@@ -138,8 +145,12 @@ export function Documents() {
               ref={fileInputRef}
               type="file"
               accept="application/pdf"
+              aria-describedby="doc-file-rules"
               className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
             />
+            <p id="doc-file-rules" className="mt-1 text-xs text-stone-500">
+              Up to 20 MB and 500 pages.
+            </p>
           </div>
           <button
             type="submit"

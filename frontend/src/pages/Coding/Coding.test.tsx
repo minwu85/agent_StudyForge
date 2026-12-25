@@ -72,7 +72,7 @@ const deferred = <T,>() => {
 }
 
 beforeEach(() => {
-  getCodingStatus.mockReset().mockResolvedValue({ enabled: true })
+  getCodingStatus.mockReset().mockResolvedValue({ enabled: true, allowed: true })
   getCodingQuestions.mockReset().mockResolvedValue([SUM_EVEN, PALINDROME])
   getCodingQuestion.mockReset().mockImplementation(async (id) => (id === 1 ? SUM_EVEN : PALINDROME))
   submitCode.mockReset().mockResolvedValue(submission())
@@ -100,11 +100,20 @@ describe('Coding page: loading', () => {
   })
 
   it('explains how to switch it on and disables Run when the backend has execution off', async () => {
-    getCodingStatus.mockResolvedValue({ enabled: false })
+    getCodingStatus.mockResolvedValue({ enabled: false, allowed: false })
     await renderPage()
 
     expect(screen.getByRole('note')).toHaveTextContent('CODE_EXECUTION_ENABLED=true')
     expect(runButton()).toBeDisabled()
+  })
+
+  it('tells an account that may not run code why, and disables Run', async () => {
+    getCodingStatus.mockResolvedValue({ enabled: true, allowed: false })
+    await renderPage()
+
+    expect(await screen.findByRole('note')).toHaveTextContent('Only an owner of this server can run code')
+    expect(runButton()).toBeDisabled()
+    expect(editor().value).toBe(SUM_EVEN.starter_code) // the problem can still be read
   })
 
   it('says so inline when the backend cannot be reached, without hiding the page', async () => {

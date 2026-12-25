@@ -173,7 +173,7 @@ describe('Profile page: password', () => {
 
   it.each([
     ['no current password', '', 'a brand new one', 'a brand new one', 'Enter your current password.'],
-    ['a short new password', 'old password', 'short', 'short', 'Use at least 8 characters for the new password.'],
+    ['a short new password', 'old password', 'short', 'short', 'Use at least 12 characters for the new password.'],
     ['two different new passwords', 'old password', 'a brand new one', 'a brand new two', 'The two new passwords do not match.'],
   ])('checks %s before asking the server', async (_label, current, next, again, message) => {
     const user = userEvent.setup()

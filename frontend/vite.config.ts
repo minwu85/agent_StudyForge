@@ -1,15 +1,27 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { contentSecurityPolicy } from './csp.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), contentSecurityPolicy()],
+  // Headers for `vite preview`, which serves the built app. A real web server should send the same.
+  preview: {
+    headers: {
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "frame-ancestors 'none'",
+    },
+  },
   server: {
     proxy: {
       '/api': {
         target: 'http://localhost:8000',
-        changeOrigin: true,
+        // Keep the Host the browser used. The backend checks it against ALLOWED_HOSTS, and compares it with Origin for
+        // browsers that send no Sec-Fetch-Site (any browser on plain http away from localhost).
+        changeOrigin: false,
       },
     },
   },

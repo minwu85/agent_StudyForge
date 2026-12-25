@@ -4,7 +4,8 @@ export function looksLikeEmail(value: string): boolean {
   return email.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
 }
 
-export const MIN_PASSWORD = 8
+// The server has the last word (password_service.py): it also refuses common and guessable ones, and says why.
+export const MIN_PASSWORD = 12
 export const MAX_PASSWORD = 128
 
 /**

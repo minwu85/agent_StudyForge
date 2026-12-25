@@ -16,6 +16,10 @@ const DIFFICULTIES: (Difficulty | 'any')[] = ['any', 'easy', 'medium', 'hard']
 const GENERATE_DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard']
 const VALID_DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard']
 
+// The server's limits for one quiz (schemas/quiz.py).
+const MAX_QUESTIONS = 200
+const MAX_MINUTES = 600
+
 export function QuizSetup() {
   const navigate = usePageNavigate()
   const [searchParams] = useSearchParams()
@@ -94,7 +98,8 @@ export function QuizSetup() {
 
   // The input's max is what is available, so a default of 10 on a topic with 6 questions would make the browser
   // refuse to submit the form. Show and send the number that is actually possible.
-  const count = maxAvailable > 0 ? Math.min(questionCount, maxAvailable) : questionCount
+  const most = Math.min(maxAvailable, MAX_QUESTIONS)
+  const count = maxAvailable > 0 ? Math.min(questionCount, most) : questionCount
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -336,13 +341,13 @@ export function QuizSetup() {
 
         <div>
           <label htmlFor="quiz-count" className="block text-sm font-medium text-stone-700 mb-1">
-            Number of questions {maxAvailable > 0 && `(up to ${maxAvailable} available)`}
+            Number of questions {maxAvailable > 0 && `(up to ${most} available)`}
           </label>
           <input
             id="quiz-count"
             type="number"
             min={1}
-            max={Math.max(maxAvailable, 1)}
+            max={Math.max(most, 1)}
             value={count}
             onChange={(e) => setQuestionCount(Number(e.target.value))}
             className="w-full rounded-md border border-stone-300 px-3 py-2"
@@ -357,6 +362,7 @@ export function QuizSetup() {
             id="quiz-time"
             type="number"
             min={1}
+            max={MAX_MINUTES}
             value={timeLimit}
             onChange={(e) => setTimeLimit(e.target.value === '' ? '' : Number(e.target.value))}
             className="w-full rounded-md border border-stone-300 px-3 py-2"

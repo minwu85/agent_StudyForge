@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { AxiosError, type AxiosResponse } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as courseApi from '../../services/courseApi'
 import * as documentApi from '../../services/documentApi'
@@ -95,5 +96,39 @@ describe('Documents page: asking about another document', () => {
 
     expect(screen.getByRole('button', { name: 'Keep it' })).toHaveFocus()
     expect(screen.getByRole('alertdialog', { name: 'Delete notes.pdf?' })).toBeInTheDocument()
+  })
+})
+
+describe('Documents page: a refused upload', () => {
+  const choose = async (user: ReturnType<typeof userEvent.setup>, size = 1) => {
+    render(<Documents />)
+    await screen.findByText('notes.pdf')
+    const file = new File(['x'], 'slides.pdf', { type: 'application/pdf' })
+    Object.defineProperty(file, 'size', { value: size })
+    await user.upload(screen.getByLabelText('PDF file'), file)
+    await user.click(screen.getByRole('button', { name: 'Upload' }))
+  }
+
+  it("shows the server's reason, not a guess", async () => {
+    vi.mocked(documentApi.uploadDocument).mockReset().mockRejectedValue(
+      new AxiosError('no', undefined, undefined, undefined, { data: { detail: 'The file is larger than 20 MB.' } } as AxiosResponse),
+    )
+    await choose(userEvent.setup({ delay: null }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The file is larger than 20 MB.')
+  })
+
+  it('asks about the server when there was no answer', async () => {
+    vi.mocked(documentApi.uploadDocument).mockReset().mockRejectedValue(new Error('offline'))
+    await choose(userEvent.setup({ delay: null }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Upload failed. Is the backend running?')
+  })
+
+  it('names the size when a very large file is cut off before any answer', async () => {
+    vi.mocked(documentApi.uploadDocument).mockReset().mockRejectedValue(new Error('connection reset'))
+    await choose(userEvent.setup({ delay: null }), 40 * 1024 * 1024)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The file is larger than 20 MB.')
   })
 })

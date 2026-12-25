@@ -58,4 +58,6 @@ export interface SubmissionHistoryItem {
 
 export interface CodingStatus {
   enabled: boolean
+  /** Whether this account may run code: only owners may. */
+  allowed: boolean
 }

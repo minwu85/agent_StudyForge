@@ -78,6 +78,7 @@ function CaseRow({ result, functionName }: { result: CaseResult; functionName: s
 
 export function Coding() {
   const [enabled, setEnabled] = useState<boolean | null>(null)
+  const [allowed, setAllowed] = useState(true)
   const [questions, setQuestions] = useState<CodingQuestionSummary[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -127,7 +128,10 @@ export function Coding() {
 
   useEffect(() => {
     getCodingStatus()
-      .then((status) => setEnabled(status.enabled))
+      .then((status) => {
+        setEnabled(status.enabled)
+        setAllowed(status.allowed)
+      })
       .catch(() => setLoadFailed(true))
     getCodingQuestions()
       .then((list) => {
@@ -193,6 +197,13 @@ export function Coding() {
         </div>
       )}
 
+      {enabled === true && !allowed && (
+        <p role="note" className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          Only an owner of this server can run code, because it runs on the server itself. You can still read the
+          problems.
+        </p>
+      )}
+
       {loadFailed && <LoadError onRetry={retry}>Could not load the problems. Is the backend running?</LoadError>}
       {error && (
         <p role="alert" className="mb-4 text-sm text-red-600">
@@ -256,7 +267,7 @@ export function Coding() {
                 <button
                   type="button"
                   onClick={() => void handleRun()}
-                  disabled={running || enabled === false || !code.trim()}
+                  disabled={running || enabled === false || !allowed || !code.trim()}
                   className="rounded-lg bg-leaf-600 px-5 py-2 text-sm font-medium text-white hover:bg-leaf-700 disabled:opacity-50"
                 >
                   {running ? 'Running…' : 'Run tests'}

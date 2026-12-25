@@ -53,14 +53,14 @@ describe('Register page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Create your account' })).toBeInTheDocument()
     expect(screen.getByLabelText('Your name')).toBeInTheDocument()
     expect(screen.getByLabelText('Email')).toBeInTheDocument()
-    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(/At least 8 characters/)
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(/At least 12 characters/)
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
   })
 
   it.each([
-    ['a missing name', '', 'ana@example.com', 'long enough', 'Enter your name.'],
-    ['a bad email', 'Ana', 'ana@', 'long enough', 'Enter a valid email address.'],
-    ['a short password', 'Ana', 'ana@example.com', 'short', 'Use at least 8 characters for the password.'],
+    ['a missing name', '', 'ana@example.com', 'long enough pass', 'Enter your name.'],
+    ['a bad email', 'Ana', 'ana@', 'long enough pass', 'Enter a valid email address.'],
+    ['a short password', 'Ana', 'ana@example.com', 'short', 'Use at least 12 characters for the password.'],
     ['a very long password', 'Ana', 'ana@example.com', 'x'.repeat(129), 'Use at most 128 characters for the password.'],
   ])('checks %s before asking the server', async (_label, name, email, password, message) => {
     const user = userEvent.setup({ delay: null })
@@ -73,9 +73,9 @@ describe('Register page', () => {
   it('creates the account with the three fields and goes Home signed in', async () => {
     const user = userEvent.setup({ delay: null })
     renderPage()
-    await fill(user, 'Ana', 'ana@example.com', 'long enough')
+    await fill(user, 'Ana', 'ana@example.com', 'long enough pass')
 
-    expect(register).toHaveBeenCalledWith({ email: 'ana@example.com', display_name: 'Ana', password: 'long enough' })
+    expect(register).toHaveBeenCalledWith({ email: 'ana@example.com', display_name: 'Ana', password: 'long enough pass' })
     expect(await screen.findByText('home page')).toBeInTheDocument()
   })
 
@@ -85,7 +85,7 @@ describe('Register page', () => {
       new AxiosError('x', 'E', undefined, undefined, { status: 409, data: { detail: 'An account with that email already exists.' } } as AxiosResponse),
     )
     renderPage()
-    await fill(user, 'Ana', 'ana@example.com', 'long enough')
+    await fill(user, 'Ana', 'ana@example.com', 'long enough pass')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('An account with that email already exists.')
     expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled()
