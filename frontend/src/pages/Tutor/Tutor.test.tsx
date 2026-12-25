@@ -115,7 +115,7 @@ describe('Tutor page: starting', () => {
     getCourses.mockRejectedValue(new Error('offline'))
     render(<Tutor />)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load courses/weeks')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load courses. Is the backend running?')
     expect(screen.getByRole('heading', { name: 'Tutor' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start tutoring session' })).toBeDisabled()
   })

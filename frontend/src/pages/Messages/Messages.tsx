@@ -1,6 +1,7 @@
 import { CheckCheck, Medal, NotebookPen, Target, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { LoadError } from '../../components/ui/LoadError'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { getMessages, markAllRead, markMessageRead } from '../../services/messageApi'
 import type { Message, MessageKind, MessageList } from '../../types/Message'
@@ -103,14 +104,7 @@ export function Messages() {
         <div role="status" aria-label="Loading your messages" className="h-40 rounded-2xl border border-stone-200 bg-white" />
       )}
 
-      {loadFailed && (
-        <div role="alert" className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Could not load your messages.{' '}
-          <button type="button" onClick={load} className="font-medium underline">
-            Try again
-          </button>
-        </div>
-      )}
+      {loadFailed && <LoadError onRetry={load}>Could not load your messages.</LoadError>}
 
       {saveFailed && (
         <p role="alert" className="mb-4 text-sm text-red-700">

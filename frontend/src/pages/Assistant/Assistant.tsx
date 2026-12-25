@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getCourses } from '../../services/courseApi'
+import { useCourse } from '../../lib/useCourse'
 import { sendAgentMessage } from '../../services/agentApi'
-import type { CoursePublic } from '../../types/Course'
 import type { AgentChatResponse } from '../../types/Agent'
+import { CourseProblem } from '../../components/ui/CourseProblem'
 import { PageHeader } from '../../components/ui/PageHeader'
 
 const EXAMPLES = [
@@ -157,17 +157,12 @@ function ExchangeView({ exchange }: { exchange: Exchange }) {
 }
 
 export function Assistant() {
-  const [course, setCourse] = useState<CoursePublic | null>(null)
+  const courseState = useCourse()
+  const { course } = courseState
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    getCourses()
-      .then((courses) => setCourse(courses[0] ?? null))
-      .catch(() => setError('Could not load courses. Is the backend running?'))
-  }, [])
 
   async function send(text: string) {
     const trimmed = text.trim()
@@ -194,11 +189,15 @@ export function Assistant() {
         session or your progress, hands the request to the right agent, and shows you each step it took.
       </p>
 
+      <CourseProblem {...courseState} />
       {error && (
         <p role="alert" className="mb-4 text-sm text-red-600">
           {error}
         </p>
       )}
+      <p aria-live="polite" className="sr-only">
+        {exchanges.length > 0 && !sending ? `Reply ${exchanges.length} is above the request box.` : ''}
+      </p>
 
       {exchanges.length > 0 && (
         <div className="mb-6 space-y-6">

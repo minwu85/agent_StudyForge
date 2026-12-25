@@ -29,6 +29,7 @@ import { TodayBox } from '../../components/plan/TodayBox'
 import { LevelPrompt } from '../../components/skills/LevelPrompt'
 import { LevelUpNotice } from '../../components/skills/LevelUpNotice'
 import { ACCENTS, type Accent } from '../../components/ui/accents'
+import { LoadError } from '../../components/ui/LoadError'
 import { formatDate, greeting } from '../../lib/format'
 import { useDailyGoal } from '../../lib/useDailyGoal'
 import { useSkills } from '../../lib/useSkills'
@@ -74,6 +75,7 @@ export function Home() {
   const wasCustomising = useRef(false)
   // undefined while loading; null when there is no plan to show, and the dashboard's next step stands in for it.
   const [plan, setPlan] = useState<PlanResponse | null | undefined>(undefined)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     getDashboard()
@@ -85,7 +87,17 @@ export function Home() {
     getDashboardPreferences()
       .then(setPreferences)
       .catch(() => setPreferences(null))
-  }, [])
+  }, [attempt])
+
+  // Everything the page is made of is asked for again, as when it opened.
+  const retry = () => {
+    setError(null)
+    setPlan(undefined)
+    setPreferences(undefined)
+    setAttempt((n) => n + 1)
+    if (daily.unavailable) daily.retry()
+    if (skillsFailed) void reloadSkills()
+  }
 
   // Closing the panel gives focus back to the button that opened it (which was disabled while it was open).
   useLayoutEffect(() => {
@@ -300,9 +312,9 @@ export function Home() {
       </section>
 
       {error && (
-        <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <LoadError onRetry={retry} className="">
           {error}
-        </p>
+        </LoadError>
       )}
 
       {ready && skills && (

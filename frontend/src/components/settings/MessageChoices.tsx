@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getMessageSettings, setMessageWanted } from '../../services/messageApi'
 import type { MessageKind, MessageSettings } from '../../types/Message'
+import { LoadError } from '../ui/LoadError'
 
 const CHOICES: { kind: MessageKind; label: string }[] = [
   { kind: 'goal', label: 'When I reach my daily goal' },
@@ -13,12 +14,18 @@ export function MessageChoices() {
   const [settings, setSettings] = useState<MessageSettings | null>(null)
   const [error, setError] = useState<string | null>(null)
   const saving = useRef(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     getMessageSettings()
       .then(setSettings)
       .catch(() => setError('Could not load your message choices.'))
-  }, [])
+  }, [attempt])
+
+  const retry = () => {
+    setError(null)
+    setAttempt((n) => n + 1)
+  }
 
   async function change(kind: MessageKind, wanted: boolean) {
     if (!settings || saving.current) return // one at a time, so answers cannot arrive out of order
@@ -58,7 +65,12 @@ export function MessageChoices() {
         </div>
       )}
 
-      {error && (
+      {error && !settings && (
+        <LoadError onRetry={retry} className="mt-2">
+          {error}
+        </LoadError>
+      )}
+      {error && settings && (
         <p role="alert" className="mt-2 text-xs text-red-700">
           {error}
         </p>

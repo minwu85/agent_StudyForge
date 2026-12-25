@@ -1,24 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getCourses } from '../../services/courseApi'
+import { useCourse } from '../../lib/useCourse'
 import { askStudy } from '../../services/studyApi'
-import type { CoursePublic } from '../../types/Course'
 import type { StudyChatResponse } from '../../types/Study'
+import { CourseProblem } from '../../components/ui/CourseProblem'
 import { PageHeader } from '../../components/ui/PageHeader'
 
 export function Study() {
-  const [course, setCourse] = useState<CoursePublic | null>(null)
+  const courseState = useCourse()
+  const { course } = courseState
   const [question, setQuestion] = useState('')
   const [asking, setAsking] = useState(false)
   const [response, setResponse] = useState<StudyChatResponse | null>(null)
   const [showPrompt, setShowPrompt] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    getCourses()
-      .then((courses) => setCourse(courses[0] ?? null))
-      .catch(() => setError('Could not load courses. Is the backend running?'))
-  }, [])
 
   async function handleAsk(e: React.FormEvent) {
     e.preventDefault()
@@ -41,7 +36,16 @@ export function Study() {
       <PageHeader path="/study" title="Study" />
       {course && <p className="text-sm text-stone-500 mb-6">{course.name}</p>}
 
-      {error && <p className="mb-4 text-red-600 text-sm">{error}</p>}
+      <CourseProblem {...courseState} />
+      {error && (
+        <p role="alert" className="mb-4 text-red-600 text-sm">
+          {error}
+        </p>
+      )}
+      {/* The answer can be long, so only its arrival is announced. */}
+      <p aria-live="polite" className="sr-only">
+        {response && !asking ? 'The answer is below the question.' : ''}
+      </p>
 
       <form onSubmit={handleAsk} className="flex gap-2">
         <input
@@ -55,7 +59,7 @@ export function Study() {
         />
         <button
           type="submit"
-          disabled={asking}
+          disabled={asking || !course}
           className="rounded-md bg-leaf-600 px-5 py-2 text-sm font-medium text-white hover:bg-leaf-700 disabled:opacity-50"
         >
           {asking ? 'Asking…' : 'Ask'}

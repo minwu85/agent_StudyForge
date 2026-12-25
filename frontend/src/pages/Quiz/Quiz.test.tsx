@@ -116,7 +116,7 @@ describe('Quiz page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Flag' }))
     expect(screen.getByRole('button', { name: 'Flagged' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '3' })) // jump to the last question
+    await user.click(screen.getByRole('button', { name: /^Question 3,/ })) // jump to the last question
     await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
     await user.click(screen.getByRole('button', { name: /^Submit with \d+ unanswered$/ }))
 
@@ -129,7 +129,7 @@ describe('Quiz page', () => {
     renderQuiz()
     await screen.findByText('First question?')
 
-    await user.click(screen.getByRole('button', { name: '3' }))
+    await user.click(screen.getByRole('button', { name: /^Question 3,/ }))
     await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
 
     const dialog = screen.getByRole('dialog', { name: 'Review your answers' })
@@ -219,7 +219,7 @@ describe('Quiz page', () => {
     renderQuiz()
     await screen.findByText('First question?')
     await user.click(screen.getByLabelText(/B1/))
-    await user.click(screen.getByRole('button', { name: '3' }))
+    await user.click(screen.getByRole('button', { name: /^Question 3,/ }))
 
     await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
     await user.click(screen.getByRole('button', { name: /^Submit with \d+ unanswered$/ }))
@@ -227,10 +227,10 @@ describe('Quiz page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not submit the quiz')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByText('Third question?')).toBeInTheDocument() // the exam is still there
-    await user.click(screen.getByRole('button', { name: '1' }))
+    await user.click(screen.getByRole('button', { name: /^Question 1,/ }))
     expect(screen.getByLabelText(/B1/)).toBeChecked() // and so is the answer already given
 
-    await user.click(screen.getByRole('button', { name: '3' }))
+    await user.click(screen.getByRole('button', { name: /^Question 3,/ }))
     await user.click(screen.getByRole('button', { name: 'Submit Exam' }))
     await user.click(screen.getByRole('button', { name: /^Submit with \d+ unanswered$/ }))
 

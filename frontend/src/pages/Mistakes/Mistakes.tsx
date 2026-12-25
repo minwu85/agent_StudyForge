@@ -5,6 +5,7 @@ import { formatDate } from '../../lib/format'
 import { getMistakes, practiceMistakes } from '../../services/mistakesApi'
 import type { AnswerOption } from '../../types/Question'
 import type { OpenMistake, OpenMistakesResponse } from '../../types/Mistakes'
+import { LoadError } from '../../components/ui/LoadError'
 import { PageHeader } from '../../components/ui/PageHeader'
 
 const PRACTICE_SIZE = 10
@@ -26,6 +27,7 @@ export function Mistakes() {
   const [failedTopic, setFailedTopic] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [practiceError, setPracticeError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let stale = false
@@ -39,7 +41,7 @@ export function Mistakes() {
     return () => {
       stale = true
     }
-  }, [topic])
+  }, [topic, attempt])
 
   // The list is only ever shown for the topic it was fetched for; the chips come from the latest answer of any
   // topic, so they stay on screen while a new topic loads.
@@ -77,9 +79,14 @@ export function Mistakes() {
       </p>
 
       {failed && (
-        <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <LoadError
+          onRetry={() => {
+            setFailedTopic(null)
+            setAttempt((n) => n + 1)
+          }}
+        >
           Could not load your mistakes. Is the backend running?
-        </p>
+        </LoadError>
       )}
 
       {chips.length > 0 && (

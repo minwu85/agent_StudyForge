@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import { getCourses, getWeeks } from '../../services/courseApi'
+import { useCourse } from '../../lib/useCourse'
+import { getWeeks } from '../../services/courseApi'
 import { createTutorSession, getTutorHint, submitTutorAnswer } from '../../services/tutorApi'
-import type { CoursePublic, WeekSummary } from '../../types/Course'
+import type { WeekSummary } from '../../types/Course'
 import type { AnswerOption } from '../../types/Question'
 import type { TutorAnswerResponse, TutorSessionPublic } from '../../types/Tutor'
+import { CourseProblem } from '../../components/ui/CourseProblem'
+import { LoadError } from '../../components/ui/LoadError'
 import { PageHeader } from '../../components/ui/PageHeader'
 
 const DIFFICULTY_LABEL: Record<string, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 const DIFFICULTY_RANK: Record<string, number> = { easy: 0, medium: 1, hard: 2 }
 
 export function Tutor() {
-  const [course, setCourse] = useState<CoursePublic | null>(null)
+  const courseState = useCourse()
+  const { course } = courseState
   const [weeks, setWeeks] = useState<WeekSummary[]>([])
+  const [weeksFailed, setWeeksFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [selectedWeekIds, setSelectedWeekIds] = useState<Set<number>>(new Set())
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -26,14 +32,11 @@ export function Tutor() {
   const hintRequest = useRef(0)
 
   useEffect(() => {
-    getCourses()
-      .then((courses) => {
-        const first = courses[0] ?? null
-        setCourse(first)
-        if (first) return getWeeks(first.id).then(setWeeks)
-      })
-      .catch(() => setError('Could not load courses/weeks. Is the backend running?'))
-  }, [])
+    if (!course) return
+    getWeeks(course.id)
+      .then(setWeeks)
+      .catch(() => setWeeksFailed(true))
+  }, [course, attempt])
 
   const toggleWeek = (weekId: number) => {
     setSelectedWeekIds((prev) => {
@@ -121,6 +124,17 @@ export function Tutor() {
       <div className="max-w-lg mx-auto">
         <PageHeader path="/tutor" title="Tutor" />
         {course && <p className="text-sm text-stone-500 mb-6">{course.name}</p>}
+        <CourseProblem {...courseState} />
+        {weeksFailed && (
+          <LoadError
+            onRetry={() => {
+              setWeeksFailed(false)
+              setAttempt((n) => n + 1)
+            }}
+          >
+            Could not load the weeks. You can still start with all of them.
+          </LoadError>
+        )}
         {errorBanner}
         <p className="text-sm text-stone-600 mb-6">
           The Tutor Agent walks through your uploaded material one passage at a time: it shows you a
@@ -130,10 +144,10 @@ export function Tutor() {
         </p>
 
         {weeks.length > 0 && (
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-stone-700 mb-2">
+          <fieldset className="mb-6">
+            <legend className="block text-sm font-medium text-stone-700 mb-2">
               Weeks {selectedWeekIds.size === 0 && '(none selected = all weeks)'}
-            </label>
+            </legend>
             <div className="grid grid-cols-2 gap-2">
               {weeks.map((w) => (
                 <label
@@ -156,7 +170,7 @@ export function Tutor() {
                 </label>
               ))}
             </div>
-          </div>
+          </fieldset>
         )}
 
         <button
@@ -249,6 +263,7 @@ export function Tutor() {
                 key={key}
                 type="button"
                 disabled={answered}
+                aria-pressed={isSelected}
                 onClick={() => setSelectedOption(key)}
                 className={`w-full flex items-center gap-3 rounded-md border px-4 py-3 text-left transition-colors ${
                   isCorrectOption
@@ -262,6 +277,9 @@ export function Tutor() {
               >
                 <span className="font-medium text-stone-500">{key}.</span>
                 <span>{text}</span>
+                {/* Said in words too: green and red alone do not reach everyone. */}
+                {isCorrectOption && <span className="ml-auto shrink-0 text-xs font-semibold text-emerald-700">✓ Correct answer</span>}
+                {isWrongSelected && <span className="ml-auto shrink-0 text-xs font-semibold text-red-700">✗ Your answer</span>}
               </button>
             )
           })}
@@ -272,6 +290,15 @@ export function Tutor() {
             Hint: <span className="font-mono">{hint}</span>
           </p>
         )}
+
+        {/* Always here, so that what appears in it is read out. */}
+        <div aria-live="polite">
+          {answered && (
+            <p className={`mt-5 text-sm font-medium ${result.is_correct ? 'text-emerald-700' : 'text-red-600'}`}>
+              {result.is_correct ? 'Correct!' : `Not quite — the correct answer was ${result.correct_answer}.`}
+            </p>
+          )}
+        </div>
 
         {!answered ? (
           <div className="mt-5 flex items-center gap-3">
@@ -291,10 +318,7 @@ export function Tutor() {
             </button>
           </div>
         ) : (
-          <div className="animate-rise mt-5">
-            <p className={`text-sm font-medium ${result.is_correct ? 'text-emerald-700' : 'text-red-600'}`}>
-              {result.is_correct ? 'Correct!' : `Not quite — the correct answer was ${result.correct_answer}.`}
-            </p>
+          <div className="animate-rise">
             {result.difficulty_changed && (
               <p className="text-sm text-leaf-700 mt-1">
                 Difficulty {DIFFICULTY_RANK[result.new_difficulty] > DIFFICULTY_RANK[result.previous_difficulty] ? 'increased' : 'decreased'} to{' '}

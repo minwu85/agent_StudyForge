@@ -1,10 +1,11 @@
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { dueText } from '../../lib/planText'
 import { getPlan } from '../../services/planApi'
-import type { PlanResponse, PlanTask } from '../../types/Plan'
+import type { PlanTask } from '../../types/Plan'
+import { useLoad } from '../../lib/useLoad'
+import { LoadError } from '../../components/ui/LoadError'
 
 function detail(task: PlanTask): string | null {
   if (!task.level_name) return null
@@ -12,14 +13,7 @@ function detail(task: PlanTask): string | null {
 }
 
 export function Plan() {
-  const [plan, setPlan] = useState<PlanResponse | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    getPlan()
-      .then(setPlan)
-      .catch(() => setError('Could not load your study plan. Is the backend running?'))
-  }, [])
+  const { data: plan, failure, retry } = useLoad(getPlan)
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -31,12 +25,12 @@ export function Plan() {
         </p>
       </div>
 
-      {error && (
-        <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          {error}
-        </p>
+      {failure && (
+        <LoadError onRetry={retry} className="">
+          Could not load your study plan. Is the backend running?
+        </LoadError>
       )}
-      {!plan && !error && <p className="text-sm text-stone-500">Working out your plan…</p>}
+      {!plan && !failure && <p className="text-sm text-stone-500">Working out your plan…</p>}
 
       {plan && (
         <>

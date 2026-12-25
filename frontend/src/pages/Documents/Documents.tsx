@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { isRepeatClick } from '../../lib/clicks'
-import { getCourses, getWeeks } from '../../services/courseApi'
+import { useCourse } from '../../lib/useCourse'
+import { getWeeks } from '../../services/courseApi'
 import { deleteDocument, getDocuments, searchDocuments, uploadDocument } from '../../services/documentApi'
-import type { CoursePublic, WeekSummary } from '../../types/Course'
+import type { WeekSummary } from '../../types/Course'
 import type { ChunkSearchResult, DocumentPublic } from '../../types/Document'
+import { CourseProblem } from '../../components/ui/CourseProblem'
+import { LoadError } from '../../components/ui/LoadError'
 import { PageHeader } from '../../components/ui/PageHeader'
 
 const STATUS_STYLES: Record<DocumentPublic['status'], string> = {
@@ -14,9 +17,12 @@ const STATUS_STYLES: Record<DocumentPublic['status'], string> = {
 }
 
 export function Documents() {
-  const [course, setCourse] = useState<CoursePublic | null>(null)
+  const courseState = useCourse()
+  const { course } = courseState
   const [weeks, setWeeks] = useState<WeekSummary[]>([])
-  const [documents, setDocuments] = useState<DocumentPublic[]>([])
+  // null until the list has arrived: before that, nothing may claim there are no documents.
+  const [documents, setDocuments] = useState<DocumentPublic[] | null>(null)
+  const [listFailed, setListFailed] = useState(false)
   const [selectedWeekId, setSelectedWeekId] = useState<string>('')
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -29,23 +35,22 @@ export function Documents() {
   const [searching, setSearching] = useState(false)
   const [results, setResults] = useState<ChunkSearchResult[] | null>(null)
 
-  const loadDocuments = (courseId: number) => {
+  const loadDocuments = useCallback((courseId: number) => {
+    setListFailed(false)
     getDocuments(courseId)
       .then(setDocuments)
-      .catch(() => setError('Could not load documents.'))
-  }
+      .catch(() => setListFailed(true))
+  }, [])
 
   useEffect(() => {
-    getCourses()
-      .then((courses) => {
-        const first = courses[0] ?? null
-        setCourse(first)
-        if (!first) return
-        getWeeks(first.id).then(setWeeks)
-        loadDocuments(first.id)
-      })
-      .catch(() => setError('Could not load courses. Is the backend running?'))
-  }, [])
+    if (!course) return
+    getWeeks(course.id)
+      .then(setWeeks)
+      .catch(() => undefined) // a week is optional when uploading
+    getDocuments(course.id)
+      .then(setDocuments)
+      .catch(() => setListFailed(true))
+  }, [course])
 
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault()
@@ -102,6 +107,7 @@ export function Documents() {
         <PageHeader path="/documents" title="Documents" />
         {course && <p className="text-sm text-stone-500 mb-6">{course.name}</p>}
 
+        <CourseProblem {...courseState} />
         {error && (
           <p role="alert" className="mb-4 text-red-600 text-sm">
             {error}
@@ -137,16 +143,24 @@ export function Documents() {
           </div>
           <button
             type="submit"
-            disabled={uploading}
+            disabled={uploading || !course}
             className="w-full rounded-lg bg-leaf-600 px-6 py-2.5 text-white font-medium hover:bg-leaf-700 disabled:opacity-50 transition-colors"
           >
             {uploading ? 'Uploading & processing…' : 'Upload'}
           </button>
         </form>
 
+        {listFailed && course && (
+          <LoadError onRetry={() => loadDocuments(course.id)} className="mt-6">
+            Could not load documents.
+          </LoadError>
+        )}
+        {documents === null && course && !listFailed && (
+          <p className="mt-6 text-sm text-stone-500">Loading your documents…</p>
+        )}
         <div className="motion-stagger mt-6 space-y-3">
-          {documents.length === 0 && <p className="text-sm text-stone-500">No documents uploaded yet.</p>}
-          {documents.map((doc) => (
+          {documents?.length === 0 && <p className="text-sm text-stone-500">No documents uploaded yet.</p>}
+          {documents?.map((doc) => (
             <div
               key={doc.id}
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-4 py-3"

@@ -6,6 +6,7 @@ export interface DailyGoalState {
   unavailable: boolean // it could not be read, so it cannot be changed
   saveFailed: boolean
   change: (goal: number) => void
+  retry: () => void // read it again, after it could not be
 }
 
 export function useDailyGoal(): DailyGoalState {
@@ -14,6 +15,7 @@ export function useDailyGoal(): DailyGoalState {
   const [saveFailed, setSaveFailed] = useState(false)
   const saved = useRef(DEFAULT_GOAL) // what the server has
   const asked = useRef(0)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     loadGoal()
@@ -25,6 +27,12 @@ export function useDailyGoal(): DailyGoalState {
         setUnavailable(true)
         setGoal(storedGoal() ?? DEFAULT_GOAL)
       })
+  }, [attempt])
+
+  const retry = useCallback(() => {
+    setUnavailable(false)
+    setGoal(null)
+    setAttempt((n) => n + 1)
   }, [])
 
   // Shown at once and saved behind. If the newest save fails, the number goes back to what the server has.
@@ -44,5 +52,5 @@ export function useDailyGoal(): DailyGoalState {
       })
   }, [])
 
-  return { goal, unavailable, saveFailed, change }
+  return { goal, unavailable, saveFailed, change, retry }
 }

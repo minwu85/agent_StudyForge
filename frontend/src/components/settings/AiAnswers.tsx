@@ -2,18 +2,25 @@ import { useEffect, useState } from 'react'
 import { messageFrom } from '../../lib/apiError'
 import { getAiStatus, setAiEnabled } from '../../services/aiApi'
 import type { AiStatus } from '../../types/Ai'
+import { LoadError } from '../ui/LoadError'
 
 /** The person's own switch for AI answers, with what turning it on sends away said before they do. */
 export function AiAnswers() {
   const [status, setStatus] = useState<AiStatus | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     getAiStatus()
       .then(setStatus)
       .catch((cause) => setError(messageFrom(cause, 'Could not check AI answers. Is the backend running?')))
-  }, [])
+  }, [attempt])
+
+  const retry = () => {
+    setError(null)
+    setAttempt((n) => n + 1)
+  }
 
   async function change(enabled: boolean) {
     setSaving(true)
@@ -68,7 +75,12 @@ export function AiAnswers() {
         </p>
       )}
 
-      {error && (
+      {error && !status && (
+        <LoadError onRetry={retry} className="mt-2">
+          {error}
+        </LoadError>
+      )}
+      {error && status && (
         <p role="alert" className="mt-2 text-xs text-red-700">
           {error}
         </p>

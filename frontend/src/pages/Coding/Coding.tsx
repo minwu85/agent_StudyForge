@@ -1,6 +1,7 @@
 import { isAxiosError } from 'axios'
 import { useEffect, useRef, useState } from 'react'
 import { formatDate } from '../../lib/format'
+import { LoadError } from '../../components/ui/LoadError'
 import { PageHeader } from '../../components/ui/PageHeader'
 import {
   getCodingQuestion,
@@ -77,7 +78,9 @@ function CaseRow({ result, functionName }: { result: CaseResult; functionName: s
 
 export function Coding() {
   const [enabled, setEnabled] = useState<boolean | null>(null)
-  const [questions, setQuestions] = useState<CodingQuestionSummary[]>([])
+  const [questions, setQuestions] = useState<CodingQuestionSummary[] | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [question, setQuestion] = useState<CodingQuestionPublic | null>(null)
   const [code, setCode] = useState('')
   const [running, setRunning] = useState(false)
@@ -125,14 +128,20 @@ export function Coding() {
   useEffect(() => {
     getCodingStatus()
       .then((status) => setEnabled(status.enabled))
-      .catch(() => setError('Could not reach the backend. Is it running?'))
+      .catch(() => setLoadFailed(true))
     getCodingQuestions()
       .then((list) => {
         setQuestions(list)
-        if (list.length > 0) void select(list[0].id)
+        // Not after a problem has been opened: trying again must not replace the code being written.
+        if (list.length > 0 && selectionRef.current === 0) void select(list[0].id)
       })
-      .catch(() => setError('Could not load the problems. Is the backend running?'))
-  }, [])
+      .catch(() => setLoadFailed(true))
+  }, [attempt])
+
+  const retry = () => {
+    setLoadFailed(false)
+    setAttempt((n) => n + 1)
+  }
 
   async function handleRun() {
     if (!question || running) return
@@ -184,15 +193,22 @@ export function Coding() {
         </div>
       )}
 
+      {loadFailed && <LoadError onRetry={retry}>Could not load the problems. Is the backend running?</LoadError>}
       {error && (
         <p role="alert" className="mb-4 text-sm text-red-600">
           {error}
         </p>
       )}
+      {!questions && !loadFailed && <p className="text-sm text-stone-500">Loading the problems…</p>}
+      {questions?.length === 0 && (
+        <p className="rounded-xl border border-stone-200 bg-white p-5 text-sm text-stone-600">
+          There are no coding problems on this server yet.
+        </p>
+      )}
 
       <div className="flex flex-col md:flex-row gap-6">
         <ul className="md:w-56 shrink-0 space-y-2">
-          {questions.map((q) => (
+          {questions?.map((q) => (
             <li key={q.id}>
               <button
                 type="button"

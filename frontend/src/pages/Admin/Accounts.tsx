@@ -1,6 +1,7 @@
 import { Users } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../auth/useAuth'
+import { LoadError } from '../../components/ui/LoadError'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { messageFrom } from '../../lib/apiError'
 import { changeAccount, listAccounts } from '../../services/adminApi'
@@ -76,6 +77,12 @@ function AccountList({ myId }: { myId: number }) {
     fetchFirst()
   }
 
+  const retry = () => {
+    setError(null)
+    if (items.length === 0) setLoading(true)
+    reload()
+  }
+
   const loadMore = () => {
     const mine = token.current
     setLoadingMore(true)
@@ -121,10 +128,14 @@ function AccountList({ myId }: { myId: number }) {
         anyone’s quizzes or documents.
       </p>
 
-      {(error ?? actionError) && (
-        <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error ?? actionError}
-        </p>
+      {error ? (
+        <LoadError onRetry={retry}>{error}</LoadError>
+      ) : (
+        actionError && (
+          <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {actionError}
+          </p>
+        )
       )}
       {notice && (
         <p
@@ -137,7 +148,7 @@ function AccountList({ myId }: { myId: number }) {
 
       {loading ? (
         <p className="text-stone-500">Loading accounts…</p>
-      ) : (
+      ) : error && items.length === 0 ? null : (
         <>
           <p className="mb-3 text-xs text-stone-500">
             Showing {items.length} of {total}

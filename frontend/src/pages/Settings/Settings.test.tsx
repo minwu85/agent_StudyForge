@@ -213,10 +213,10 @@ describe('Settings: shortcuts and reset', () => {
     await screen.findByText('4 quizzes a day')
 
     await user.click(screen.getByRole('button', { name: 'Reset my preferences' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Reset your preferences?')
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Reset your preferences?')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(window.localStorage.getItem(THEME_KEY)).toBe('dark')
     expect(saveDailyGoal).not.toHaveBeenCalled()
     expect(screen.getByText('4 quizzes a day')).toBeInTheDocument()
@@ -240,7 +240,7 @@ describe('Settings: shortcuts and reset', () => {
     expect(radio('Match my system')).toBeChecked()
     expect(appliedTheme()).toBe('light')
     expect(screen.getByText('1 quiz a day')).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 })
 
@@ -296,6 +296,6 @@ describe('Settings page: the reset question', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }), { detail: 2 })
 
     expect(saveDailyGoal).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
   })
 })

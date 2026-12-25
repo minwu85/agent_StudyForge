@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ScoreBadge } from '../../components/common/ScoreBadge'
 import { quizSetupLink } from '../../lib/format'
 import { getProgress } from '../../services/progressApi'
 import { getTopicOverview } from '../../services/quizApi'
 import type { Difficulty } from '../../types/Question'
+import { useLoad } from '../../lib/useLoad'
+import { LoadError } from '../../components/ui/LoadError'
 import type { TopicAccuracy } from '../../types/Progress'
 import type { TopicOverview } from '../../types/Topics'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -96,20 +97,12 @@ function TopicCard({ topic, accuracy }: { topic: TopicOverview; accuracy: TopicA
 }
 
 export function Topics() {
-  const [topics, setTopics] = useState<TopicOverview[] | null>(null)
-  // null until the answer arrives, and for good if it never does: then no topic claims to be unpractised.
-  const [accuracy, setAccuracy] = useState<TopicAccuracy[] | null>(null)
-  const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    getTopicOverview()
-      .then(setTopics)
-      .catch(() => setFailed(true))
-    // Accuracy is a bonus: if it cannot be loaded the topics still show, just without it.
-    getProgress()
-      .then((progress) => setAccuracy(progress.topic_accuracy))
-      .catch(() => undefined)
-  }, [])
+  const overview = useLoad(getTopicOverview)
+  // Accuracy is a bonus: if it cannot be loaded the topics still show, just without it.
+  const progress = useLoad(getProgress)
+  const topics = overview.data
+  // Unknown until the answer arrives, and for good if it never does: then no topic claims to be unpractised.
+  const accuracy = progress.data?.topic_accuracy
 
   return (
     <div className="max-w-3xl">
@@ -119,11 +112,16 @@ export function Topics() {
         asks. Pick one to practise it.
       </p>
 
-      {failed ? (
-        <p role="alert" className="text-sm text-red-600">
+      {overview.failure ? (
+        <LoadError
+          onRetry={() => {
+            overview.retry()
+            progress.retry()
+          }}
+        >
           Could not load the topics. Is the backend running?
-        </p>
-      ) : topics === null ? (
+        </LoadError>
+      ) : topics === undefined ? (
         <p className="text-sm text-stone-500">Loading topics…</p>
       ) : topics.length === 0 ? (
         <p className="text-sm text-stone-600">
@@ -136,7 +134,7 @@ export function Topics() {
             <TopicCard
               key={topic.topic}
               topic={topic}
-              accuracy={accuracy === null ? undefined : (accuracy.find((a) => a.topic === topic.topic) ?? null)}
+              accuracy={accuracy === undefined ? undefined : (accuracy.find((a) => a.topic === topic.topic) ?? null)}
             />
           ))}
         </div>

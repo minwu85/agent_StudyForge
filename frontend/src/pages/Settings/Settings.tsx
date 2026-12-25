@@ -5,6 +5,7 @@ import { isRepeatClick } from '../../lib/clicks'
 import { DEFAULT_GOAL, MAX_GOAL, MIN_GOAL } from '../../lib/dailyGoal'
 import { useDailyGoal } from '../../lib/useDailyGoal'
 import type { ThemeChoice } from '../../lib/theme'
+import { LoadError } from '../../components/ui/LoadError'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { AiAnswers } from '../../components/settings/AiAnswers'
 import { MessageChoices } from '../../components/settings/MessageChoices'
@@ -25,7 +26,7 @@ const SHORTCUTS: { keys: string; does: string }[] = [
 
 export function Settings() {
   const { choice, setChoice } = useTheme()
-  const { goal, unavailable, saveFailed, change } = useDailyGoal()
+  const { goal, unavailable, saveFailed, change, retry } = useDailyGoal()
   const locked = goal === null || unavailable
   const [confirmingReset, setConfirmingReset] = useState(false)
   const [kept, setKept] = useState(false) // cancelled: focus goes back to the button that asked
@@ -93,7 +94,11 @@ export function Settings() {
               <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          {unavailable && <p className="mt-2 text-xs text-stone-500">Your goal could not be loaded, so it cannot be changed now.</p>}
+          {unavailable && (
+            <LoadError onRetry={retry} className="mt-2">
+              Your goal could not be loaded, so it cannot be changed now.
+            </LoadError>
+          )}
           {saveFailed && (
             <p role="alert" className="mt-2 text-xs text-red-700">
               Could not save your goal. It is unchanged.
@@ -126,7 +131,7 @@ export function Settings() {
             mistakes, messages, dashboard layout and the AI answers switch are not touched.
           </p>
           {confirmingReset ? (
-            <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            <div role="alertdialog" aria-label="Reset your preferences?" className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
               <span>Reset your preferences?</span>
               <button onClick={(e) => !isRepeatClick(e) && reset()} className="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-900">
                 Yes, reset

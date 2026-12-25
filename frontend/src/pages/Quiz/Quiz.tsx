@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom'
 import { usePageNavigate } from '../../hooks/usePageNavigate'
 import { ReviewPanel } from '../../components/quiz/ReviewPanel'
 import { formatSeconds, useTimer } from '../../hooks/useTimer'
+import { QuizProblem } from '../../components/quiz/QuizProblem'
+import { statusOf } from '../../lib/apiError'
 import { isRepeatClick } from '../../lib/clicks'
 import { clearDraft, openDraft, writeDraft } from '../../lib/examDraft'
 import { getQuiz, submitQuiz } from '../../services/quizApi'
@@ -14,7 +16,8 @@ export function Quiz() {
   const navigate = usePageNavigate()
 
   const [quiz, setQuiz] = useState<QuizPublic | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<'missing' | 'failed' | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [answers, setAnswers] = useState<Record<number, AnswerOption>>({})
@@ -44,8 +47,8 @@ export function Quiz() {
         setTotalSeconds(left !== null && left > 0 ? left : null)
         setQuiz(data)
       })
-      .catch(() => setLoadError('Could not load this quiz.'))
-  }, [quizId, navigate])
+      .catch((problem) => setLoadError(statusOf(problem) === 404 ? 'missing' : 'failed'))
+  }, [quizId, navigate, attempt])
 
   useEffect(() => {
     if (!quiz) return
@@ -119,8 +122,26 @@ export function Quiz() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [currentId, lastIndex, timeUp])
 
-  if (loadError) return <p className="text-red-600">{loadError}</p>
-  if (!quiz || !current) return <p className="text-stone-500">Loading quiz…</p>
+  if (loadError)
+    return (
+      <QuizProblem
+        title="Quiz"
+        missing={loadError === 'missing'}
+        onRetry={() => {
+          setLoadError(null)
+          setAttempt((n) => n + 1)
+        }}
+      >
+        Could not load this quiz.
+      </QuizProblem>
+    )
+  if (!quiz || !current)
+    return (
+      <div>
+        <h1 className="sr-only">Quiz</h1>
+        <p className="text-stone-500">Loading quiz…</p>
+      </div>
+    )
 
   const selectAnswer = (option: AnswerOption) => {
     setAnswers((prev) => ({ ...prev, [current.question.id]: option }))
@@ -190,6 +211,10 @@ export function Quiz() {
           {flagged.size > 0 && <> &middot; {flagged.size} flagged</>}
         </div>
         <div className="flex items-center gap-4">
+        {/* The clock is not read out as it counts; its last minute is said once. */}
+        <span aria-live="polite" className="sr-only">
+          {secondsLeft !== null && secondsLeft <= 60 && secondsLeft > 0 ? 'Less than a minute left' : ''}
+        </span>
         {secondsLeft !== null && (
           <div
             className={`font-mono text-lg font-semibold ${secondsLeft <= 60 ? 'text-red-600' : 'text-stone-800'}`}
@@ -229,6 +254,9 @@ export function Quiz() {
             <button
               key={qq.question.id}
               onClick={() => setCurrentIndex(i)}
+              // The colours and the ring say this to the eye; the name says it to everyone else.
+              aria-label={`Question ${i + 1}, ${isAnswered ? 'answered' : 'not answered'}${isFlagged ? ', flagged' : ''}`}
+              aria-current={isCurrent ? 'step' : undefined}
               className={`h-8 w-8 rounded text-sm font-medium border ${
                 isCurrent
                   ? 'border-leaf-600 bg-leaf-600 text-white'

@@ -2,11 +2,14 @@ import { Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { usePageNavigate } from '../../hooks/usePageNavigate'
-import { getCourses, getWeeks } from '../../services/courseApi'
+import { useCourse } from '../../lib/useCourse'
+import { getWeeks } from '../../services/courseApi'
 import { createQuiz, generateQuestions, getTopics } from '../../services/quizApi'
-import type { CoursePublic, WeekSummary } from '../../types/Course'
+import type { WeekSummary } from '../../types/Course'
 import type { Difficulty, TopicSummary } from '../../types/Question'
 import type { QuestionGenerationResponse } from '../../types/Quiz'
+import { CourseProblem } from '../../components/ui/CourseProblem'
+import { LoadError } from '../../components/ui/LoadError'
 import { PageHeader } from '../../components/ui/PageHeader'
 
 const DIFFICULTIES: (Difficulty | 'any')[] = ['any', 'easy', 'medium', 'hard']
@@ -16,7 +19,11 @@ const VALID_DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard']
 export function QuizSetup() {
   const navigate = usePageNavigate()
   const [searchParams] = useSearchParams()
-  const [course, setCourse] = useState<CoursePublic | null>(null)
+  const courseState = useCourse()
+  const { course } = courseState
+  const [topicsLoaded, setTopicsLoaded] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [weeks, setWeeks] = useState<WeekSummary[]>([])
   const [selectedWeekIds, setSelectedWeekIds] = useState<Set<number>>(new Set())
   const [topics, setTopics] = useState<TopicSummary[]>([])
@@ -44,17 +51,24 @@ export function QuizSetup() {
 
   useEffect(() => {
     getTopics()
-      .then(setTopics)
-      .catch(() => setError('Could not load topics. Is the backend running?'))
-
-    getCourses()
-      .then((courses) => {
-        const first = courses[0] ?? null
-        setCourse(first)
-        if (first) return getWeeks(first.id).then(setWeeks)
+      .then((loaded) => {
+        setTopics(loaded)
+        setTopicsLoaded(true)
       })
-      .catch(() => setError('Could not load courses/weeks. Is the backend running?'))
-  }, [])
+      .catch(() => setLoadFailed(true))
+  }, [attempt])
+
+  useEffect(() => {
+    if (!course) return
+    getWeeks(course.id)
+      .then(setWeeks)
+      .catch(() => setLoadFailed(true))
+  }, [course, attempt])
+
+  const retry = () => {
+    setLoadFailed(false)
+    setAttempt((n) => n + 1)
+  }
 
   const toggleWeek = (weekId: number) => {
     setSelectedWeekIds((prev) => {
@@ -129,7 +143,13 @@ export function QuizSetup() {
       <PageHeader path="/quiz/setup" title="Quiz Setup" />
       {course && <p className="text-sm text-stone-500 mb-6">{course.name}</p>}
 
-      {error && <p className="mb-4 text-red-600 text-sm">{error}</p>}
+      <CourseProblem {...courseState} />
+      {loadFailed && <LoadError onRetry={retry}>Could not load the topics and weeks. Is the backend running?</LoadError>}
+      {error && (
+        <p role="alert" className="mb-4 text-red-600 text-sm">
+          {error}
+        </p>
+      )}
 
       <div className="mb-8 rounded-xl border border-leaf-200 bg-leaf-50 p-5">
         <div className="flex items-center gap-2 mb-1">
@@ -194,7 +214,11 @@ export function QuizSetup() {
           {generating ? 'Generating…' : 'Generate questions from my documents'}
         </button>
 
-        {genError && <p className="mt-3 text-sm text-red-600">{genError}</p>}
+        {genError && (
+          <p role="alert" className="mt-3 text-sm text-red-600">
+            {genError}
+          </p>
+        )}
 
         {genResult && (
           <div className="mt-4 text-sm">
@@ -247,10 +271,10 @@ export function QuizSetup() {
 
       <form onSubmit={handleSubmit} className="space-y-5">
         {weeks.length > 0 && (
-          <div>
-            <label className="block text-sm font-medium text-stone-700 mb-2">
+          <fieldset>
+            <legend className="block text-sm font-medium text-stone-700 mb-2">
               Weeks {selectedWeekIds.size === 0 && '(none selected = all weeks)'}
-            </label>
+            </legend>
             <div className="grid grid-cols-2 gap-2">
               {weeks.map((w) => (
                 <label
@@ -274,7 +298,7 @@ export function QuizSetup() {
                 </label>
               ))}
             </div>
-          </div>
+          </fieldset>
         )}
 
         <div>
@@ -339,6 +363,12 @@ export function QuizSetup() {
             placeholder="No time limit"
           />
         </div>
+
+        {topicsLoaded && maxAvailable === 0 && (
+          <p role="status" className="rounded-md border border-stone-200 bg-white px-3 py-2 text-sm text-stone-600">
+            There are no questions for this choice yet. Upload a document on the Documents page, then generate some above.
+          </p>
+        )}
 
         <button
           type="submit"

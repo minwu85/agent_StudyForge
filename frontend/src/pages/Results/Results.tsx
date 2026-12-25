@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ScoreRing } from '../../components/results/ScoreRing'
 import { LevelUpNotice } from '../../components/skills/LevelUpNotice'
+import { QuizProblem } from '../../components/quiz/QuizProblem'
+import { statusOf } from '../../lib/apiError'
 import { formatDuration, quizSetupLink, scoreBand } from '../../lib/format'
 import { useSkills } from '../../lib/useSkills'
 import { getResultSummary, getReview } from '../../services/quizApi'
@@ -49,7 +51,9 @@ export function Results() {
   const { quizId } = useParams<{ quizId: string }>()
   const [summary, setSummary] = useState<ResultSummary | null>(null)
   const [review, setReview] = useState<ReviewResponse | null>(null)
-  const [summaryError, setSummaryError] = useState<string | null>(null)
+  // 'missing': there is no such quiz among this person's, so asking again would not help.
+  const [summaryError, setSummaryError] = useState<'missing' | 'failed' | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   // A level-up is a bonus here: if the levels cannot be loaded, the results simply show without it.
@@ -59,11 +63,17 @@ export function Results() {
     if (!quizId) return
     getResultSummary(Number(quizId))
       .then(setSummary)
-      .catch(() => setSummaryError('Could not load results for this quiz.'))
+      .catch((problem) => setSummaryError(statusOf(problem) === 404 ? 'missing' : 'failed'))
     getReview(Number(quizId))
       .then(setReview)
       .catch(() => setReviewError('Could not load the answer review. Your score above is unaffected.'))
-  }, [quizId])
+  }, [quizId, attempt])
+
+  const retry = () => {
+    setSummaryError(null)
+    setReviewError(null)
+    setAttempt((n) => n + 1)
+  }
 
   const items = review?.items
   const breakdown = useMemo(() => (items ? topicBreakdown(items) : []), [items])
@@ -76,8 +86,19 @@ export function Results() {
     return items ? items.filter(active.matches) : []
   }, [items, filter])
 
-  if (summaryError) return <p className="text-red-600">{summaryError}</p>
-  if (!summary) return <p className="text-stone-500">Loading results…</p>
+  if (summaryError)
+    return (
+      <QuizProblem title="Quiz results" missing={summaryError === 'missing'} onRetry={retry}>
+        Could not load results for this quiz.
+      </QuizProblem>
+    )
+  if (!summary)
+    return (
+      <div>
+        <h1 className="sr-only">Quiz results</h1>
+        <p className="text-stone-500">Loading results…</p>
+      </div>
+    )
 
   // Worst topic that is not already perfect: the most useful thing to practise next.
   const weakest = breakdown.find((t) => t.percentage < 100)

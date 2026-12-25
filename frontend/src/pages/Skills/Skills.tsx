@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { LevelBadge } from '../../components/skills/LevelBadge'
 import { LevelSelect } from '../../components/skills/LevelSelect'
 import { LevelUpNotice } from '../../components/skills/LevelUpNotice'
+import { LoadError } from '../../components/ui/LoadError'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { messageFrom } from '../../lib/apiError'
 import { useSkills } from '../../lib/useSkills'
@@ -47,12 +48,9 @@ export function Skills() {
       </p>
 
       {!skills && failed && (
-        <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Could not load your levels. Is the backend running?{' '}
-          <button type="button" onClick={reload} className="font-medium underline">
-            Try again
-          </button>
-        </p>
+        <LoadError onRetry={reload} className="">
+          Could not load your levels. Is the backend running?
+        </LoadError>
       )}
       {!skills && !failed && <p className="text-sm text-stone-500">Loading your levels…</p>}
 

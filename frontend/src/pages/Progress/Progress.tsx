@@ -1,33 +1,36 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ScoreTrendChart } from '../../components/progress/ScoreTrendChart'
 import { TopicAccuracyBars } from '../../components/progress/TopicAccuracyBars'
 import { getMemoryProfile } from '../../services/memoryApi'
 import { getProgress } from '../../services/progressApi'
-import type { MemoryProfileResponse } from '../../types/Memory'
-import type { ProgressSummary } from '../../types/Progress'
+import { useLoad } from '../../lib/useLoad'
+import { LoadError } from '../../components/ui/LoadError'
 import { PageHeader } from '../../components/ui/PageHeader'
 
 export function Progress() {
-  const [summary, setSummary] = useState<ProgressSummary | null>(null)
-  const [memory, setMemory] = useState<MemoryProfileResponse | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    getProgress()
-      .then(setSummary)
-      .catch(() => setError('Could not load progress. Is the backend running?'))
-    getMemoryProfile()
-      .then(setMemory)
-      .catch(() => undefined)
-  }, [])
+  const progress = useLoad(getProgress)
+  // The learning memory is a bonus: without it the page shows the rest and says nothing.
+  const learning = useLoad(getMemoryProfile)
+  const summary = progress.data
+  const memory = learning.data
 
   // The heading stays in every state, so a screen reader always has a level-1 heading to land on.
-  if (error || !summary) {
+  if (!summary) {
     return (
       <div>
         <PageHeader path="/progress" title="Progress" className="mb-6" />
-        {error ? <p className="text-red-600">{error}</p> : <p className="text-stone-500">Loading progress…</p>}
+        {progress.failure ? (
+          <LoadError
+            onRetry={() => {
+              progress.retry()
+              learning.retry()
+            }}
+          >
+            Could not load progress. Is the backend running?
+          </LoadError>
+        ) : (
+          <p className="text-stone-500">Loading progress…</p>
+        )}
       </div>
     )
   }
@@ -43,9 +46,21 @@ export function Progress() {
         </div>
         <div className="rounded-xl border border-stone-200 bg-white p-5">
           <p className="text-sm text-stone-500">Average score</p>
-          <p className="mt-1 text-3xl font-bold text-leaf-700">{summary.average_score_percentage}%</p>
+          {/* No quizzes is not a score of nought. */}
+          <p className="mt-1 text-3xl font-bold text-leaf-700">
+            {summary.total_quizzes > 0 ? `${summary.average_score_percentage}%` : '—'}
+          </p>
         </div>
       </div>
+
+      {summary.total_quizzes === 0 && (
+        <p className="mb-6 text-sm text-stone-600">
+          Your scores appear here once you have finished a quiz.{' '}
+          <Link to="/quiz/setup" className="font-semibold text-leaf-700 underline">
+            Take a quiz
+          </Link>
+        </p>
+      )}
 
       <div className="rounded-xl border border-stone-200 bg-white p-5 mb-6">
         <h2 className="text-sm font-semibold text-stone-700 mb-3">Score over time</h2>

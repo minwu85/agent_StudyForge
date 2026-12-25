@@ -23,14 +23,25 @@ export function ScoreTrendChart({ points }: { points: ScoreTrendPoint[] }) {
   const [firstX] = toXY(0, points[0].score_percentage)
   const areaPath = `${linePath} L${lastX},${PADDING + innerHeight} L${firstX},${PADDING + innerHeight} Z`
 
+  const scores = points.map((p) => p.score_percentage)
+  const summary =
+    `Score over time: ${points.length} ${points.length === 1 ? 'quiz' : 'quizzes'}, latest ${scores[scores.length - 1]}%, ` +
+    `lowest ${Math.min(...scores)}%, highest ${Math.max(...scores)}%`
+
   return (
-    <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full h-44" preserveAspectRatio="none">
+    <svg
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      className="w-full h-44"
+      preserveAspectRatio="none"
+      role="img"
+      aria-label={summary}
+    >
       {[0, 25, 50, 75, 100].map((pct) => {
         const y = PADDING + innerHeight - (pct / 100) * innerHeight
         return (
           <g key={pct}>
             <line x1={PADDING} y1={y} x2={WIDTH - PADDING} y2={y} stroke="var(--color-stone-200)" strokeWidth="1" />
-            <text x={2} y={y + 3} fontSize="9" fill="var(--color-stone-400)">
+            <text x={2} y={y + 3} fontSize="9" fill="var(--color-stone-500)">
               {pct}
             </text>
           </g>
