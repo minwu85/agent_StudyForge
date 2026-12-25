@@ -2,29 +2,32 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
 import { RequireAuth } from "./auth/RequireAuth";
 import { Layout } from "./components/layout/Layout";
-import { Accounts } from "./pages/Admin/Accounts";
-import { Assistant } from "./pages/Assistant/Assistant";
+import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { Login } from "./pages/Auth/Login";
 import { Register } from "./pages/Auth/Register";
-import { Coding } from "./pages/Coding/Coding";
-import { Documents } from "./pages/Documents/Documents";
-import { History } from "./pages/History/History";
 import { Home } from "./pages/Home/Home";
-import { Messages } from "./pages/Messages/Messages";
-import { Mistakes } from "./pages/Mistakes/Mistakes";
-import { NotFound } from "./pages/NotFound/NotFound";
-import { Plan } from "./pages/Plan/Plan";
-import { Profile } from "./pages/Profile/Profile";
-import { Progress } from "./pages/Progress/Progress";
-import { Quiz } from "./pages/Quiz/Quiz";
-import { QuizSetup } from "./pages/QuizSetup/QuizSetup";
-import { Results } from "./pages/Results/Results";
-import { Placement } from "./pages/Skills/Placement";
-import { Settings } from "./pages/Settings/Settings";
-import { Skills } from "./pages/Skills/Skills";
-import { Study } from "./pages/Study/Study";
-import { Topics } from "./pages/Topics/Topics";
-import { Tutor } from "./pages/Tutor/Tutor";
+import {
+  Accounts,
+  Assistant,
+  Coding,
+  Documents,
+  History,
+  Messages,
+  Mistakes,
+  NotFound,
+  Placement,
+  Plan,
+  Profile,
+  Progress,
+  Quiz,
+  QuizSetup,
+  Results,
+  Settings,
+  Skills,
+  Study,
+  Topics,
+  Tutor,
+} from "./pages/lazyPages";
 
 /** Every page, without a router around it, so the route table can be tested with a router of the test's choosing. */
 export function AppRoutes() {
@@ -65,9 +68,11 @@ export function AppRoutes() {
 
 function App() {
   return (
-    <BrowserRouter>
-      <AppRoutes />
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }
 

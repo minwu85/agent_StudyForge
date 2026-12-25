@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { BrandMark } from '../ui/BrandMark'
 import { ThemeProvider } from '../layout/ThemeProvider'
 
@@ -11,7 +11,10 @@ const POINTS = [
 
 /** The frame of the sign-in and register pages: a brand panel beside the form (the form alone on a phone). */
 export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer: ReactNode }) {
-  // These pages sit outside the app layout, which normally provides the theme, so they bring their own.
+  // These pages sit outside the app layout, which names the browser's tab and provides the theme: they bring their own.
+  useEffect(() => {
+    document.title = `${title} · StudyForge`
+  }, [title])
   return (
     <ThemeProvider>
       <div className="min-h-screen bg-stone-50 md:grid md:grid-cols-2">

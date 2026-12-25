@@ -1,5 +1,5 @@
 import { Menu, Moon, Search, Sun } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { useTheme } from '../../hooks/useTheme'
 import { useUnreadCount } from '../../lib/useUnreadCount'
@@ -7,12 +7,13 @@ import type { Theme } from '../../lib/theme'
 import { LeafDecoration } from '../common/LeafDecoration'
 import { ACCENTS } from '../ui/accents'
 import { BrandMark } from '../ui/BrandMark'
+import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { CommandPalette } from './CommandPalette'
 import { MessageBell } from './MessageBell'
 import { MobileMenu } from './MobileMenu'
 import { UserMenu } from './UserMenu'
 import { ThemeProvider } from './ThemeProvider'
-import { MOBILE_TABS, NAV_GROUPS, titleFor, type NavItem } from './navigation'
+import { MOBILE_TABS, NAV_GROUPS, pageName, titleFor, type NavItem } from './navigation'
 
 /** One sidebar link: a tinted icon in the section's colour, and a bar beside it while it is the current page. */
 function NavItemLink({ to, label, icon: Icon, end, accent }: NavItem) {
@@ -103,13 +104,24 @@ function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
+  // The browser names and announces a page only when it loads one, so a change of page is named and said here.
+  useEffect(() => {
+    document.title = `${pageName(pathname)} · StudyForge`
+  }, [pathname])
+  // Nothing is said about the page that was loaded: the browser has just said it.
+  const [shown, setShown] = useState({ path: pathname, moved: false })
+  if (shown.path !== pathname) setShown({ path: pathname, moved: true })
+
   // A new page starts at the top. Going back leaves the position to the browser.
   const navigationType = useNavigationType()
   const lastPath = useRef(pathname)
+  const main = useRef<HTMLElement>(null)
   useEffect(() => {
     if (lastPath.current === pathname) return
     lastPath.current = pathname
     if (navigationType !== 'POP') window.scrollTo(0, 0)
+    // A link inside the old page went with it, leaving focus nowhere. One that is still there keeps it.
+    if (document.activeElement === document.body) main.current?.focus({ preventScroll: true })
   }, [pathname, navigationType])
 
   useEffect(() => {
@@ -125,6 +137,19 @@ function Shell() {
 
   return (
     <div className="min-h-screen flex bg-stone-50">
+      <a
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault() // the address stays as it is
+          main.current?.focus()
+        }}
+        className="sr-only rounded-lg bg-white text-sm font-semibold text-leaf-800 shadow-(--shadow-card) focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:px-4 focus:py-2"
+      >
+        Skip to main content
+      </a>
+      <p aria-live="polite" data-testid="page-announcer" className="sr-only">
+        {shown.moved ? `${pageName(pathname)} page` : ''}
+      </p>
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:sticky md:top-0 md:h-screen border-r border-stone-200 bg-white">
         <NavLink to="/" className="flex items-center gap-3 px-6 py-5">
           <BrandMark />
@@ -186,11 +211,21 @@ function Shell() {
           </div>
         </header>
 
-        <main className="flex-1 pt-20 pb-24 md:pt-8 md:pb-8 px-4 py-8 md:px-10">
+        <main id="main" ref={main} tabIndex={-1} className="flex-1 pt-20 pb-24 md:pt-8 md:pb-8 px-4 py-8 md:px-10">
           <div className="max-w-5xl mx-auto w-full">
             {/* Keyed by the path, so the fade runs on every new page. A change of query string alone keeps the page. */}
             <div key={pathname} className="motion-page">
-              <Outlet />
+              <ErrorBoundary>
+                <Suspense
+                  fallback={
+                    <p role="status" className="motion-late text-sm text-stone-500">
+                      Loading the page…
+                    </p>
+                  }
+                >
+                  <Outlet />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           </div>
         </main>

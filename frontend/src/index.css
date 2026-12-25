@@ -26,6 +26,12 @@ body {
   outline-color: #8fb66d;
 }
 
+/* The page's main area takes focus after a change of page and from "Skip to main content"; a ring round it all says
+   nothing. */
+main:focus-visible {
+  outline: none;
+}
+
 /*
  * Dark mode. The components are written against the light scales, so dark mode redefines the scales themselves:
  * stone runs from near-white to near-black, so the same classes read correctly with no per-component edits. The few
@@ -204,6 +210,10 @@ html {
   .motion-page,
   .motion-fade {
     animation: fade var(--motion-base) ease-out backwards;
+  }
+  /* "Loading the page" shows only if it takes a moment, so a quick one does not flash. */
+  .motion-late {
+    animation: fade var(--motion-base) 250ms ease-out backwards;
   }
   .motion-pop {
     animation: pop var(--motion-base) var(--motion-ease) backwards;

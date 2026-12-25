@@ -123,6 +123,12 @@ export function titleFor(pathname: string): string {
   return nav?.label ?? 'StudyForge'
 }
 
+/** What a path is called where it must stand for itself: the browser's tab, and what a screen reader is told. */
+export function pageName(pathname: string): string {
+  const title = titleFor(pathname)
+  return title === 'StudyForge' ? 'Page not found' : title
+}
+
 /** Every word typed must appear in the label or its keywords; an empty query lists everything. */
 export function filterCommands(query: string): Command[] {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
