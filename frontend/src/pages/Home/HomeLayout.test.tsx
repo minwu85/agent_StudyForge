@@ -102,6 +102,7 @@ describe('Home: the arranged layout', () => {
     ['the saved layout', () => getPreferences],
     ['the levels', () => getSkills],
     ['the numbers', () => getDashboard],
+    ['the daily goal', () => getDailyGoal],
   ])('puts no cards on the page until %s has answered, so nothing rearranges', async (_, mock) => {
     const gate = deferred<never>()
     mock().mockReturnValue(gate.promise)

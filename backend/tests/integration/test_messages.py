@@ -1,6 +1,6 @@
 """The message centre (0.25.0): what is written when a quiz is handed in, reading it, the switches and the daily goal."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +9,7 @@ from sqlalchemy import select, text
 from app.main import app
 from app.models.message import Message
 from app.models.preferences import UserPreferences
+from app.models.quiz import Quiz
 from app.models.skill import SkillEvent
 from app.services import message_service, mistake_service
 from tests.integration.conftest import make_user, sign_in
@@ -72,7 +73,9 @@ def test_handing_in_with_mistakes_says_the_goal_is_reached_and_what_is_waiting(c
     assert mistakes["body"] == "2 questions you last got wrong are in your mistakes notebook."
 
 
-def test_a_second_quiz_the_same_day_adds_no_second_copy_but_updates_the_count(client, db, course):
+def test_a_second_quiz_the_same_day_adds_no_second_copy_but_updates_the_count(client, db, course, monkeypatch):
+    errors = []
+    monkeypatch.setattr(message_service.log, "exception", lambda *args: errors.append(args))
     hand_in(client, db, ["wrong"], topic="Databases")
     assert only(client, "mistakes")["body"] == "1 question you last got wrong is in your mistakes notebook."
 
@@ -80,6 +83,7 @@ def test_a_second_quiz_the_same_day_adds_no_second_copy_but_updates_the_count(cl
 
     assert kinds(client) == ["goal", "mistakes"]
     assert only(client, "mistakes")["body"] == "3 questions you last got wrong are in your mistakes notebook."
+    assert errors == []  # no second copy was even tried: the unique key is the backstop, not the plan
 
 
 def test_the_goal_message_waits_for_the_goal(client, db, course):
@@ -92,8 +96,30 @@ def test_the_goal_message_waits_for_the_goal(client, db, course):
     assert only(client, "goal")["body"] == "You finished 2 quizzes today, and your goal is 2."
 
 
+def test_yesterdays_quizzes_do_not_count_towards_todays_goal(client, db, course):
+    set_goal(client, 2)
+    hand_in(client, db, ["right"])
+    (earlier,) = db.scalars(select(Quiz)).all()
+    earlier.completed_at = earlier.completed_at - timedelta(days=1)
+    db.commit()
+
+    hand_in(client, db, ["right"])
+
+    assert kinds(client) == []
+
+
 def test_getting_everything_right_says_nothing_about_mistakes(client, db, course):
     hand_in(client, db, ["right", "right"])
+
+    assert kinds(client) == ["goal"]
+
+
+def test_an_all_right_quiz_does_not_bring_up_older_mistakes(client, db, course):
+    client.patch(f"{URL}/settings", json={"mistakes": False})
+    hand_in(client, db, ["wrong"], topic="Databases")
+    client.patch(f"{URL}/settings", json={"mistakes": True})
+
+    hand_in(client, db, ["right"], topic="Web Development")
 
     assert kinds(client) == ["goal"]
 
@@ -176,6 +202,19 @@ def test_a_message_that_cannot_be_written_never_costs_the_hand_in(client, db, co
     assert result["status"] == "completed"
     others = {"_level_ups": {"goal", "mistakes"}, "_goal": {"level", "mistakes"}, "_mistakes": {"goal", "level"}}
     assert set(kinds(client)) == others[broken]
+
+
+def test_a_message_the_database_refuses_does_not_take_the_others_with_it(client, db, course, monkeypatch):
+    def twice(db, user_id, *args):
+        for _ in range(2):  # the same key twice: the database refuses it at the commit
+            db.add(Message(user_id=user_id, kind="level", dedupe_key="level:1", title="t", body="b", link="/skills"))
+
+    monkeypatch.setattr(message_service, "_level_ups", twice)
+
+    result = hand_in(client, db, ["wrong"])
+
+    assert result["status"] == "completed"
+    assert kinds(client) == ["goal", "mistakes"]
 
 
 def test_a_failure_part_way_through_leaves_no_half_message(client, db, course, monkeypatch):
