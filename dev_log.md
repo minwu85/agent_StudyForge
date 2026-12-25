@@ -1878,6 +1878,36 @@ change.
 
 ---
 
+## 0.27.0 Security
+
+**Date:** 2026-12-26 | **Status:** planned
+
+### Plan
+The owner asked for a security step before `1.0.0`: plan how to resist attacks, state the restrictions and the
+requirements behind them, document them, then build them. The design is [docs/security.md](docs/security.md):
+fifteen gaps found by reading the code (G1 to G15) and twenty requirements (SR-1 to SR-20).
+
+Order of work, each part with tests that fail before the fix:
+
+1. **Request guard** (new `backend/app/security/`): headers, host names, origin of changing requests, body size.
+2. **Limits and accounts:** an in-memory rate limiter; registration switch; password rules; session cap; lock at 20.
+3. **Files and fields:** upload checks and processing off the main loop; plain failure messages; bounds on fields.
+4. **Money, code and configuration:** server-wide AI limit; code runs for owners only; production checks; database
+   on this computer only; security log.
+5. **Dependencies:** upgrade the packages with advisories that can be reached, add the check script.
+6. **App and documents:** the new rules in the forms, a Content-Security-Policy in the build, README files.
+
+**Affected:** backend (`main`, `config`, routes, services, schemas, requirements), `docker-compose.yml`, frontend
+(register, profile, documents, coding, quiz setup, `vite.config.ts`), documentation. No database change and no new
+package: versions of installed packages move, and FastAPI stays below `0.142`, which would add `opentelemetry-api`.
+
+**Behaviour that changes:** new passwords need 12 characters; only owners run code; an account locks after 20 wrong
+passwords, not 5; an upload over 20 MB is refused.
+
+**Testing:** this step touches every request, so the whole suite runs on a clean checkout at the end.
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
