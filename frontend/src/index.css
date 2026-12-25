@@ -327,7 +327,10 @@ html {
 /* Text that sits on a light tint in light mode needs to be light on the dark tint */
 [data-theme='dark'] .text-leaf-700,
 [data-theme='dark'] .text-leaf-800,
-[data-theme='dark'] .text-leaf-900 {
+[data-theme='dark'] .text-leaf-900,
+/* A variant is a class of its own, so the rules above do not reach it: each one in use is named here. */
+[data-theme='dark'] .aria-\[current\=page\]\:text-leaf-800[aria-current='page'],
+[data-theme='dark'] .hover\:text-leaf-900:hover {
   color: #b7d29b;
 }
 [data-theme='dark'] .text-emerald-700 {
