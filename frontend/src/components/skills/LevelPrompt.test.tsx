@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { MemoryRouter } from 'react-router-dom'
@@ -66,7 +66,8 @@ describe('LevelPrompt: the three choices', () => {
     expect(skipPlacement).toHaveBeenCalledTimes(1)
     expect(setOverallLevel).not.toHaveBeenCalled()
     expect(onDone).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('region', { name: 'Choose your starting level' })).not.toBeInTheDocument()
+    // The redraw follows the save a moment later, so wait for it.
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Choose your starting level' })).not.toBeInTheDocument())
   })
 
   it('choosing a level saves it first, then stops the question coming back', async () => {
@@ -85,7 +86,8 @@ describe('LevelPrompt: the three choices', () => {
     expect(setOverallLevel).toHaveBeenCalledWith(4)
     expect(order).toEqual(['level', 'skip'])
     expect(onDone).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('region', { name: 'Choose your starting level' })).not.toBeInTheDocument()
+    // The redraw follows the save a moment later, so wait for it.
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Choose your starting level' })).not.toBeInTheDocument())
   })
 
   it('lists the five levels to choose from', () => {

@@ -194,7 +194,7 @@ describe('Home: customising', () => {
 
     const widgets = layout(['numbers', 'recent', 'goal', 'activity', 'jump', 'material'], ['numbers'])
     expect(savePreferences).toHaveBeenCalledExactlyOnceWith({ welcome_note: 'Keep going', widgets })
-    expect(screen.queryByRole('region', { name: 'Customise your dashboard' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Customise your dashboard' })).not.toBeInTheDocument())
     expect(shown()).toEqual(['recent', 'goal', 'activity', 'jump', 'material'])
     expect(within(banner()).getByText('Keep going')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Customise' })).toHaveFocus()
@@ -244,10 +244,10 @@ describe('Home: customising', () => {
 
     await user.click(button('Save'))
 
-    expect(within(panel()).getByRole('alert')).toHaveTextContent('Could not save')
+    expect(await within(panel()).findByRole('alert')).toHaveTextContent('Could not save')
     expect(note()).toHaveValue('kept')
     await user.click(button('Save'))
-    expect(within(banner()).getByText('kept')).toBeInTheDocument()
+    expect(await within(banner()).findByText('kept')).toBeInTheDocument()
   })
 
   it('puts the standard layout back without touching the note', async () => {

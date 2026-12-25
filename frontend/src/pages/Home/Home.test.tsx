@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -195,7 +195,7 @@ describe('Home dashboard', () => {
     getSkills.mockResolvedValue(skills({ placement: { status: 'skipped', run_id: null } }))
     await user.click(screen.getByRole('button', { name: 'Skip for now' }))
     expect(skipPlacement).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('region', { name: 'Choose your starting level' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Choose your starting level' })).not.toBeInTheDocument())
     expect(getSkills).toHaveBeenCalledTimes(2) // the page asked again after the answer
   })
 
