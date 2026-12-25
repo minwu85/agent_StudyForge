@@ -1,10 +1,7 @@
 # Frontend
 
-React + TypeScript, built with Vite. This document describes what is actually implemented today
-(Phase 1 MVP + Phase 2 question database + Phase 3 document pipeline + Phase 4 RAG + Phase 5 Quiz
-Agent + Phase 6 Tutor Agent + Phase 7 Personalised Memory + Phase 9 Assistant + Phase 10 Coding, plus a
-design pass and a Progress page — see [roadmap.md](roadmap.md) for the full long-term plan, and [progress.md](progress.md)
-for the phase-by-phase build log). Stage 8 (evaluation) has no UI.
+React + TypeScript, built with Vite. This document describes the app as it is at `v0.26.0`. The history of how it got
+here is in [dev_log.md](../dev_log.md) (from `0.17.0`) and [progress.md](progress.md) (before that).
 
 ## Stack
 
@@ -26,11 +23,8 @@ The UI uses a green/botanical theme rather than Tailwind's default palette:
   Tailwind's built-in `stone` scale for neutrals (warmer than `slate`, to read as "earthy" rather
   than "corporate gray"). `emerald` is kept only for semantic success feedback (a correct quiz
   answer) so it stays visually distinct from `leaf` brand actions.
-- **Layout**: a persistent left sidebar (`components/layout/Layout.tsx`) with the logo, nav
-  links with icons, and a soft leaf decoration at its foot — replacing the earlier top-nav-only
-  shell once there were enough pages to justify a dashboard-style shell. Below the `md` Tailwind
-  breakpoint the sidebar is replaced by a horizontally-scrollable top bar with the same nav items
-  (`hidden md:flex` / `md:hidden`), since a fixed sidebar doesn't fit a phone-width viewport.
+- **Layout**: a left sidebar (`components/layout/Layout.tsx`) from the `md` breakpoint up; below it a top bar and a
+  bottom bar with a "More" menu (0.17.0).
 - **Decoration**: `components/common/LeafDecoration.tsx` — a hand-drawn SVG (radial wash +
   layered leaf silhouettes + vein strokes, all using the `leaf` CSS variables so it stays in sync
   with the palette) used sparingly: the sidebar footer and the Home page hero's two corners.
@@ -101,6 +95,8 @@ Follow these when adding a page or a dialog.
 /quiz/:quizId   Quiz         Exam-taking UI: timer, question nav grid, flagging, submit
 /results/:id    Results      Score ring, by-topic breakdown, a "Practice <weakest topic>" link, and a review that
                               filters to Wrong / Flagged / Unanswered (stage 13)
+/plan           Study plan   The unfinished quiz, open mistakes, topics due for review and one new topic, each with its reason;
+                              Home shows the first of them in a "Today" box (0.22.2)
 /history        History      Every quiz, newest first: search, filter by status, topic and archive, and manage each
                               quiz: Review / Resume, Retake (same questions), Similar quiz, Rename, Archive / Restore,
                               Delete (asks first), bulk select, Undo after archiving, Load more (stage 13, 0.20.4)
@@ -130,89 +126,48 @@ server does not answer; a 401 from any page signs the app out via the intercepto
 `Review` from the full roadmap is covered inline on the Results page rather than as a separate route. `History`
 exists since stage 13, `Mistakes` since stage 14 and `Settings` since stage 15.
 
-## Folder structure (implemented so far)
+## What every page does (0.26.0)
+
+- **A name of its own.** `Layout` (and `AuthShell` for the sign-in pages) sets `document.title` to "Page · StudyForge".
+  Moving inside the app also writes "Page page" into a hidden `aria-live` line, because no page load says it.
+- **Keyboard.** The first Tab stop is "Skip to main content". Focus moves to `<main>` after a navigation only when the
+  link that was used has gone and focus would otherwise be nowhere.
+- **Loaded on demand.** Home, Sign in and Register are in the first download; every other page is fetched when first
+  opened (`pages/lazyPages.ts`). If that fails, or a page crashes, `components/ui/ErrorBoundary.tsx` keeps the menu and
+  offers "Reload the page". It does not reload by itself.
+- **Failed loads.** `components/ui/LoadError.tsx` says what could not be loaded, with "Try again". `useLoad` and
+  `useCourse` carry the retry. An empty list is shown only after the list has arrived.
+- **Not colour alone.** Chosen and correct options, exam question squares, the last minute of the clock and the score
+  chart are also said in words.
+
+## Folder structure
 
 ```text
 frontend/src/
-├── App.tsx                  Route definitions
-├── main.tsx                 React root
+├── App.tsx            route table (AppRoutes) inside the error boundary and the router
+├── main.tsx           React root
+├── auth/              AuthProvider, useAuth, RequireAuth (the sign-in gate)
 ├── components/
-│   ├── layout/
-│   │   ├── Layout.tsx             ThemeProvider around a Shell: grouped sidebar, top bar with the page title, mobile bar, Ctrl/Cmd+K handler
-│   │   ├── ThemeProvider.tsx      the one shared theme state (top-bar toggle and Settings read the same choice, stage 15)
-│   │   ├── CommandPalette.tsx     the keyboard-first "go to" box (only mounted while open)
-│   │   └── navigation.ts          the sidebar groups, the palette's commands and keywords, titleFor, filterCommands
-│   ├── skills/                    LevelBadge (name + five pips), LevelSelect (native select), LevelUpNotice ("Got it" tells the server),
-│   │                              LevelPrompt (Home's first-time question), levels.ts (a colour per level) (0.21.1)
-│   ├── dashboard/                 StatTile (role=group), ActivityStrip (14 labelled squares), DailyGoal (ring + goal, stage 14)
-│   ├── quiz/ReviewPanel.tsx       the "Ready to hand in?" dialog: unanswered and flagged jump lists (stage 14)
-│   ├── results/ScoreRing.tsx      the SVG score gauge
-│   ├── common/LeafDecoration.tsx   the reusable botanical corner decoration
-│   ├── common/ScoreBadge.tsx       a percentage in a pill coloured by band (number always shown)
-│   └── progress/
-│       ├── ScoreTrendChart.tsx     hand-rolled SVG line/area chart (no charting library)
-│       └── TopicAccuracyBars.tsx   accuracy-by-topic bars (plain CSS width %, not SVG)
-├── pages/
-│   ├── Home/Home.tsx
-│   ├── Skills/Skills.tsx, TopicLevelRow.tsx, Placement.tsx   (0.21.1)
-│   ├── History/History.tsx
-│   ├── Mistakes/Mistakes.tsx
-│   ├── Settings/Settings.tsx
-│   ├── Auth/Login.tsx, Register.tsx   (0.19.1; session state lives in src/auth/)
-│   ├── Topics/Topics.tsx
-│   ├── NotFound/NotFound.tsx
-│   ├── Documents/Documents.tsx
-│   ├── Assistant/Assistant.tsx
-│   ├── Coding/Coding.tsx
-│   ├── Study/Study.tsx
-│   ├── Tutor/Tutor.tsx
-│   ├── Progress/Progress.tsx
-│   ├── QuizSetup/QuizSetup.tsx
-│   ├── Quiz/Quiz.tsx
-│   └── Results/Results.tsx
-├── services/
-│   ├── api.ts                axios instance (baseURL: /api)
-│   ├── quizApi.ts            typed wrapper for quiz/question/result endpoints, incl. generateQuestions (Quiz Agent)
-│   ├── courseApi.ts          typed wrapper for course/week endpoints
-│   ├── documentApi.ts        typed wrapper for document upload/list/delete/search
-│   ├── agentApi.ts           typed wrapper for /api/agent/chat
-│   ├── codingApi.ts          typed wrapper for /api/coding (status, questions, question, submit, past submissions)
-│   ├── studyApi.ts           typed wrapper for /api/study/chat
-│   ├── tutorApi.ts           typed wrapper for /api/tutor/sessions (create/get/answer/hint)
-│   ├── memoryApi.ts          typed wrapper for /api/memory/profile
-│   ├── progressApi.ts        typed wrapper for /api/progress
-│   ├── quizApi.ts (getTopicOverview, stage 16)
-│   ├── dashboardApi.ts       typed wrapper for /api/dashboard and /api/history (empty filters are not sent)
-│   ├── adminApi.ts           listAccounts, changeAccount: /api/admin/users (owners only, 0.20.6)
-│   ├── skillApi.ts           getSkills, setTopicLevel (the topic name is made safe for a path), setOverallLevel, markEventsSeen, start/answer/skipPlacement (0.21.1)
-│   └── mistakesApi.ts        typed wrapper for /api/mistakes and /api/mistakes/practice (an empty topic is not sent)
-├── types/
-│   ├── Question.ts
-│   ├── Quiz.ts
-│   ├── Result.ts             mirror the backend's Pydantic schemas field-for-field
-│   ├── Course.ts
-│   ├── Document.ts
-│   ├── Agent.ts
-│   ├── Coding.ts
-│   ├── Study.ts
-│   ├── Tutor.ts
-│   ├── Memory.ts
-│   ├── Progress.ts
-│   ├── Dashboard.ts          dashboard (with open_mistakes), next step, history item
-│   └── Mistakes.ts           open mistake, topic count, practice request
-├── lib/
-│   ├── format.ts             formatDate, formatDuration, scoreBand (70 / 40), greeting, quizSetupLink
-│   ├── dailyGoal.ts          the daily quiz goal, kept on the account: load (carries an old browser value over once) and save, in order
-│   ├── useDailyGoal.ts       the goal for Home and Settings: shown at once, put back if the newest save fails
-│   ├── useUnreadCount.ts     the bell's number: a new page, window focus, and an announcement (messagesChanged.ts)
-│   ├── focusTrap.ts          trapTab: keeps Tab inside a dialog (review dialog and command palette, stage 15)
-│   ├── theme.ts              light, dark or system: the saved choice (nothing saved = system), the live system watcher; applied as data-theme on the page root
-│   ├── csv.ts                csvCell (quotes, and formulas defused), historyToCsv, downloadTextFile (UTF-8 with a byte-order mark)
-│   ├── useSkills.ts          loads GET /api/skills once; `failed`, `reload` (Home and Results carry on without levels) (0.21.1)
-│   └── useDebounced.ts       a value that settles after it stops changing (the History search waits 300 ms)
-└── hooks/
-    ├── useTimer.ts            countdown hook used by the Quiz page's exam timer
-    └── useTheme.ts            useThemeState (used once, by ThemeProvider) and useTheme (reads the shared theme, choice and toggle)
+│   ├── auth/          AuthShell (the frame of Sign in and Register), AuthField
+│   ├── layout/        Layout, navigation (groups, palette commands, page names), CommandPalette, MobileMenu, UserMenu,
+│   │                  MessageBell, ThemeProvider
+│   ├── ui/            PageHeader, LoadError, CourseProblem, ErrorBoundary, BrandMark, Burst, accents
+│   ├── dashboard/     StatTile, ActivityStrip, DailyGoal, CustomisePanel
+│   ├── plan/          TodayBox
+│   ├── skills/        LevelBadge, LevelSelect, LevelPrompt, LevelUpNotice, levels
+│   ├── quiz/          ReviewPanel (before handing in), QuizProblem (a quiz that is missing or would not load)
+│   ├── results/       ScoreRing
+│   ├── progress/      ScoreTrendChart (SVG), TopicAccuracyBars
+│   ├── settings/      AiAnswers, MessageChoices
+│   └── common/        LeafDecoration, ScoreBadge
+├── pages/             one folder per row of "Pages" above, and lazyPages.ts
+├── services/          api.ts (the axios instance and the 401 handler) and one typed module per area of the API
+├── types/             mirrors of the backend's schemas
+├── lib/               plain functions and shared hooks: format, csv, theme, focusTrap, clicks, apiError, examDraft,
+│                      dailyGoal and useDailyGoal, useLoad, useCourse, useSkills, useUnreadCount, useDebounced, widgets
+├── hooks/             useTimer, useTheme, usePageNavigate
+├── test/              guards and whole-app tests, with a stand-in server
+└── index.css          colour tokens, dark mode and motion
 ```
 
 ## Messages and the bell (0.25.0)
@@ -530,7 +485,7 @@ local development beyond what's already in `backend/.env.example`.
 cd frontend
 npx tsc -b --noEmit     # type-check (strict, noUnusedLocals, noUnusedParameters)
 npm run lint            # oxlint, config in .oxlintrc.json; the project is warning-free
-npm test                # vitest run: 406 tests at the last full run (v0.15.4) plus 9 added since (see docs/testing.md); no browser or backend needed
+npm test                # vitest run: 999 tests at the last full run (v0.26.0); no browser or backend needed
 npm run build           # tsc -b && vite build: the production bundle
 ```
 
@@ -542,8 +497,22 @@ npm run build           # tsc -b && vite build: the production bundle
 Vitest in a jsdom environment with Testing Library and `user-event`; config is the `test` block in `vite.config.ts`
 and `src/test/setup.ts`. Each test file sits next to the thing it tests. **API modules are mocked** with
 `vi.mock('../../services/...')`, so a page is tested against fixtures shaped like the real responses, with no
-backend. That is fast and exact about what the page does with a response; it cannot tell you whether the
+backend. The whole-app tests in `test/` mock only the axios instance (`test/fakeServer.ts`) and go through the real
+route table. That is fast and exact about what the page does with a response; it cannot tell you whether the
 backend actually sends that shape (the backend's own response-schema tests cover that side).
+
+Guards that cover every page or the whole source:
+
+| File | What it pins down |
+| --- | --- |
+| `test/everyPage.test.tsx` | every page, with data: one level-1 heading, one main area, a name on every control, no repeated or missing ids, its own tab title |
+| `test/loadStates.test.tsx` | each failed load says so and "Try again" works; no empty state while loading; state said in words |
+| `App.test.tsx` | every link and command opens a page; titles, announcement, focus and the skip link |
+| `test/contrast.test.ts`, `test/darkVariants.test.ts` | text contrast in both themes; a dark rule for every variant class that needs one |
+| `test/motion.test.ts` | all animation stops under "reduce motion"; classes used and defined match |
+
+The table below describes the files as they were when each was added (up to `v0.16`); later files sit next to what they
+test and are not listed.
 
 | File | Tests | What it pins down |
 | --- | --- | --- |

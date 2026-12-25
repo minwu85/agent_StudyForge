@@ -5,8 +5,8 @@ Rules come from [restriction.md](restriction.md) (kept local, not committed). Th
 problems met and how they were solved, is in [dev_log.md](dev_log.md). Older documents ([docs/](docs/)) describe
 the system as built up to `0.16.2` and stay as they are.
 
-**Status (2026-12-20):** `0.19.2` is the last released version (local only, not pushed). Stage 17 (look and feel) and the
-accounts steps `0.19.0` to `0.19.2` are done; `0.18.0` (Docker) is open and blocked on the owner; `0.20.0` is next.
+**Status (2026-12-25):** `0.26.0`, the release candidate, is the last released version and is pushed. `0.18.0` (Docker
+and PostgreSQL) is open and blocked on the owner. `1.0.0` is next.
 
 ## 1. Where we start (`0.16.2`)
 
@@ -14,7 +14,7 @@ A working study platform: question bank by course, week, topic and difficulty; t
 scoring; document upload, local embeddings and retrieval; quiz, tutor and coding agents behind an orchestrator; a
 learning memory; a dashboard, history, mistakes, progress and topics pages; light and dark themes; an accessibility
 and contrast test guard. React 19 + TypeScript + Vite + Tailwind v4 on the front, FastAPI + SQLAlchemy on the back
-(PostgreSQL + pgvector in production, SQLite in tests). 2026 tests at the last run of each suite (`0.25.0`: 1109 backend, 917 frontend).
+(PostgreSQL + pgvector in production, SQLite in tests). 2108 tests at the last full run (`0.26.0`: 1109 backend, 999 frontend).
 
 **Known limits that this roadmap exists to fix:**
 
@@ -45,8 +45,8 @@ and contrast test guard. React 19 + TypeScript + Vite + Tailwind v4 on the front
    passages, and the question bank stays useful to everyone.
 4. **Sessions are cookies, not browser storage.** An HttpOnly, SameSite=Lax cookie cannot be read by injected script,
    which a token in `localStorage` can. To be confirmed against the dev proxy in the `0.19.0` plan.
-5. **Local only for now.** Work is committed locally and **not pushed** until the owner says so. `restriction.md` is
-   not committed.
+5. **Pushing.** Work was kept local at first; since 2026-12-22 the owner allows a plain push (never forced) of `main` and
+   the tag after each verified step. `restriction.md` is not committed.
 6. **Commit messages** use Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`), written
    under the owner's Git identity only. Tags stay `v0.N.P`, one per released step.
 7. **Testing stays proportional** ([docs/testing.md](docs/testing.md)): targeted tests per step, the whole suite at
@@ -127,7 +127,7 @@ that every private route depends on (stages 19 and 20); preferences and messages
 | `0.24.0` | Personal dashboard | the user's own welcome note; show, hide and reorder dashboard widgets; saved on the server | **done** |
 | `0.24.1` | Unstorable text | text the database cannot hold (half an emoji, NUL) is refused with 422 instead of crashing | **done** |
 | `0.25.0` | Message centre | notifications (goal reached, mistakes waiting, level ups) with a bell, an inbox, mark as read, and settings; the daily goal moved to the account | **done** |
-| `0.26.0` | Release candidate | accessibility sweep of the new pages, empty and error states everywhere, performance check, docs rewritten; **full test run** | **in progress** |
+| `0.26.0` | Release candidate | accessibility sweep of the new pages, empty and error states everywhere, performance check, docs rewritten; **full test run** | **done** (no screen reader tried; PostgreSQL still untested) |
 | `1.0.0` | Release | the completion criteria below, tagged | planned |
 
 **Dependencies.** `alembic` (approved 2026-12-21); calls to the Anthropic API through the installed `httpx` (approved

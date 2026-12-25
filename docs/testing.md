@@ -96,7 +96,8 @@ The ledger:
 | `v0.24.0` | failing tests first, then both suites on a clean checkout | +30 | +19 | 998 backend + 867 frontend = **1865** | the arranged dashboard: per person, validation, reconciling, migration, order and hidden cards, the editor, save, cancel and failures; 45 injected bugs; browser check of saving, reload and widths |
 | `v0.24.1` | tests, then the whole backend suite on a clean checkout | +57 | +0 | 1055 backend + 867 frontend (unchanged since `v0.24.0`) = **1922** | text the database cannot hold: every writing route walked from the application, the fields that crashed, where it can hide, ordinary text and emoji; 10 injected bugs, 1 gap closed |
 | `v0.25.0` | targeted while building, then both suites on a clean checkout | +54 | +50 | 1109 backend + 917 frontend = **2026** | message centre: each kind, its duplicates and switch, a write that fails, two people, reading and "Got it" both ways, migration; bell, inbox, switches, the goal on the account; 51 injected faults, 5 gaps closed; browser check |
-| `v0.21` | **full** (planned) | | | | the next full run; rows for steps in between are added as each step ships |
+| `v0.26.0` | targeted while building, then **full** on a clean checkout | 1109 | 999 | **2108** | release candidate: page titles and focus, pages on demand, error boundary, failed and empty states; a sweep of every page and of every failed load; 12 injected faults, all caught; browser check; `tsc`, lint and build clean |
+| `v1.0.0` | **full** (planned) | | | | the release gate |
 
 **The full run corrected the ledger.** Adding up the rows since `v0.15.4` predicted 801 + 422 + 26 = 1249; the full run counted
 1259, so the running tally had undercounted by 10. I did not trace the 10 to particular steps; the lesson is that a
@@ -107,7 +108,7 @@ machine, four sign-in and register tests that take 1 to 3 s alone passed the 5 s
 one key at a time was the worst). Fixed in the tests: no delay between keystrokes and a pasted long password; and the
 per-test limit is now 15 s (`vite.config.ts`). The slowest test still takes about 6 s with everything running, so the limit is a margin, not decoration.
 
-The table is updated in the same commit as each step, and the figures in the README and `progress.md` quote this
+The table is updated in the same commit as each step, and the figures in the README quote this
 form until the next full run replaces them with one number.
 
 ## What did not change

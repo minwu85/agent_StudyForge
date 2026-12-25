@@ -34,145 +34,47 @@ schemas/*.py        → Pydantic request/response shapes (never the same class a
 Routes never touch the database directly, and repositories never contain business rules — that
 keeps the routing layer thin and the business logic testable without spinning up FastAPI.
 
-## Folder structure (implemented so far)
+## Folder structure
 
 ```text
 backend/
 ├── app/
-│   ├── main.py                  FastAPI app, CORS, router registration
-│   ├── config.py                Settings (reads backend/.env)
+│   ├── main.py            FastAPI app, CORS, router registration
+│   ├── config.py          settings read from backend/.env
 │   ├── api/
-│   │   ├── dependencies.py      get_db, get_current_user (makes a route private), require_admin (owner only, 0.20.5)
-│   │   └── routes/
-│   │       ├── admin_users.py   GET /api/admin/users, PATCH /api/admin/users/{id} (owners only, 0.20.5)
-│   │       ├── agent.py         POST /api/agent/chat, GET /api/agent/runs, GET /api/agent/tools
-│   │       ├── coding.py        GET /api/coding/status|questions(/{id}|/{id}/submissions), POST /api/coding/questions/{id}/submit
-│   │       ├── courses.py       GET /api/courses, GET /api/courses/{id}/weeks
-│   │       ├── documents.py     POST /api/documents/upload, GET/DELETE /api/documents(/{id}), POST /api/documents/search
-│   │       ├── evaluation.py    POST /api/evaluation/run, GET /api/evaluation/runs (owners only since 0.20.5)
-│   │       ├── memory.py        GET /api/memory/profile
-│   │       ├── progress.py      GET /api/progress
-│   │       ├── questions.py     GET /api/questions/topics
-│   │       ├── quizzes.py       POST/GET /api/quizzes, POST /api/quizzes/{id}/submit, POST /api/quizzes/generate-questions
-│   │       ├── results.py       GET /api/results/{id}, GET /api/results/{id}/review
-│   │       ├── skills.py        GET /api/skills, PUT /api/skills/topics/{topic}|overall, POST /api/skills/events/seen, POST /api/skills/placement(/skip|/{id}/answer) (0.21.0)
-│   │       ├── study.py         POST /api/study/chat
-│   │       └── tutor.py         POST /api/tutor/sessions, GET /api/tutor/sessions/{id}, POST .../answer, POST .../hint
-│   ├── sandbox/
-│   │   ├── runner.py            run_python: child process with time limit, output cap, scrubbed env (NOT a security boundary)
-│   │   ├── judge.py             judge: syntax check, fixed harness, per-case results read from a file
-│   │   ├── feedback.py          build_feedback: rule-based explanation (no LLM); hidden cases never revealed
-│   │   └── samples.py           four seed coding problems + VISIBLE_CASE_COUNT
-│   ├── tools/
-│   │   ├── registry.py          ToolRegistry, Tool, ToolError, RunTrace/StepRecord (timed, logged calls)
-│   │   └── default_tools.py     the five tools, bound to one DB session
-│   ├── agents/
-│   │   ├── orchestrator.py      classify_intent, extract_quiz_params, handle (routes to an agent via tools)
-│   │   ├── quiz_agent.py        generate_questions: RAG chunks → cloze question candidates (stub, see
-│   │   │                          Phase 5 section below) → evaluation_agent → accepted Question rows
-│   │   ├── evaluation_agent.py  evaluate_generated_question: rule-based checks (no LLM needed)
-│   │   └── tutor_agent.py       generate_turn (reuses quiz_agent's chunk selection + cloze stub),
-│   │                              adapt_difficulty, build_hint — see Phase 6 section below
-│   ├── services/
-│   │   ├── coding_service.py    grade (pure), submit (guarded by CODE_EXECUTION_ENABLED), to_public
-│   │   ├── agent_service.py     chat (orchestrate, then store the run and its steps), list_runs, list_tools
-│   │   ├── document_service.py  upload_document (save file + run pipeline), list/get/delete, search_chunks
-│   │   ├── evaluation_service.py run_evaluation (runs the suite, stores metrics), list_runs
-│   │   ├── memory_service.py    record_quiz_result (called from quiz_service.submit_quiz), get_memory_profile
-│   │   ├── progress_service.py  get_progress: aggregates completed quizzes into trend + per-topic accuracy
-│   │   ├── dashboard_service.py get_dashboard (streak, week count, next step, activity), list_history; pure decision functions
-│   │   ├── mistake_service.py   open_mistake_states (pure), list_open_mistakes, count_open_mistakes, create_practice_quiz
-│   │   ├── quiz_service.py      create_quiz, get_quiz, submit_quiz, generate_questions (Quiz Agent entry point)
-│   │   ├── result_service.py    result_summary, review (read-only, post-submission)
-│   │   ├── study_service.py     ask: retrieve → build prompt → generate → assemble response
-│   │   └── tutor_service.py     create_session, get_session, submit_answer, get_hint (Tutor Agent entry point)
-│   ├── rag/
-│   │   ├── extractor.py         extract_pdf_pages: per-page text via pypdf, flags scanned pages
-│   │   ├── chunking.py          chunk_pages: ~800-char word-boundary chunks with ~150-char overlap
-│   │   ├── embeddings.py        embed_texts/embed_query via a lazily-loaded sentence-transformers model
-│   │   ├── vector_store.py      save_chunks, search_chunks (pgvector cosine distance) — low-level;
-│   │   │                          build_search_statement builds the query separately so tests can inspect its SQL
-│   │   ├── retriever.py         retrieve: embeds a question, calls vector_store, returns
-│   │   │                          RetrievedChunk objects — the shared retrieval entry point used by
-│   │   │                          both document search and the study endpoint
-│   │   ├── generation.py        generate_answer — deliberately stubbed (see Phase 4 section below)
-│   │   └── pipeline.py          process_document: orchestrates extract → chunk → embed → store
-│   ├── ocr/
-│   │   └── processor.py         page_needs_ocr (heuristic); extract_text_from_image is a documented
-│   │                             stub (raises NotImplementedError) — the Phase 3 OCR extension point
-│   ├── prompts/
-│   │   └── study_prompts.py     build_study_prompt: ROLE/TASK/CONTEXT/CONSTRAINTS/OUTPUT FORMAT
-│   ├── repositories/
-│   │   ├── coding_repository.py     list_questions, get_question, save_submission, list_submissions
-│   │   ├── agent_repository.py      save, list_recent (runs with their steps)
-│   │   ├── course_repository.py     list_courses, get_by_id
-│   │   ├── week_repository.py       list_weeks_with_counts
-│   │   ├── document_repository.py   save, get_by_id, list_documents, delete
-│   │   ├── evaluation_repository.py save, list_recent (runs with their metrics)
-│   │   ├── memory_repository.py     get_or_create_profile, list_profiles, add_mistake, list_recent_mistakes
-│   │   ├── progress_repository.py   completed_quizzes, topic_correctness_rows
-│   │   ├── dashboard_repository.py  list_quizzes (filter + page), latest_in_progress, completion_times, counts
-│   │   ├── mistake_repository.py    graded_attempts (every graded answer with its quiz's completion time)
-│   │   ├── question_repository.py   list_topics, random_questions (topic/difficulty/week_ids), save_all
-│   │   ├── quiz_repository.py       save, get_by_id (with eager-loaded questions)
-│   │   └── tutor_repository.py      save, get_by_id (with eager-loaded turns), save_turn
-│   ├── models/
-│   │   ├── coding.py            CodingQuestion (JSON test cases), CodeSubmission
-│   │   ├── agent.py             AgentRun, AgentStep
-│   │   ├── course.py            Course, Week
-│   │   ├── document.py          Document, DocumentStatus, DocumentChunk (with a pgvector column)
-│   │   ├── evaluation.py        EvaluationRun, EvaluationMetric
-│   │   ├── memory.py            LearningProfile (per topic), Mistake
-│   │   ├── skill.py             SkillLevel, SkillProfile, SkillEvent, PlacementRun (0.21.0)
-│   │   ├── question.py          Question (incl. nullable source_document_id), Difficulty, AnswerOption
-│   │   ├── quiz.py              Quiz, QuizQuestion, QuizStatus
-│   │   └── tutor.py             TutorSession, TutorSessionStatus, TutorTurn
-│   ├── schemas/
-│   │   ├── coding.py             CodingQuestionPublic (examples only), CodeSubmitRequest, CaseResultPublic, CodeSubmissionPublic
-│   │   ├── agent.py              AgentChatRequest, AgentChatResponse, AgentStepPublic, AgentRunPublic, ToolPublic
-│   │   ├── course.py            CoursePublic, WeekSummary
-│   │   ├── document.py          DocumentPublic, ChunkSearchRequest, ChunkSearchResult
-│   │   ├── evaluation.py         EvaluationRunRequest, EvaluationRunPublic, EvaluationMetricPublic
-│   │   ├── memory.py             TopicMemory, MistakePublic, MemoryProfileResponse
-│   │   ├── question.py          QuestionPublic (no answer), QuestionWithAnswer, TopicSummary
-│   │   ├── quiz.py               QuizCreateRequest, QuizPublic, QuizSubmitRequest,
-│   │   │                          QuestionGenerationRequest, QuestionGenerationResponse
-│   │   ├── progress.py           ProgressSummary, ScoreTrendPoint, TopicAccuracy
-│   │   ├── result.py             ResultSummary, ReviewResponse
-│   │   ├── study.py              StudyChatRequest, StudyChatResponse, SourceExcerpt
-│   │   └── tutor.py              TutorSessionCreateRequest, TutorSessionPublic, TutorTurnPublic,
-│   │                               TutorAnswerRequest, TutorAnswerResponse, TutorHintResponse
-│   ├── evaluation/
-│   │   ├── metrics.py           rate, mean, hit_at_k, reciprocal_rank
-│   │   ├── question_evaluator.py  evaluate_question_batch: validity, uniqueness, answer-position balance
-│   │   ├── grounding_evaluator.py is_grounded / grounding_rate: is the question supported by the source?
-│   │   ├── retrieval_evaluator.py self-retrieval cases + hit@1 / hit@k / MRR
-│   │   └── runner.py            run_evaluation: the only evaluation module that touches the DB/embeddings
-│   └── database/
-│       ├── connection.py        SQLAlchemy engine/session, Base, get_db dependency
-│       └── seed.py              seed(): resets schema + storage, then populate(db): 1 course, 5 weeks, 32 questions,
-│                                  4 coding problems (populate takes any session, so tests use it too)
-├── tests/
-│   ├── conftest.py              fake document chunks shared by the unit tests
-│   ├── unit/                    pytest suite, logic with fakes (see "Running tests")
-│   ├── integration/             real code and SQL against in-memory SQLite (stage 11); not Postgres
-│   └── evaluation/              labelled-routing accuracy test for the orchestrator
-├── storage/documents/           uploaded PDFs on local disk, gitignored (not committed)
+│   │   ├── dependencies.py    get_db, get_current_user (makes a route private), require_admin (owners only)
+│   │   ├── text_guard.py      refuses text the database cannot hold, for every route (0.24.1)
+│   │   └── routes/            one file per area: admin_users, agent, ai, auth, coding, courses, dashboard, documents,
+│   │                          evaluation, memory, messages, mistakes, plan, preferences, progress, questions,
+│   │                          quizzes, results, skills, study, tutor (paths in "API" below)
+│   ├── services/          the rules. One per area, and: password_service (scrypt), skill_rating (the level maths),
+│   │                      study_plan_service (today's tasks), ai_service (consent, limits), user_admin_service
+│   ├── repositories/      all SQL. ownership_repository and the others take the user id and filter by it
+│   ├── models/            SQLAlchemy tables; every new module is imported in models/__init__.py.
+│   │                      ownership.py: the `Owned` mixin and the list of private tables
+│   ├── schemas/           Pydantic request and response models
+│   ├── agents/            orchestrator, quiz_agent, question_writer (model or fill-in-the-gap), evaluation_agent,
+│   │                      tutor_agent
+│   ├── tools/             the tool registry and the tools the orchestrator calls
+│   ├── llm/               client (the provider-neutral shape) and anthropic_client (plain httpx, off by default)
+│   ├── prompts/           study_prompts, question_prompts
+│   ├── rag/               extractor, chunking, embeddings, vector_store, retriever, generation, pipeline
+│   ├── ocr/               page_needs_ocr; reading text from images is not implemented
+│   ├── sandbox/           runner, judge, feedback, sample problems (not a security boundary)
+│   ├── evaluation/        metrics and the evaluators; only runner.py touches the database
+│   └── database/          connection.py (engine, session, Base) and seed.py
+├── migrations/versions/   Alembic, 0001 (baseline) to 0009 (messages)
+├── tests/                 unit/, integration/ (SQLite), evaluation/ (see "Running tests")
+├── storage/documents/     uploaded PDFs, not committed
+├── alembic.ini
 ├── pytest.ini
 ├── requirements.txt
-└── requirements-dev.txt         requirements.txt + pytest + httpx
+└── requirements-dev.txt   requirements.txt + pytest + httpx
 ```
 
-Folders described in the roadmap that don't exist yet (`tools/`, `memory/`, `evaluation/`,
-`orchestrator.py`) are intentionally not scaffolded — they belong to later phases and would just
-be empty placeholders today. `agents/` now holds three agents (Quiz, Evaluation, Tutor), but
-there's still no orchestrator: each agent is called directly by the service that needs it
-(`quiz_service.generate_questions` calls `agents.quiz_agent` directly, `tutor_service` calls
-`agents.tutor_agent` directly, `study_service.ask` does its own retrieve → prompt → generate
-without going through `agents/`). An orchestrator earns its place once there's more than one entry
-point deciding *which* agent to call for a given request (Phase 9, "Advanced Agent
-Infrastructure") — right now the frontend already knows which agent it wants (Study vs Quiz vs
-Tutor) by which page/button the student used, so there's no ambiguous request to route.
+A route checks the request and calls a service; a service holds the rules and calls repositories; only repositories
+write SQL. The Study, Quiz and Tutor pages call their own routes; `/api/agent/chat` goes through the orchestrator,
+which picks an agent for a request in plain words.
 
 ## Data model (Phase 1 + 2)
 
@@ -199,6 +101,13 @@ week belongs to) as well as carrying a free-text `topic` tag — weeks are "when
 topic is "what it's about". A quiz can filter by any combination of `week_ids` (multi-select),
 `topic`, and `difficulty`; whichever ones were used are recorded on the `Quiz` row itself so a
 completed quiz still shows what filters produced it.
+
+**All 26 tables today.** *Shared library:* `courses`, `weeks`, `coding_questions`, and `questions` with no owner.
+*One person's (each has a `user_id` and is filtered by it):* `documents`, `document_chunks`, `questions` made from their
+documents, `quizzes`, `mistakes`, `learning_profiles`, `tutor_sessions`, `code_submissions`, `agent_runs`,
+`skill_levels`, `skill_profiles`, `skill_events`, `placement_runs`, `llm_usage`, `user_preferences`, `messages`.
+*Through their parent:* `quiz_questions`, `tutor_turns`, `agent_steps`. *Accounts:* `users`, `user_sessions`.
+*Owner tools:* `evaluation_runs`, `evaluation_metrics`. The diagram above shows only the first five.
 
 **Migrations (Alembic, since 0.20.0).** The schema is versioned in `backend/migrations/versions/`; `0001` is the
 baseline (the tables as they were at 0.19.2). From now on a model change comes with a migration:
@@ -1038,7 +947,8 @@ There are two layers, and **neither needs Postgres or Docker**:
   SQLite. See "Integration tests" below.
 
 Stages 1 to 4 were verified manually via `curl` and a browser walkthrough; automated tests start at `v0.7.1` and the
-suite reached **116 tests at `v0.8`, 196 at `v0.9`, 253 at `v0.10`, 327 at `v0.11`, 359 at `v0.13` and 395 at `v0.14`** (242 unit, 47 evaluation, 106 integration).
+suite reached **116 tests at `v0.8`, 196 at `v0.9`, 253 at `v0.10`, 327 at `v0.11`, 359 at `v0.13`, 395 at `v0.14` and
+1109 at `v0.26.0`** (the last full run).
 The unit tests:
 
 | File | What it pins down |
@@ -1056,14 +966,17 @@ The unit tests:
 | `test_agent_service.py` | one stored run with ordered steps; failed runs stored as `failed`; the five documented tools; message length limits |
 | `test_response_schemas.py` | the API response models accept the ORM objects and dataclasses the services build (quiz agent, tutor, evaluation, agent run), and a tutor turn never exposes `correct_answer` while unanswered |
 | `tests/evaluation/test_intent_routing.py` | 43 labelled phrasings must route 100% correctly; known misroutes are pinned |
-| `test_sandbox_runner.py` (9) | the runner's safety claims, with real child processes: output and exit code, time limit, output cap, environment scrub, closed stdin, working directory, process-tree kill, line endings |
-| `test_sandbox_judge.py` (14) | correct and wrong solutions, per-case exceptions, syntax and load errors, a hang naming its case, `print` not corrupting results, tuples equal to lists, the `ran` flag |
-| `test_sandbox_feedback.py` (7) | the feedback wording per outcome, and that hidden values never appear |
-| `test_coding_samples.py` (13) | each seed problem passes with a reference solution, fails with the starter code, and is well formed |
-| `test_coding_service.py` (14) | hidden-case masking, the disabled guard, a real judged submission stored, request limits, and response models reading ORM objects |
-| `test_dashboard_service.py` (16) | the streak rules (alive until a day is missed, stops at a gap, ignores the future), the 14-day strip, and each next-step rule in order, including a URL-encoded topic |
-
-| `test_mistake_service.py` (20) | the open-mistake rule: latest attempt decides, a later correct answer closes it, a later wrong answer re-opens it, a skip counts, `times_wrong`, the last wrong answer, ordering by quiz time with ties and missing times, the practice sample (capped, topic-filtered, the empty case) and the dashboard's next step |
+| `test_sandbox_runner.py` | the runner's safety claims, with real child processes: output and exit code, time limit, output cap, environment scrub, closed stdin, working directory, process-tree kill, line endings |
+| `test_sandbox_judge.py` | correct and wrong solutions, per-case exceptions, syntax and load errors, a hang naming its case, `print` not corrupting results, tuples equal to lists, the `ran` flag |
+| `test_sandbox_feedback.py` | the feedback wording per outcome, and that hidden values never appear |
+| `test_coding_samples.py` | each seed problem passes with a reference solution, fails with the starter code, and is well formed |
+| `test_coding_service.py` | hidden-case masking, the disabled guard, a real judged submission stored, request limits, and response models reading ORM objects |
+| `test_dashboard_service.py` | the streak rules (alive until a day is missed, stops at a gap, ignores the future), the 14-day strip, and each next-step rule in order, including a URL-encoded topic |
+| `test_mistake_service.py` | the open-mistake rule: latest attempt decides, a later correct answer closes it, a later wrong answer re-opens it, a skip counts, `times_wrong`, the last wrong answer, ordering by quiz time with ties and missing times, the practice sample (capped, topic-filtered, the empty case) and the dashboard's next step |
+| `test_anthropic_client.py` | the model request and every kind of reply and failure, with no network |
+| `test_password_service.py` | hashing, verifying and upgrading stored passwords |
+| `test_skill_rating.py` | the level maths: ratings, thresholds, when a level goes up |
+| `test_study_plan.py` | review boxes, due dates, the order and cap of today's tasks |
 
 **Stage 14's check:** 15 bugs were injected into the mistakes code: the latest answer ignored (any wrong answer ever
 opens a mistake), `times_wrong` never accumulating, attempts not in time order, undated attempts treated as the oldest,
@@ -1108,14 +1021,22 @@ backslashes), then trust the result.
 
 | File | What it covers |
 | --- | --- |
-| `test_database_smoke.py` (4) | the real seed logic, topic-to-week consistency, vector column round trip, the courses route |
-| `test_quiz_flow.py` (11) | weeks and topics, filters, no answer leakage, scoring, review, double submit, **learning memory updated in the same request and accumulating across quizzes**, progress |
-| `test_tutor_flow.py` (9) | start, hidden answer, hints, a full session that adapts difficulty up and ends when material runs out, chunk reuse, ended-session refusals |
-| `test_agents_flow.py` (19) | Quiz Agent storage and week filtering, every orchestrator intent through the API (including a failing tool logged as failed), run listing order, evaluation runs, and the coding sandbox end to end (off by default, 403, a real judged submission, hidden cases masked) |
-| `test_documents_flow.py` (8) | a real generated PDF through extraction and chunking, list/fetch/delete, a corrupt PDF stored as failed, **deleting a document keeps the questions generated from it**, search and Study wiring |
-| `test_dashboard_flow.py` (16) | **stage 13:** a fresh database, ready versus failed documents, resume offered, the numbers after real submissions, the 7-day boundary (6 days in, 7 out), a streak across backdated quizzes, history order, filters, paging with the true total, bad paging rejected |
-| `test_mistakes_flow.py` (16) | **stage 14:** a fresh database, a wrong answer opens a mistake, a correct retake closes it, a skip counts, repeated misses, topic filtering with unchanged totals, practice quizzes that are real quizzes (taken, graded, and closing mistakes), the 404, request limits, and the dashboard count and next step |
-| `test_postgres_sql.py` (23) | every table's DDL and the vector query compiled for the **PostgreSQL** dialect: `VECTOR(384)`, `ON DELETE SET NULL`, the unique topic index, JSON columns, the `<=>` operator and the course filter |
+| `test_database_smoke.py` | the real seed logic, topic-to-week consistency, vector column round trip, the courses route |
+| `test_quiz_flow.py` | weeks and topics, filters, no answer leakage, scoring, review, double submit, **learning memory updated in the same request and accumulating across quizzes**, progress |
+| `test_tutor_flow.py` | start, hidden answer, hints, a full session that adapts difficulty up and ends when material runs out, chunk reuse, ended-session refusals |
+| `test_agents_flow.py` | Quiz Agent storage and week filtering, every orchestrator intent through the API (including a failing tool logged as failed), run listing order, evaluation runs, and the coding sandbox end to end (off by default, 403, a real judged submission, hidden cases masked) |
+| `test_documents_flow.py` | a real generated PDF through extraction and chunking, list/fetch/delete, a corrupt PDF stored as failed, **deleting a document keeps the questions generated from it**, search and Study wiring |
+| `test_dashboard_flow.py` | **stage 13:** a fresh database, ready versus failed documents, resume offered, the numbers after real submissions, the 7-day boundary (6 days in, 7 out), a streak across backdated quizzes, history order, filters, paging with the true total, bad paging rejected |
+| `test_mistakes_flow.py` | **stage 14:** a fresh database, a wrong answer opens a mistake, a correct retake closes it, a skip counts, repeated misses, topic filtering with unchanged totals, practice quizzes that are real quizzes (taken, graded, and closing mistakes), the 404, request limits, and the dashboard count and next step |
+| `test_postgres_sql.py` | every table's DDL and the vector query compiled for the **PostgreSQL** dialect: `VECTOR(384)`, `ON DELETE SET NULL`, the unique topic index, JSON columns, the `<=>` operator and the course filter |
+| `test_migrations.py` | the migrations build the same schema as the models; upgrading and adopting an old database |
+| `test_auth_flow.py`, `test_user_admin.py` | sign-up, sign-in, throttling, sessions, profiles; owners managing accounts, never the last owner |
+| `test_private_routes.py`, `test_ownership.py` | every private route needs a user; two people never see each other's rows |
+| `test_quiz_management.py`, `test_topics_flow.py` | rename, archive, delete, retake, bulk actions; the topic overview |
+| `test_skills_flow.py`, `test_plan_flow.py` | levels and the placement quiz; the study plan |
+| `test_llm_flow.py`, `test_level_aware.py` | consent, limits, fallbacks and what is sent to the model; level-aware questions and tutoring |
+| `test_preferences.py`, `test_messages.py` | the arranged Home page and daily goal; the message centre |
+| `test_unstorable_text.py` | text the database cannot hold is refused with 422 on every writing route |
 
 **This is not Postgres.** SQLite is looser about types, has no pgvector, and no native enums. A pass here is strong
 evidence the code runs, not proof it runs on Postgres; the compiled-SQL tests narrow that gap without closing it.

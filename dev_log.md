@@ -1783,7 +1783,7 @@ switches, the goal carried over and saved in order, and the older count arriving
 
 ## 0.26.0 Release candidate
 
-**Status:** in progress (planned 2026-12-25).
+**Status:** done (2026-12-25).
 
 **What:** no new feature. Make what is there ready for `1.0.0`: an accessibility pass over every page, a loading, empty
 and failed state wherever data is asked for, a performance check, documents that match the code, and a full test run.
@@ -1829,6 +1829,52 @@ ids and no reference to a missing one; skip link; focus and announcement on a pa
 state, with "Try again" succeeding; a crashing page keeps the shell; the full suite on a clean checkout.
 
 **Not in scope:** trying with a real screen reader, PostgreSQL (still blocked), and tagging `1.0.0`.
+
+**Done:** as planned. Pages are titled and announced, a skip link leads to the content, pages load on demand behind an
+error boundary (first script 517.85 kB to 392.81 kB, 151.94 to 124.79 kB compressed, no size warning), every failed
+load offers "Try again", the empty and loading states say what is true, state shown in colour is also said, and
+`README.md`, `docs/backend.md` and `docs/frontend.md` were brought up to the code. No database, API or dependency
+change.
+
+### Problems
+
+1. Loading pages on demand broke two app tests: the first visit to a page showed "Loading the page…" first.
+2. The first screen-reader fix added `role="status"` regions, and tests that look for the one status on a page failed.
+3. Better names and roles are a change: the exam's question squares, the reset question and the tutor's load error no
+   longer matched their old tests.
+4. Eight new tests passed alone and failed when all files ran together: each draws the whole app, which then takes
+   longer than the one second Testing Library waits.
+5. **Mistakes in my own tests:** a check for "0%" found another panel's figure; two "not while loading" tests looked
+   before the page had drawn anything, so they could not have failed.
+6. The sweep over all pages passed on its first run, which on its own proves nothing.
+
+### Solutions
+
+1. The tests load every page first and wait for the notice to go.
+2. Hidden or persistent `aria-live="polite"` regions, which are announced the same way without adding a status region.
+3. The tests were updated to the new names and roles.
+4. The files that draw the whole app wait up to five seconds.
+5. The check looks for the exact figure; the server stand-in can now hold a request unanswered, so the page is looked at
+   while it really is waiting.
+6. Faults were injected into it (no tab title, a field with no label, a button with no name, a reference to a missing
+   id): all four fail it.
+
+### Checks
+
+- 12 faults injected one at a time, all caught.
+- In a browser against the real API on SQLite, with a demo account: the skip link shows on focus and moves focus to the
+  content; a page change renames the tab, is announced and leaves focus on the navigation link. With the API stopped,
+  sixteen pages at 320 px in dark mode each kept their heading, said what failed with "Try again", and did not scroll
+  sideways. "Try again" itself was checked by the tests, not in the browser.
+- Clean checkout of the committed code: 1109 backend and 999 frontend tests passed, with type check,
+  lint and build.
+- **Not checked:** a real screen reader, PostgreSQL, the real language model, and the reload button after a real failed
+  download (a test covers the error boundary).
+
+### Next steps
+
+`1.0.0`. Its completion criteria still need the live test on PostgreSQL, which is blocked on the Docker lock (see
+`0.18.0`), so the owner decides whether to clear it first or to release with that written down as untested.
 
 ---
 
