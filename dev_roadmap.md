@@ -127,7 +127,7 @@ that every private route depends on (stages 19 and 20); preferences and messages
 | `0.24.0` | Personal dashboard | the user's own welcome note; show, hide and reorder dashboard widgets; saved on the server | **done** |
 | `0.24.1` | Unstorable text | text the database cannot hold (half an emoji, NUL) is refused with 422 instead of crashing | **done** |
 | `0.25.0` | Message centre | notifications (goal reached, mistakes waiting, level ups) with a bell, an inbox, mark as read, and settings; the daily goal moved to the account | **done** |
-| `0.26.0` | Release candidate | accessibility sweep of the new pages, empty and error states everywhere, performance check, docs rewritten; **full test run** | planned |
+| `0.26.0` | Release candidate | accessibility sweep of the new pages, empty and error states everywhere, performance check, docs rewritten; **full test run** | **in progress** |
 | `1.0.0` | Release | the completion criteria below, tagged | planned |
 
 **Dependencies.** `alembic` (approved 2026-12-21); calls to the Anthropic API through the installed `httpx` (approved

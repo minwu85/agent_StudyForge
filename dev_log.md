@@ -1781,6 +1781,55 @@ switches, the goal carried over and saved in order, and the older count arriving
 `alembic upgrade head` on an existing database. Next in the roadmap: `0.26.0`, the release candidate.
 
 
+## 0.26.0 Release candidate
+
+**Status:** in progress (planned 2026-12-25).
+
+**What:** no new feature. Make what is there ready for `1.0.0`: an accessibility pass over every page, a loading, empty
+and failed state wherever data is asked for, a performance check, documents that match the code, and a full test run.
+
+**Found by reading every page and by measuring (before any change):**
+
+| Area | Finding |
+| --- | --- |
+| Accessibility | every page is titled "StudyForge"; no skip link; focus is lost after a link inside a page is followed; the tutor's chosen option and the exam's question squares tell their state by colour only; week groups have a label tied to nothing; the score chart has no name and its axis text is too pale |
+| Failed states | no error boundary (a crash leaves a white page); most pages say "could not load" with no way to try again; Results and Quiz show a bare line with no heading or way back |
+| Empty or false states | Documents says "No documents uploaded yet" while loading and after a failure; with no course on the server, Ask on Study does nothing and says nothing; Coding with no problems is blank; Progress with no quizzes shows "0%"; Accounts shows "Showing 0 of 0" under its error |
+| Performance, backend | database statements per read are the same with 5 and with 200 finished quizzes (no query per row); slowest read about 110 ms on SQLite. No change planned |
+| Performance, app | one script of 517.85 kB (151.94 kB compressed), over Vite's warning limit |
+| Documents | old test counts and layer lists in `README.md`, `docs/backend.md`, `docs/frontend.md`; roadmap status and "not pushed" line out of date |
+
+**Research** (search summaries, not full pages): a client-side page change announces nothing by itself, so update the
+title and tell assistive technology, and move focus to the new page
+([BBC routing](https://bbc.github.io/gel/foundations/routing),
+[Helsinki SPA notes](https://saavutettavuusmalli.hel.fi/toteutus-ja-ohjelmistotestaus/single-page-applications-spas-notes-on-accessibility/),
+[Nuxt](https://nuxt.com/docs/4.x/guide/best-practices/accessibility)), without announcing so much that it gets in the way
+([Orange](https://a11y-guidelines.orange.com/en/articles/single-page-app/)). Titles are a Level A rule
+([WCAG 2.4.2](https://www.w3.org/WAI/WCAG22/Understanding/page-titled)). A lazy page that fails to download needs an
+error boundary and a reload, because React keeps the failed import
+([react#14254](https://github.com/facebook/react/issues/14254),
+[Sentry](https://sentry.io/answers/failed-to-fetch-dynamically-imported-module-in-react)).
+
+**Choices:**
+
+| Question | Choice | Why |
+| --- | --- | --- |
+| Where does focus go on a page change? | to the page's main area, only if focus was left nowhere | a link in the sidebar keeps focus, as users expect; a link inside the old page no longer drops it |
+| How is the change announced? | the title changes and a hidden polite line says it | titles alone are not read out after a client-side change |
+| Smaller download | load each page when first opened; Home and Sign in stay in the first download | no new dependency |
+| Automatic reload after a failed download? | no, a "Reload" button | an automatic reload can loop |
+| Failed loads | one shared component with "Try again" | the same look and behaviour everywhere |
+| An accessibility checker library? | not added; own checks in the existing guard | a new dependency needs approval |
+
+**Affected:** `frontend/src` (App, layout, pages, a few components, `index.css`, tests), `README.md`,
+`docs/backend.md`, `docs/frontend.md`, `docs/testing.md`, `dev_roadmap.md`. No database, API or dependency change.
+
+**Tests planned:** every route has its own title, one level-1 heading and named controls, buttons and links; no repeated
+ids and no reference to a missing one; skip link; focus and announcement on a page change; each new failed and empty
+state, with "Try again" succeeding; a crashing page keeps the shell; the full suite on a clean checkout.
+
+**Not in scope:** trying with a real screen reader, PostgreSQL (still blocked), and tagging `1.0.0`.
+
 ---
 
 ## Corrections (appended; earlier entries are left as written)
