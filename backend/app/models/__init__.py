@@ -11,6 +11,7 @@ from app.models.document import Document, DocumentChunk, DocumentStatus
 from app.models.evaluation import EvaluationMetric, EvaluationRun
 from app.models.llm import LlmUsage
 from app.models.memory import LearningProfile, Mistake
+from app.models.message import Message
 from app.models.preferences import UserPreferences
 from app.models.question import AnswerOption, Difficulty, Question
 from app.models.quiz import Quiz, QuizQuestion, QuizStatus
@@ -20,6 +21,7 @@ from app.models.user import User, UserRole, UserSession
 
 __all__ = [
     "LlmUsage",
+    "Message",
     "AgentRun",
     "AgentStep",
     "AnswerOption",

@@ -27,7 +27,8 @@ from app.models.skill import (
     SkillLevel,
     SkillProfile,
 )
-from app.repositories import question_repository, skill_repository
+from app.models.message import MESSAGE_LEVEL
+from app.repositories import message_repository, question_repository, skill_repository
 from app.schemas.skill import (
     LevelInfo,
     OverallSkill,
@@ -69,7 +70,8 @@ def _new_row(db: Session, user_id: int, topic: str, profile: SkillProfile | None
 # --- practice: every answered quiz question ----------------------------------------------------------------------------
 
 
-def record_answer(db: Session, user_id: int, topic: str, difficulty: Difficulty, correct: bool) -> None:
+def record_answer(db: Session, user_id: int, topic: str, difficulty: Difficulty, correct: bool) -> SkillEvent | None:
+    """Moves the rating. Returns the level-up, if this answer caused one."""
     row = skill_repository.get_level(db, user_id, topic)
     if row is None:
         row = _new_row(db, user_id, topic, skill_repository.get_profile(db, user_id), SOURCE_PRACTICE)
@@ -81,19 +83,26 @@ def record_answer(db: Session, user_id: int, topic: str, difficulty: Difficulty,
         row.hard_correct += 1
 
     new_level = rating.promoted_level(row.level, row.rating, row.answers_at_level, row.hard_correct)
-    if new_level != row.level:
-        skill_repository.add(db, SkillEvent(user_id=user_id, topic=topic, from_level=row.level, to_level=new_level))
-        row.level = new_level
-        row.answers_at_level = 0
+    if new_level == row.level:
+        return None
+    event = SkillEvent(user_id=user_id, topic=topic, from_level=row.level, to_level=new_level)
+    skill_repository.add(db, event)
+    row.level = new_level
+    row.answers_at_level = 0
+    return event
 
 
-def record_quiz(db: Session, quiz: Quiz) -> None:
-    """Called from quiz_service.submit_quiz in the same transaction as the quiz itself."""
+def record_quiz(db: Session, quiz: Quiz) -> list[SkillEvent]:
+    """Called from quiz_service.submit_quiz in the same transaction as the quiz itself. Returns the levels it raised."""
+    events = []
     for quiz_question in quiz.quiz_questions:
         if quiz_question.is_correct is None:
             continue
         question = quiz_question.question
-        record_answer(db, quiz.user_id, question.topic, question.difficulty, quiz_question.is_correct)
+        event = record_answer(db, quiz.user_id, question.topic, question.difficulty, quiz_question.is_correct)
+        if event:
+            events.append(event)
+    return events
 
 
 # --- reading -----------------------------------------------------------------------------------------------------------
@@ -159,7 +168,10 @@ def get_skills(db: Session, user_id: int) -> SkillsResponse:
 
 
 def mark_events_seen(db: Session, user_id: int) -> SeenResponse:
-    marked = skill_repository.mark_events_seen(db, user_id, _now())
+    now = _now()
+    marked = skill_repository.mark_events_seen(db, user_id, now)
+    # "Got it" on Home also reads the messages that said so.
+    message_repository.mark_read(message_repository.list_unread(db, user_id, MESSAGE_LEVEL), now)
     db.commit()
     return SeenResponse(marked=marked)
 

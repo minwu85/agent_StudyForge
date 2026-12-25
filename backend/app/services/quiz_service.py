@@ -16,7 +16,7 @@ from app.schemas.quiz import (
     QuizSubmitRequest,
     QuizUpdateRequest,
 )
-from app.services import memory_service, skill_service
+from app.services import memory_service, message_service, skill_service
 from app.services import skill_rating as rating
 
 
@@ -105,8 +105,10 @@ def submit_quiz(db: Session, user_id: int, quiz_id: int, request: QuizSubmitRequ
     quiz.score = correct_count
     quiz.completed_at = datetime.now(timezone.utc)
     memory_service.record_quiz_result(db, quiz)
-    skill_service.record_quiz(db, quiz)
-    return quiz_repository.save(db, quiz)
+    raised = skill_service.record_quiz(db, quiz)
+    quiz = quiz_repository.save(db, quiz)
+    message_service.after_quiz(db, quiz, raised)
+    return quiz
 
 
 def update_quiz(db: Session, user_id: int, quiz_id: int, request: QuizUpdateRequest) -> Quiz:

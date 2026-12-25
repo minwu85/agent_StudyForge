@@ -22,6 +22,7 @@ const EXPECTED = [
   ['History', '/history'],
   ['Progress', '/progress'],
   ['My levels', '/skills'],
+  ['Messages', '/messages'],
   ['Settings', '/settings'],
 ]
 

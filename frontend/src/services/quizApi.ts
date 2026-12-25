@@ -1,3 +1,4 @@
+import { announceMessagesChanged } from '../lib/messagesChanged'
 import { api } from './api'
 import type { ResultSummary, ReviewResponse } from '../types/Result'
 import type {
@@ -40,6 +41,7 @@ export async function getQuiz(quizId: number): Promise<QuizPublic> {
 
 export async function submitQuiz(quizId: number, request: QuizSubmitRequest): Promise<QuizPublic> {
   const { data } = await api.post<QuizPublic>(`/quizzes/${quizId}/submit`, request)
+  announceMessagesChanged() // handing in is what writes messages
   return data
 }
 

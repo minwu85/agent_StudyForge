@@ -1,21 +1,16 @@
 import { Minus, Plus, Target } from 'lucide-react'
-import { useState } from 'react'
-import { clampGoal, MAX_GOAL, MIN_GOAL, readGoal, writeGoal } from '../../lib/dailyGoal'
+import { MAX_GOAL, MIN_GOAL } from '../../lib/dailyGoal'
+import type { DailyGoalState } from '../../lib/useDailyGoal'
 
 const RADIUS = 30
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
-/** A small ring showing today's finished quizzes against a goal the student sets (kept in this browser). */
-export function DailyGoal({ done }: { done: number }) {
-  const [goal, setGoal] = useState(readGoal)
+/** A small ring showing today's finished quizzes against a goal the student sets (kept on their account). */
+export function DailyGoal({ done, daily }: { done: number; daily: DailyGoalState & { goal: number } }) {
+  const { goal, unavailable, saveFailed } = daily
   const reached = done >= goal
   const fraction = Math.min(1, done / goal)
-
-  const change = (delta: number) => {
-    const next = clampGoal(goal + delta)
-    setGoal(next)
-    writeGoal(next)
-  }
+  const change = (delta: number) => daily.change(goal + delta)
 
   return (
     <section aria-label="Daily goal" className="rounded-xl border border-stone-200 bg-white p-5">
@@ -56,7 +51,7 @@ export function DailyGoal({ done }: { done: number }) {
         <div className="flex items-center gap-2">
           <button
             onClick={() => change(-1)}
-            disabled={goal <= MIN_GOAL}
+            disabled={unavailable || goal <= MIN_GOAL}
             aria-label="Lower daily goal"
             className="flex h-7 w-7 items-center justify-center rounded border border-stone-300 text-stone-600 hover:bg-stone-50 disabled:opacity-40"
           >
@@ -64,7 +59,7 @@ export function DailyGoal({ done }: { done: number }) {
           </button>
           <button
             onClick={() => change(1)}
-            disabled={goal >= MAX_GOAL}
+            disabled={unavailable || goal >= MAX_GOAL}
             aria-label="Raise daily goal"
             className="flex h-7 w-7 items-center justify-center rounded border border-stone-300 text-stone-600 hover:bg-stone-50 disabled:opacity-40"
           >
@@ -72,6 +67,12 @@ export function DailyGoal({ done }: { done: number }) {
           </button>
         </div>
       </div>
+      {unavailable && <p className="mt-2 text-xs text-stone-500">Your goal could not be loaded, so it cannot be changed now.</p>}
+      {saveFailed && (
+        <p role="alert" className="mt-2 text-xs text-red-700">
+          Could not save your goal. It is unchanged.
+        </p>
+      )}
     </section>
   )
 }

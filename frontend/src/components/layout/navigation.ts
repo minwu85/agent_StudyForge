@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Bell,
   Bot,
   CalendarCheck,
   ClipboardList,
@@ -61,6 +62,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/history', label: 'History', icon: History, accent: 'violet', end: false },
       { to: '/progress', label: 'Progress', icon: BarChart3, accent: 'teal', end: false },
       { to: '/skills', label: 'My levels', icon: Medal, accent: 'amber', end: false },
+      { to: '/messages', label: 'Messages', icon: Bell, accent: 'sky', end: false },
     ],
   },
   { title: 'Preferences', items: [{ to: '/settings', label: 'Settings', icon: SettingsIcon, accent: 'stone', end: false }] },

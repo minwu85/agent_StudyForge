@@ -14,7 +14,12 @@ import { Home } from './Home'
 
 vi.mock('../../services/dashboardApi', () => ({ getDashboard: vi.fn() }))
 vi.mock('../../services/planApi', () => ({ getPlan: vi.fn() }))
-vi.mock('../../services/preferenceApi', () => ({ getDashboardPreferences: vi.fn(), saveDashboardPreferences: vi.fn() }))
+vi.mock('../../services/preferenceApi', () => ({
+  getDashboardPreferences: vi.fn(),
+  saveDashboardPreferences: vi.fn(),
+  getDailyGoal: vi.fn(),
+  saveDailyGoal: vi.fn(),
+}))
 vi.mock('../../services/skillApi', () => ({ getSkills: vi.fn(), setOverallLevel: vi.fn(), skipPlacement: vi.fn(), markEventsSeen: vi.fn() }))
 
 const getDashboard = vi.mocked(dashboardApi.getDashboard)
@@ -22,6 +27,7 @@ const getPlan = vi.mocked(planApi.getPlan)
 const getPreferences = vi.mocked(preferenceApi.getDashboardPreferences)
 const savePreferences = vi.mocked(preferenceApi.saveDashboardPreferences)
 const getSkills = vi.mocked(skillApi.getSkills)
+const getDailyGoal = vi.mocked(preferenceApi.getDailyGoal)
 
 const STANDARD: WidgetId[] = ['numbers', 'recent', 'goal', 'activity', 'material', 'jump']
 
@@ -52,6 +58,7 @@ beforeEach(() => {
   getDashboard.mockReset().mockResolvedValue(dashboard)
   getPlan.mockReset().mockRejectedValue(new Error('no plan'))
   getPreferences.mockReset().mockResolvedValue(preferences())
+  getDailyGoal.mockReset().mockResolvedValue({ daily_goal: null })
   savePreferences.mockReset().mockImplementation(async (update) => update)
   getSkills.mockReset().mockResolvedValue(skills({ placement: { status: 'completed', run_id: null } }))
 })

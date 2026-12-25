@@ -30,6 +30,7 @@ import { LevelPrompt } from '../../components/skills/LevelPrompt'
 import { LevelUpNotice } from '../../components/skills/LevelUpNotice'
 import { ACCENTS, type Accent } from '../../components/ui/accents'
 import { formatDate, greeting } from '../../lib/format'
+import { useDailyGoal } from '../../lib/useDailyGoal'
 import { useSkills } from '../../lib/useSkills'
 import { SMALL_WIDGETS, STANDARD_LAYOUT } from '../../lib/widgets'
 import { getDashboard } from '../../services/dashboardApi'
@@ -65,6 +66,7 @@ export function Home() {
   const [error, setError] = useState<string | null>(null)
   // Levels are a bonus on this page: if they cannot be loaded, nothing here says so.
   const { skills, failed: skillsFailed, reload: reloadSkills } = useSkills()
+  const daily = useDailyGoal()
   // The saved layout: undefined while loading, null when it could not be read.
   const [preferences, setPreferences] = useState<DashboardPreferences | null | undefined>(undefined)
   const [customising, setCustomising] = useState(false)
@@ -92,7 +94,11 @@ export function Home() {
   }, [customising])
 
   // The cards appear once everything that decides what is on the page has answered, so nothing moves afterwards.
-  const ready = (data !== null || error !== null) && preferences !== undefined && (skills !== null || skillsFailed)
+  const ready =
+    (data !== null || error !== null) &&
+    preferences !== undefined &&
+    daily.goal !== null &&
+    (skills !== null || skillsFailed)
   // Without the numbers only the section links can show, hidden or not: they are the way on.
   const cards: WidgetId[] = !ready
     ? []
@@ -190,7 +196,9 @@ export function Home() {
           </section>
         )
       case 'goal':
-        return <DailyGoal done={data.activity.at(-1)?.quizzes ?? 0} />
+        return daily.goal === null ? null : (
+          <DailyGoal done={data.activity.at(-1)?.quizzes ?? 0} daily={{ ...daily, goal: daily.goal }} />
+        )
       case 'activity':
         return (
           <section className="rounded-2xl border border-stone-200 bg-white p-5">

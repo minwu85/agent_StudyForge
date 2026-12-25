@@ -1,4 +1,8 @@
-/** The student's daily quiz goal. It lives in this browser only: there is no account to attach it to yet. */
+/**
+ * The daily quiz goal. It belongs to the account (0.25.0), so the server can say when it is reached. Before that it was
+ * kept in the browser: a goal found there is carried over once, the first time the account has none of its own.
+ */
+import { getDailyGoal, saveDailyGoal } from '../services/preferenceApi'
 
 export const GOAL_KEY = 'studyforge.dailyGoal'
 export const DEFAULT_GOAL = 1
@@ -9,31 +13,51 @@ export function clampGoal(value: number): number {
   return Math.max(MIN_GOAL, Math.min(MAX_GOAL, Math.round(value)))
 }
 
-/** The saved goal, or the default when nothing sensible is saved (or storage is blocked). */
-export function readGoal(): number {
+/** The goal an earlier version left in this browser, or null when there is nothing sensible (or storage is blocked). */
+export function storedGoal(): number | null {
   try {
     const raw = window.localStorage.getItem(GOAL_KEY)
-    if (raw === null) return DEFAULT_GOAL
+    if (raw === null) return null
     const parsed = Number(raw)
-    return Number.isFinite(parsed) ? clampGoal(parsed) : DEFAULT_GOAL
+    return Number.isFinite(parsed) ? clampGoal(parsed) : null
   } catch {
-    return DEFAULT_GOAL
+    return null
   }
 }
 
-export function writeGoal(goal: number): void {
-  try {
-    window.localStorage.setItem(GOAL_KEY, String(clampGoal(goal)))
-  } catch {
-    // Storage can be full or blocked (private mode). The goal then lasts until the page is closed.
-  }
-}
-
-/** Forgets the saved goal, so the default applies again. */
-export function clearGoal(): void {
+function forgetStoredGoal(): void {
   try {
     window.localStorage.removeItem(GOAL_KEY)
   } catch {
     // Nothing to forget if storage is blocked.
   }
+}
+
+export async function loadGoal(): Promise<number> {
+  const { daily_goal } = await getDailyGoal()
+  if (daily_goal !== null) {
+    forgetStoredGoal()
+    return daily_goal
+  }
+  const old = storedGoal()
+  if (old === null) return DEFAULT_GOAL
+  try {
+    await saveDailyGoal(old)
+    forgetStoredGoal()
+  } catch {
+    // It stays in the browser and is carried over next time.
+  }
+  return old
+}
+
+let queue: Promise<unknown> = Promise.resolve()
+
+/** One save at a time, in the order they were asked for, so quick clicks cannot leave the server with an older value. */
+export function saveGoal(goal: number): Promise<void> {
+  const next = queue
+    .catch(() => undefined)
+    .then(() => saveDailyGoal(goal))
+    .then(() => undefined)
+  queue = next
+  return next
 }

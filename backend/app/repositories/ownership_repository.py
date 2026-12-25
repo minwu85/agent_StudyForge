@@ -18,6 +18,7 @@ PRIVATE_TABLES = (
     "placement_runs",
     "llm_usage",
     "user_preferences",
+    "messages",
 )
 
 

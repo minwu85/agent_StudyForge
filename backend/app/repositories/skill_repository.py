@@ -48,11 +48,12 @@ def list_unseen_events(db: Session, user_id: int) -> list[SkillEvent]:
     )
 
 
-def mark_events_seen(db: Session, user_id: int, now: datetime) -> int:
-    result = db.execute(
-        update(SkillEvent).where(SkillEvent.user_id == user_id, SkillEvent.seen_at.is_(None)).values(seen_at=now)
-    )
-    return result.rowcount or 0
+def mark_events_seen(db: Session, user_id: int, now: datetime, ids: list[int] | None = None) -> int:
+    """Every unseen level-up, or only the ones in `ids`."""
+    query = update(SkillEvent).where(SkillEvent.user_id == user_id, SkillEvent.seen_at.is_(None))
+    if ids is not None:
+        query = query.where(SkillEvent.id.in_(ids))
+    return db.execute(query.values(seen_at=now)).rowcount or 0
 
 
 def get_run(db: Session, user_id: int, run_id: int) -> PlacementRun | None:

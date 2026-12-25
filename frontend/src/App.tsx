@@ -10,6 +10,7 @@ import { Coding } from "./pages/Coding/Coding";
 import { Documents } from "./pages/Documents/Documents";
 import { History } from "./pages/History/History";
 import { Home } from "./pages/Home/Home";
+import { Messages } from "./pages/Messages/Messages";
 import { Mistakes } from "./pages/Mistakes/Mistakes";
 import { NotFound } from "./pages/NotFound/NotFound";
 import { Plan } from "./pages/Plan/Plan";
@@ -44,6 +45,7 @@ export function AppRoutes() {
             <Route path="/mistakes" element={<Mistakes />} />
             <Route path="/progress" element={<Progress />} />
             <Route path="/skills" element={<Skills />} />
+            <Route path="/messages" element={<Messages />} />
             <Route path="/skills/placement" element={<Placement />} />
             <Route path="/coding" element={<Coding />} />
             <Route path="/settings" element={<Settings />} />

@@ -2,11 +2,13 @@ import { Menu, Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { useTheme } from '../../hooks/useTheme'
+import { useUnreadCount } from '../../lib/useUnreadCount'
 import type { Theme } from '../../lib/theme'
 import { LeafDecoration } from '../common/LeafDecoration'
 import { ACCENTS } from '../ui/accents'
 import { BrandMark } from '../ui/BrandMark'
 import { CommandPalette } from './CommandPalette'
+import { MessageBell } from './MessageBell'
 import { MobileMenu } from './MobileMenu'
 import { UserMenu } from './UserMenu'
 import { ThemeProvider } from './ThemeProvider'
@@ -97,6 +99,7 @@ function ThemeToggle({ theme, onToggle }: { theme: Theme; onToggle: () => void }
 function Shell() {
   const { pathname } = useLocation()
   const { theme, toggle: toggleTheme } = useTheme()
+  const unread = useUnreadCount()
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -156,8 +159,12 @@ function Shell() {
             <span className="font-bold text-stone-900">StudyForge</span>
           </div>
           <div className="flex items-center gap-2">
-            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            {/* The narrowest phones have no room for four: the theme is still in Settings, which search finds. */}
+            <span className="max-[359px]:hidden">
+              <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            </span>
             <SearchButton onClick={() => setPaletteOpen(true)} />
+            <MessageBell unread={unread} />
             <UserMenu />
           </div>
         </div>
@@ -174,6 +181,7 @@ function Shell() {
           <div className="flex items-center gap-2">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <SearchButton onClick={() => setPaletteOpen(true)} />
+            <MessageBell unread={unread} />
             <UserMenu />
           </div>
         </header>

@@ -1,7 +1,14 @@
 from sqlalchemy.orm import Session
 
 from app.repositories import preference_repository
-from app.schemas.preferences import WIDGET_IDS, DashboardPreferences, DashboardPreferencesUpdate, WidgetSetting
+from app.schemas.preferences import (
+    GOAL_DEFAULT,
+    WIDGET_IDS,
+    DailyGoal,
+    DashboardPreferences,
+    DashboardPreferencesUpdate,
+    WidgetSetting,
+)
 
 
 def reconcile(stored: object) -> list[WidgetSetting]:
@@ -31,3 +38,19 @@ def save_dashboard(db: Session, user_id: int, request: DashboardPreferencesUpdat
     row.dashboard_widgets = [widget.model_dump() for widget in reconcile([w.model_dump() for w in request.widgets])]
     db.commit()
     return get_dashboard(db, user_id)
+
+
+def get_goal(db: Session, user_id: int) -> DailyGoal:
+    row = preference_repository.get(db, user_id)
+    return DailyGoal(daily_goal=row.daily_goal if row else None)
+
+
+def daily_goal_for(db: Session, user_id: int) -> int:
+    """The goal that counts: what they chose, or the standard one."""
+    return get_goal(db, user_id).daily_goal or GOAL_DEFAULT
+
+
+def save_goal(db: Session, user_id: int, goal: int) -> DailyGoal:
+    preference_repository.get_or_create(db, user_id).daily_goal = goal
+    db.commit()
+    return get_goal(db, user_id)

@@ -2,10 +2,12 @@ import { Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTheme } from '../../hooks/useTheme'
 import { isRepeatClick } from '../../lib/clicks'
-import { clampGoal, clearGoal, DEFAULT_GOAL, MAX_GOAL, MIN_GOAL, readGoal, writeGoal } from '../../lib/dailyGoal'
+import { DEFAULT_GOAL, MAX_GOAL, MIN_GOAL } from '../../lib/dailyGoal'
+import { useDailyGoal } from '../../lib/useDailyGoal'
 import type { ThemeChoice } from '../../lib/theme'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { AiAnswers } from '../../components/settings/AiAnswers'
+import { MessageChoices } from '../../components/settings/MessageChoices'
 
 const THEME_OPTIONS: { value: ThemeChoice; label: string; hint: string }[] = [
   { value: 'light', label: 'Light', hint: 'Always light' },
@@ -23,20 +25,18 @@ const SHORTCUTS: { keys: string; does: string }[] = [
 
 export function Settings() {
   const { choice, setChoice } = useTheme()
-  const [goal, setGoal] = useState(readGoal)
+  const { goal, unavailable, saveFailed, change } = useDailyGoal()
+  const locked = goal === null || unavailable
   const [confirmingReset, setConfirmingReset] = useState(false)
   const [kept, setKept] = useState(false) // cancelled: focus goes back to the button that asked
 
   const changeGoal = (delta: number) => {
-    const next = clampGoal(goal + delta)
-    setGoal(next)
-    writeGoal(next)
+    if (goal !== null) change(goal + delta)
   }
 
   const reset = () => {
     setChoice('system')
-    clearGoal()
-    setGoal(DEFAULT_GOAL)
+    if (!locked) change(DEFAULT_GOAL)
     setConfirmingReset(false)
     setKept(false)
   }
@@ -44,7 +44,7 @@ export function Settings() {
   return (
     <div className="max-w-2xl">
       <PageHeader path="/settings" title="Settings" />
-      <p className="mb-6 text-sm text-stone-500">Theme, daily goal and the answers of an unfinished exam are kept in this browser. The AI answers switch belongs to your account.</p>
+      <p className="mb-6 text-sm text-stone-500">The theme and the answers of an unfinished exam are kept in this browser. Your daily goal, messages and the AI answers switch belong to your account.</p>
 
       <div className="space-y-6">
         <fieldset className="rounded-xl border border-stone-200 bg-white p-5">
@@ -75,25 +75,33 @@ export function Settings() {
           <div className="mt-3 flex items-center gap-3">
             <button
               onClick={() => changeGoal(-1)}
-              disabled={goal <= MIN_GOAL}
+              disabled={locked || goal <= MIN_GOAL}
               aria-label="Lower daily goal"
               className="flex h-8 w-8 items-center justify-center rounded border border-stone-300 text-stone-600 hover:bg-stone-50 disabled:opacity-40"
             >
               <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
             <span className="min-w-28 text-center text-sm font-medium text-stone-900" aria-live="polite">
-              {goal} {goal === 1 ? 'quiz' : 'quizzes'} a day
+              {goal === null ? 'Loading…' : `${goal} ${goal === 1 ? 'quiz' : 'quizzes'} a day`}
             </span>
             <button
               onClick={() => changeGoal(1)}
-              disabled={goal >= MAX_GOAL}
+              disabled={locked || goal >= MAX_GOAL}
               aria-label="Raise daily goal"
               className="flex h-8 w-8 items-center justify-center rounded border border-stone-300 text-stone-600 hover:bg-stone-50 disabled:opacity-40"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
+          {unavailable && <p className="mt-2 text-xs text-stone-500">Your goal could not be loaded, so it cannot be changed now.</p>}
+          {saveFailed && (
+            <p role="alert" className="mt-2 text-xs text-red-700">
+              Could not save your goal. It is unchanged.
+            </p>
+          )}
         </section>
+
+        <MessageChoices />
 
         <AiAnswers />
 
@@ -115,7 +123,7 @@ export function Settings() {
           <h2 className="text-sm font-semibold text-stone-700">Reset</h2>
           <p className="mt-1 text-xs text-stone-500">
             Puts the theme back to following your system and the daily goal back to {DEFAULT_GOAL}. Your quizzes,
-            mistakes, dashboard layout and the AI answers switch are not touched.
+            mistakes, messages, dashboard layout and the AI answers switch are not touched.
           </p>
           {confirmingReset ? (
             <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">

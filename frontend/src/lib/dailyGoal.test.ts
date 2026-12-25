@@ -1,7 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clampGoal, DEFAULT_GOAL, GOAL_KEY, MAX_GOAL, MIN_GOAL, readGoal, writeGoal } from './dailyGoal'
+import * as preferenceApi from '../services/preferenceApi'
+import { deferred } from '../test/deferred'
+import { clampGoal, DEFAULT_GOAL, GOAL_KEY, loadGoal, MAX_GOAL, MIN_GOAL, saveGoal, storedGoal } from './dailyGoal'
 
-beforeEach(() => window.localStorage.clear())
+vi.mock('../services/preferenceApi', () => ({ getDailyGoal: vi.fn(), saveDailyGoal: vi.fn() }))
+const getDailyGoal = vi.mocked(preferenceApi.getDailyGoal)
+const saveDailyGoal = vi.mocked(preferenceApi.saveDailyGoal)
+
+beforeEach(() => {
+  window.localStorage.clear()
+  getDailyGoal.mockReset().mockResolvedValue({ daily_goal: null })
+  saveDailyGoal.mockReset().mockImplementation(async (goal) => ({ daily_goal: goal }))
+})
 afterEach(() => vi.restoreAllMocks())
 
 describe('clampGoal', () => {
@@ -18,48 +28,70 @@ describe('clampGoal', () => {
   })
 })
 
-describe('readGoal', () => {
-  it('is the default when nothing is saved', () => {
-    expect(readGoal()).toBe(DEFAULT_GOAL)
-  })
-
-  it('reads what was saved', () => {
-    window.localStorage.setItem(GOAL_KEY, '4')
-    expect(readGoal()).toBe(4)
-  })
-
-  it('ignores a value that is not a number', () => {
+describe('storedGoal: what an earlier version left in the browser', () => {
+  it('is nothing when nothing sensible is there', () => {
+    expect(storedGoal()).toBeNull()
     window.localStorage.setItem(GOAL_KEY, 'lots')
-    expect(readGoal()).toBe(DEFAULT_GOAL)
+    expect(storedGoal()).toBeNull()
   })
 
-  it('pulls a saved value that is out of range back into range', () => {
+  it('reads it, pulled back into range', () => {
+    window.localStorage.setItem(GOAL_KEY, '4')
+    expect(storedGoal()).toBe(4)
     window.localStorage.setItem(GOAL_KEY, '500')
-    expect(readGoal()).toBe(MAX_GOAL)
-    window.localStorage.setItem(GOAL_KEY, '-3')
-    expect(readGoal()).toBe(MIN_GOAL)
+    expect(storedGoal()).toBe(MAX_GOAL)
   })
 
-  it('falls back to the default when storage cannot be read', () => {
+  it('is nothing when storage cannot be read', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked')
     })
-    expect(readGoal()).toBe(DEFAULT_GOAL)
+    expect(storedGoal()).toBeNull()
   })
 })
 
-describe('writeGoal', () => {
-  it('saves the goal as a clamped number', () => {
-    writeGoal(3)
-    expect(window.localStorage.getItem(GOAL_KEY)).toBe('3')
-    writeGoal(40)
-    expect(window.localStorage.getItem(GOAL_KEY)).toBe(String(MAX_GOAL))
+describe('loadGoal', () => {
+  it("uses the account's goal and forgets the browser's", async () => {
+    getDailyGoal.mockResolvedValue({ daily_goal: 3 })
+    window.localStorage.setItem(GOAL_KEY, '7')
+
+    expect(await loadGoal()).toBe(3)
+    expect(window.localStorage.getItem(GOAL_KEY)).toBeNull()
+    expect(saveDailyGoal).not.toHaveBeenCalled()
   })
 
-  it('does not throw when storage is blocked', () => {
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('quota')
-    })
-    expect(() => writeGoal(2)).not.toThrow()
+  it('carries the browser goal over to an account that has none', async () => {
+    window.localStorage.setItem(GOAL_KEY, '7')
+
+    expect(await loadGoal()).toBe(7)
+    expect(saveDailyGoal).toHaveBeenCalledWith(7)
+    expect(window.localStorage.getItem(GOAL_KEY)).toBeNull()
+  })
+
+  it('keeps the browser goal for next time when carrying it over fails', async () => {
+    window.localStorage.setItem(GOAL_KEY, '7')
+    saveDailyGoal.mockRejectedValue(new Error('offline'))
+
+    expect(await loadGoal()).toBe(7)
+    expect(window.localStorage.getItem(GOAL_KEY)).toBe('7')
+  })
+
+  it('is the standard goal, without saving anything, when neither has one', async () => {
+    expect(await loadGoal()).toBe(DEFAULT_GOAL)
+    expect(saveDailyGoal).not.toHaveBeenCalled()
+  })
+})
+
+describe('saveGoal', () => {
+  it('sends one change at a time, in the order they were made, even after one fails', async () => {
+    const first = deferred<{ daily_goal: number }>()
+    saveDailyGoal.mockReturnValueOnce(first.promise).mockRejectedValueOnce(new Error('offline'))
+
+    const results = [saveGoal(2), saveGoal(3), saveGoal(4)].map((p) => p.then(() => 'saved', () => 'failed'))
+    await vi.waitFor(() => expect(saveDailyGoal).toHaveBeenCalledTimes(1))
+    first.resolve({ daily_goal: 2 })
+
+    expect(await Promise.all(results)).toEqual(['saved', 'failed', 'saved'])
+    expect(saveDailyGoal.mock.calls).toEqual([[2], [3], [4]])
   })
 })

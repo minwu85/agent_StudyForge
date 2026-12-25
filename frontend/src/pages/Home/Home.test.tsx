@@ -23,6 +23,8 @@ vi.mock('../../services/preferenceApi', () => ({
     widgets: ['numbers', 'recent', 'goal', 'activity', 'material', 'jump'].map((id) => ({ id, visible: true })),
   })),
   saveDashboardPreferences: vi.fn(),
+  getDailyGoal: vi.fn(async () => ({ daily_goal: 3 })),
+  saveDailyGoal: vi.fn(),
 }))
 vi.mock('../../services/skillApi', () => ({ getSkills: vi.fn(), setOverallLevel: vi.fn(), skipPlacement: vi.fn(), markEventsSeen: vi.fn() }))
 const getSkills = vi.mocked(skillApi.getSkills)
@@ -132,7 +134,6 @@ describe('Home dashboard', () => {
   })
 
   it("counts today's quizzes, the last day of the activity list, towards the daily goal", async () => {
-    window.localStorage.setItem('studyforge.dailyGoal', '3')
     renderHome()
     const goal = await screen.findByRole('region', { name: 'Daily goal' })
     expect(goal).toHaveTextContent('2/3')

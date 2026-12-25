@@ -7,6 +7,15 @@ WidgetId = Literal["numbers", "recent", "goal", "activity", "material", "jump"]
 WIDGET_IDS: tuple[str, ...] = get_args(WidgetId)
 
 NOTE_MAX = 280
+GOAL_MIN, GOAL_MAX, GOAL_DEFAULT = 1, 10, 1  # frontend lib/dailyGoal.ts
+
+
+class DailyGoal(BaseModel):
+    daily_goal: int | None  # None: never chosen
+
+
+class DailyGoalUpdate(BaseModel):
+    daily_goal: int = Field(ge=GOAL_MIN, le=GOAL_MAX)
 
 
 class WidgetSetting(BaseModel):

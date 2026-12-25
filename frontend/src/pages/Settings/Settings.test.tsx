@@ -5,13 +5,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../../auth/AuthProvider'
 import { Layout } from '../../components/layout/Layout'
 import { ThemeProvider } from '../../components/layout/ThemeProvider'
-import { GOAL_KEY } from '../../lib/dailyGoal'
 import { THEME_KEY } from '../../lib/theme'
+import * as preferenceApi from '../../services/preferenceApi'
 import { Settings } from './Settings'
 
 // The layout's account menu asks who is signed in; here nobody is.
 vi.mock('../../services/authApi', () => ({ getMe: vi.fn(async () => Promise.reject(new Error('401'))) }))
 vi.mock('../../services/aiApi', () => ({ getAiStatus: vi.fn(() => new Promise(() => {})), setAiEnabled: vi.fn() }))
+// The message switches have their own tests (MessageChoices.test.tsx); here they stay loading.
+vi.mock('../../services/messageApi', () => ({
+  getMessageSettings: vi.fn(() => new Promise(() => {})),
+  setMessageWanted: vi.fn(),
+  getUnreadCount: vi.fn(async () => 0),
+}))
+vi.mock('../../services/preferenceApi', () => ({ getDailyGoal: vi.fn(), saveDailyGoal: vi.fn() }))
+const getDailyGoal = vi.mocked(preferenceApi.getDailyGoal)
+const saveDailyGoal = vi.mocked(preferenceApi.saveDailyGoal)
+/** The account has this goal. */
+const withGoal = (goal: number) => getDailyGoal.mockResolvedValue({ daily_goal: goal })
 
 /** A matchMedia that reports a system theme and lets the test change it, as an operating system would. */
 function fakeSystem(initialDark: boolean) {
@@ -46,6 +57,8 @@ const appliedTheme = () => document.documentElement.dataset.theme
 beforeEach(() => {
   window.localStorage.clear()
   delete document.documentElement.dataset.theme
+  getDailyGoal.mockReset().mockResolvedValue({ daily_goal: null })
+  saveDailyGoal.mockReset().mockImplementation(async (goal) => ({ daily_goal: goal }))
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -112,15 +125,15 @@ describe('Settings: appearance', () => {
 })
 
 describe('Settings: daily goal', () => {
-  it('shows the saved goal and changes it within one to ten, remembering it', async () => {
+  it('shows the saved goal and changes it within one to ten, saving it', async () => {
     const user = userEvent.setup()
-    window.localStorage.setItem(GOAL_KEY, '2')
+    withGoal(2)
     renderSettings()
-    expect(screen.getByText('2 quizzes a day')).toBeInTheDocument()
+    expect(await screen.findByText('2 quizzes a day')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Raise daily goal' }))
     expect(screen.getByText('3 quizzes a day')).toBeInTheDocument()
-    expect(window.localStorage.getItem(GOAL_KEY)).toBe('3')
+    await vi.waitFor(() => expect(saveDailyGoal).toHaveBeenLastCalledWith(3))
 
     await user.click(screen.getByRole('button', { name: 'Lower daily goal' }))
     await user.click(screen.getByRole('button', { name: 'Lower daily goal' }))
@@ -128,10 +141,48 @@ describe('Settings: daily goal', () => {
     expect(screen.getByRole('button', { name: 'Lower daily goal' })).toBeDisabled()
   })
 
-  it('stops at ten', () => {
-    window.localStorage.setItem(GOAL_KEY, '10')
+  it('stops at ten', async () => {
+    withGoal(10)
     renderSettings()
+    await screen.findByText('10 quizzes a day')
     expect(screen.getByRole('button', { name: 'Raise daily goal' })).toBeDisabled()
+  })
+})
+
+describe('Settings: the goal while the server is out of reach', () => {
+  it('cannot be changed before it has loaded', () => {
+    getDailyGoal.mockReturnValue(new Promise(() => {}))
+    renderSettings()
+
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Raise daily goal' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Lower daily goal' })).toBeDisabled()
+  })
+
+  it('cannot be changed, and Reset leaves it alone, when it could not be loaded', async () => {
+    const user = userEvent.setup()
+    getDailyGoal.mockRejectedValue(new Error('offline'))
+    renderSettings()
+    expect(await screen.findByText(/goal could not be loaded/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Reset my preferences' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, reset' }))
+
+    expect(screen.getByRole('button', { name: 'Raise daily goal' })).toBeDisabled()
+    expect(saveDailyGoal).not.toHaveBeenCalled()
+  })
+
+  it('says when a change could not be saved', async () => {
+    const user = userEvent.setup()
+    withGoal(3)
+    saveDailyGoal.mockRejectedValue(new Error('offline'))
+    renderSettings()
+    await screen.findByText('3 quizzes a day')
+
+    await user.click(screen.getByRole('button', { name: 'Raise daily goal' }))
+
+    expect(await screen.findByText('Could not save your goal. It is unchanged.')).toBeInTheDocument()
+    expect(screen.getByText('3 quizzes a day')).toBeInTheDocument()
   })
 })
 
@@ -139,7 +190,7 @@ describe('Settings: AI answers', () => {
   it('has the AI answers card, and no longer says nothing can be sent anywhere', () => {
     renderSettings()
     expect(screen.getByRole('region', { name: 'AI answers' })).toBeInTheDocument()
-    expect(screen.getByText(/The AI answers switch belongs to your account/)).toBeInTheDocument()
+    expect(screen.getByText(/the AI answers switch belong to your account/)).toBeInTheDocument()
     expect(screen.queryByText(/nothing is sent anywhere/)).not.toBeInTheDocument()
   })
 })
@@ -157,8 +208,9 @@ describe('Settings: shortcuts and reset', () => {
     const user = userEvent.setup()
     fakeSystem(false)
     window.localStorage.setItem(THEME_KEY, 'dark')
-    window.localStorage.setItem(GOAL_KEY, '4')
+    withGoal(4)
     renderSettings()
+    await screen.findByText('4 quizzes a day')
 
     await user.click(screen.getByRole('button', { name: 'Reset my preferences' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Reset your preferences?')
@@ -166,22 +218,24 @@ describe('Settings: shortcuts and reset', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(window.localStorage.getItem(THEME_KEY)).toBe('dark')
-    expect(window.localStorage.getItem(GOAL_KEY)).toBe('4')
+    expect(saveDailyGoal).not.toHaveBeenCalled()
+    expect(screen.getByText('4 quizzes a day')).toBeInTheDocument()
   })
 
   it('resets the theme to the system and the goal to one, and leaves everything else alone', async () => {
     const user = userEvent.setup()
     fakeSystem(false)
     window.localStorage.setItem(THEME_KEY, 'dark')
-    window.localStorage.setItem(GOAL_KEY, '4')
+    withGoal(4)
     window.localStorage.setItem('something.else', 'keep me')
     renderSettings()
+    await screen.findByText('4 quizzes a day')
 
     await user.click(screen.getByRole('button', { name: 'Reset my preferences' }))
     await user.click(screen.getByRole('button', { name: 'Yes, reset' }))
 
     expect(window.localStorage.getItem(THEME_KEY)).toBeNull()
-    expect(window.localStorage.getItem(GOAL_KEY)).toBeNull()
+    await vi.waitFor(() => expect(saveDailyGoal).toHaveBeenCalledWith(1))
     expect(window.localStorage.getItem('something.else')).toBe('keep me')
     expect(radio('Match my system')).toBeChecked()
     expect(appliedTheme()).toBe('light')
@@ -219,8 +273,9 @@ describe('Settings inside the app shell', () => {
 describe('Settings page: the reset question', () => {
   const ask = async () => {
     const user = userEvent.setup()
-    window.localStorage.setItem(GOAL_KEY, '4')
+    withGoal(4)
     renderSettings()
+    await screen.findByText('4 quizzes a day')
     await user.click(screen.getByRole('button', { name: 'Reset my preferences' }))
     return user
   }
@@ -240,7 +295,7 @@ describe('Settings page: the reset question', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, reset' }), { detail: 2 })
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }), { detail: 2 })
 
-    expect(window.localStorage.getItem(GOAL_KEY)).toBe('4')
+    expect(saveDailyGoal).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 })

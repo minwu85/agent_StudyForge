@@ -1,3 +1,4 @@
+import { announceMessagesChanged } from '../lib/messagesChanged'
 import type {
   OverallSkill,
   PlacementAnswer,
@@ -25,6 +26,7 @@ export async function setOverallLevel(level: number): Promise<OverallSkill> {
 
 export async function markEventsSeen(): Promise<{ marked: number }> {
   const { data } = await api.post<{ marked: number }>('/skills/events/seen')
+  announceMessagesChanged() // it reads the level-up messages too
   return data
 }
 

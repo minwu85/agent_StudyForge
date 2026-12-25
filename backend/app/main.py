@@ -12,6 +12,7 @@ from app.api.routes import (
     documents,
     evaluation,
     memory,
+    messages,
     mistakes,
     plan,
     preferences,
@@ -46,6 +47,7 @@ app.include_router(dashboard.router)
 app.include_router(documents.router)
 app.include_router(evaluation.router)
 app.include_router(memory.router)
+app.include_router(messages.router)
 app.include_router(mistakes.router)
 app.include_router(plan.router)
 app.include_router(preferences.router)
