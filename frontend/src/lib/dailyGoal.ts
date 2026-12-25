@@ -33,7 +33,10 @@ function forgetStoredGoal(): void {
   }
 }
 
+let queue: Promise<unknown> = Promise.resolve() // the saves still on their way
+
 export async function loadGoal(): Promise<number> {
+  await queue.catch(() => undefined) // a read must not overtake a change made on the page just left
   const { daily_goal } = await getDailyGoal()
   if (daily_goal !== null) {
     forgetStoredGoal()
@@ -49,8 +52,6 @@ export async function loadGoal(): Promise<number> {
   }
   return old
 }
-
-let queue: Promise<unknown> = Promise.resolve()
 
 /** One save at a time, in the order they were asked for, so quick clicks cannot leave the server with an older value. */
 export function saveGoal(goal: number): Promise<void> {

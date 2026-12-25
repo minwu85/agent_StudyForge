@@ -94,4 +94,19 @@ describe('saveGoal', () => {
     expect(await Promise.all(results)).toEqual(['saved', 'failed', 'saved'])
     expect(saveDailyGoal.mock.calls).toEqual([[2], [3], [4]])
   })
+
+  it('is finished before the goal is read again, so the next page cannot show the old one', async () => {
+    const saving = deferred<{ daily_goal: number }>()
+    saveDailyGoal.mockReturnValueOnce(saving.promise)
+    getDailyGoal.mockResolvedValue({ daily_goal: 5 })
+    const saved = saveGoal(5)
+
+    const loaded = loadGoal()
+    await new Promise((done) => setTimeout(done))
+    expect(getDailyGoal).not.toHaveBeenCalled()
+    saving.resolve({ daily_goal: 5 })
+
+    expect(await loaded).toBe(5)
+    await saved
+  })
 })
