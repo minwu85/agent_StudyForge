@@ -1643,6 +1643,8 @@ hidden widgets, the editor, save and cancel, failures, and the note shown as pla
    was written so that it changed nothing.
 4. The injection runner hit its time limit in the middle of an injection, so it did not restore the file. The missing
    line was put back; the runner checks every original is present once before it starts.
+5. The first clean-checkout run failed once, in a `0.21.1` test that checked the screen before the redraw that follows
+   a save. It now waits for it, as do the new dashboard tests that had the same shape.
 
 ### Solutions
 The note drops what the database cannot store. A layout effect moves focus in the same step as the redraw. A test was
