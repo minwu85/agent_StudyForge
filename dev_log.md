@@ -1880,7 +1880,7 @@ change.
 
 ## 0.27.0 Security
 
-**Date:** 2026-12-26 | **Status:** planned
+**Date:** 2026-12-26 | **Status:** done
 
 ### Plan
 The owner asked for a security step before `1.0.0`: plan how to resist attacks, state the restrictions and the
@@ -1905,6 +1905,55 @@ package: versions of installed packages move, and FastAPI stays below `0.142`, w
 passwords, not 5; an upload over 20 MB is refused.
 
 **Testing:** this step touches every request, so the whole suite runs on a clean checkout at the end.
+
+### Done
+- `backend/app/security/`: request guard and response headers in front of every route, rate limiter, production
+  configuration check, security log. `api/limits.py` puts a limit on a route.
+- Passwords from 12 characters with a block list; 5 wrong passwords per address and account in 15 minutes; lock at 20;
+  10 sessions; registration can be closed.
+- Upload checks (name, PDF start, size, pages, text, count), processing off the main loop, plain failure messages,
+  bounds on request fields, characters the database cannot hold removed from PDF text.
+- Code runs for owners only; a server-wide daily AI limit; the sample database listens on this computer only.
+- Upgraded FastAPI, Starlette, pypdf, python-multipart, python-dotenv, Pillow, certifi, filelock and Axios;
+  `scripts/check_dependencies.py`.
+- App: the server's limits in the forms, the server's reason for a refused upload, the owner-only note on Coding, a
+  Content-Security-Policy written into the build and headers for `vite preview`.
+- [docs/security.md](docs/security.md) brought up to date, and `frontend/README.md` written: it was still the Vite
+  template from the day the project was created. README and the reference documents updated.
+
+### Problems and solutions
+- **The route-protection test silently stopped protecting.** The newer FastAPI keeps included routers as objects, so
+  walking `app.routes` found one route and passed. Only the test that names the public routes failed. It now uses
+  `iter_route_contexts`, and a new test counts the routes against the OpenAPI list.
+- **First full run after building: 12 failures.** One was a real miss (a quiz topic had no maximum length), one a
+  mistake in my new test (`Course` has no `code`), the rest intended changes of behaviour whose tests were updated.
+  Four further errors came from my own pytest flag (`-p no:logging` removes `caplog`).
+- **A very large upload showed "Is the backend running?"** in the browser: the server cuts it off while it is still
+  being sent. The app now words the size message itself.
+- **The guard held a whole upload in memory** to measure it (up to about 21 MB each). It now counts the bytes as they
+  stream past.
+- **Four broken defences went unnoticed by the tests** (per-address limit, password-change limit, declared size, size
+  of the whole upload request), because another layer masked them. Four tests added; all 17 injected faults are caught.
+- **Opening the app from another computer would have refused every save,** found on review. The proxy rewrote `Host`
+  to `localhost:8000`, so for a browser on plain HTTP (no `Sec-Fetch-Site`) `Origin` never matched, and
+  `ALLOWED_HOSTS` had no effect through it. The proxy now keeps `Host` (`changeOrigin: false`); checked through the
+  running proxy: the app 401 (reaches sign-in), an unlisted address 400, another website 403.
+- **The sign-up tests used an 11-character password** and failed under the new rule. Updated.
+- **Advisories:** PyPI packages and Axios had published ones, the PDF reader the most. Reachable ones were upgraded;
+  16 that need something the app does not do are listed with reasons (security.md section 9).
+
+### Checks
+Backend 1214 passed; front end 1003 passed; `tsc`, lint and build clean; `npm audit` none; the OSV check none
+unaccepted; `docker compose config` shows the database bound to `127.0.0.1`. In a browser on the built app: no policy
+violations on any page, an injected script and an outside request blocked, a forged request from another port refused,
+a real PDF read by the new reader. The clean-checkout run is recorded in [docs/testing.md](docs/testing.md).
+
+**Not verified:** PostgreSQL (Docker is still blocked), the real language model, a screen reader, and no one other than
+the author has tried to break in.
+
+### Next steps
+`1.0.0`. It needs the owner's decision on PostgreSQL: clear the Docker lock and verify first, or release with it
+stated as untested. Later: a second factor, password reset, a child process for reading PDFs, a container for code.
 
 ---
 

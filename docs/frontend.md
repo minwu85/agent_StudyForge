@@ -1,6 +1,6 @@
 # Frontend
 
-React + TypeScript, built with Vite. This document describes the app as it is at `v0.26.0`. The history of how it got
+React + TypeScript, built with Vite. This document describes the app as it is at `v0.27.0`. The history of how it got
 here is in [dev_log.md](../dev_log.md) (from `0.17.0`) and [progress.md](progress.md) (before that).
 
 ## Stack
@@ -139,6 +139,15 @@ exists since stage 13, `Mistakes` since stage 14 and `Settings` since stage 15.
   `useCourse` carry the retry. An empty list is shown only after the list has arrived.
 - **Not colour alone.** Chosen and correct options, exam question squares, the last minute of the clock and the score
   chart are also said in words.
+
+## Security in the app (0.27.0)
+
+- The server decides; the app explains. A refused upload shows the server's reason, and the Coding page tells an account
+  that may not run code instead of letting the button fail.
+- Forms use the server's limits: passwords from 12 characters, at most 200 questions and 600 minutes for a quiz.
+- The build writes a Content-Security-Policy into the page (`csp.ts`): only the app's own files, plus the inline theme
+  script by its hash. The development server has no policy, so check a new outside resource with `npm run preview`.
+- `vite preview` also sends the no-framing and `nosniff` headers; a real web server must send them itself.
 
 ## Folder structure
 
@@ -363,7 +372,7 @@ itself says why, so there is no separate banner (an earlier draft had one and it
 
 ```text
 Coding
-  → getCodingStatus()                  on mount: { enabled }. If false, an amber note explains how to turn it on
+  → getCodingStatus()                  on mount: { enabled, allowed }. If either is false, an amber note says why
                                         and the Run button is disabled
   → getCodingQuestions()               the problem list; the first problem is selected automatically
   → getCodingQuestion(id)              prompt, starter code and the two visible example tests;
@@ -485,7 +494,7 @@ local development beyond what's already in `backend/.env.example`.
 cd frontend
 npx tsc -b --noEmit     # type-check (strict, noUnusedLocals, noUnusedParameters)
 npm run lint            # oxlint, config in .oxlintrc.json; the project is warning-free
-npm test                # vitest run: 999 tests at the last full run (v0.26.0); no browser or backend needed
+npm test                # vitest run: 1003 tests at the last full run (v0.27.0); no browser or backend needed
 npm run build           # tsc -b && vite build: the production bundle
 ```
 

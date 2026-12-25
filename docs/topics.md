@@ -10,8 +10,9 @@ Each card answers the same four questions:
 - **How it works behind the scenes** (the path through the code, the data it keeps, the rule it follows).
 
 Each card ends with **Honest limit**: what it does not do yet. Where a part is a stand-in for a real AI model, it says
-so. Nothing on this page needs an API key: **no language model is connected anywhere** (see
-[What "AI" means here](#what-ai-means-here)).
+so. Nothing on this page needs an API key: a language model is optional and off by default (`0.22.0`), and the cards
+describe the app without one (see [What "AI" means here](#what-ai-means-here)). The limits and defences added in
+`0.27.0` are in [security.md](security.md).
 
 ```mermaid
 mindmap
@@ -54,7 +55,7 @@ and **Results**; `7` = the "Generate" panel on Quiz Setup; `8` = **Study**; `9` 
 | **Content** | Text-based PDFs, filed under a course and optionally a week. |
 | **For** | Everything AI-flavoured in the app starts from *your* notes: search, study answers, generated questions and tutor sessions all read what you upload. |
 | **Behind the scenes** | `POST /api/documents/upload` saves the file, then runs the pipeline **inside the request**: read each page with `pypdf` (a page with under 20 characters counts as scanned and is skipped and counted), cut the text into chunks of about 800 characters with 150 of overlap, turn every chunk into a 384-number vector with a local `sentence-transformers` model, and store one `document_chunks` row per chunk. The document goes `pending` to `ready` and records its page and chunk counts. |
-| **Honest limit** | Scanned pages are detected but **not read**: OCR is a stub. A very large PDF would block the request, because there is no background queue. |
+| **Honest limit** | Scanned pages are detected but **not read**: OCR is a stub. Up to 20 MB, 500 pages and 100 documents per account. A long PDF makes its own request slow, because there is no background queue. |
 
 ### 2. Search your notes
 
@@ -211,7 +212,7 @@ Questions generated from a student's documents get the topic the student typed, 
 | **What it is** | Write a Python function, run it against hidden tests and get feedback. |
 | **Content** | Four built-in problems. |
 | **For** | Practising code, not just reading about it. |
-| **Behind the scenes** | **Off by default**, because it runs the student's code on the backend machine. When enabled the code is compiled first, then run in a child process with a time limit and an output cap; a harness calls the function per test, and a judge turns the results into passed, failed, error or timeout, with hidden tests masked. Every attempt is stored, and the page lists past attempts. |
+| **Behind the scenes** | **Off by default**, because it runs the code on the backend machine, and only owner accounts may run it. When enabled the code is compiled first, then run in a child process with a time limit and an output cap; a harness calls the function per test, and a judge turns the results into passed, failed, error or timeout, with hidden tests masked. Every attempt is stored, and the page lists past attempts. |
 | **Honest limit** | Not a secure sandbox: it must not be used for untrusted code or a networked backend. |
 
 ### 15. Evaluation

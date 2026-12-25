@@ -1,7 +1,9 @@
 # Security (0.27.0)
 
-What StudyForge protects, who might attack it, what it refuses, and what it still does not do. This file was written
-before the code, as the plan for `0.27.0`, and is brought up to date when the step is finished.
+What StudyForge protects, who might attack it, what it refuses, and what it still does not do. Sections 1 to 6 were
+written before the code, as the plan for `0.27.0`; sections 7 to 10 were brought up to date when the step was finished.
+
+**Running it where others can reach it?** Do section 8 first.
 
 ## 1. What is worth protecting
 
@@ -72,7 +74,8 @@ Each is a rule the server enforces, not only the page. "SR" numbers are used in 
 - **SR-6** An account has at most 10 signed-in sessions; the oldest ends first.
 
 ### Requests
-- **SR-7** A request body over 1 MiB is refused; the upload route allows one PDF of at most 20 MiB.
+- **SR-7** A request body over 1 MiB is refused; the upload route allows one PDF of at most 20 MiB, and about 1 MiB
+  more for the whole request.
 - **SR-8** A changing request (POST, PUT, PATCH, DELETE) that a browser marks as coming from another origin is refused,
   unless that origin is listed in `CORS_ORIGINS`.
 - **SR-9** Only the host names in `ALLOWED_HOSTS` are answered.
@@ -123,13 +126,82 @@ Each is a rule the server enforces, not only the page. "SR" numbers are used in 
 - **HTTPS is not provided by the app.** A real server needs a proxy that does, and `SESSION_COOKIE_SECURE=true`.
 - **The first account to register becomes the owner.** Create yours before anyone else can reach a new server.
 - **The coding sandbox is not a security boundary.** An owner's code runs as the server's user.
+- **On PostgreSQL the server-wide AI limit can be passed by the few requests arriving at the same moment.**
 - **Rate limits are per process** and forgotten on restart. Behind a proxy, the proxy must pass the real address and
   uvicorn must be told to trust it (`--forwarded-allow-ips`).
 - **A single hostile PDF page could still keep one worker busy.** Page and size limits narrow this; they do not end it.
+- **An upload is received before the sign-in is checked,** because the framework reads the form first. It is bounded by
+  the size limit and the per-address request limit, held in a temporary file and thrown away.
+- **A file far over the limit is cut off while it is still being sent,** so the browser may get no answer. The app then
+  words the size message itself.
+- **The Content-Security-Policy is written into the build only.** The development server has none, and whatever serves
+  `dist/` must send the no-framing header itself.
 - **Prompt injection cannot be fully prevented.** The model has no tools, is told to treat passages as material, its
   answer is shown as plain text, and only your own documents reach it.
 - **No encryption of documents or the database at rest.**
 - **Not verified:** PostgreSQL, and any penetration test by another person.
+
+## 8. Before anyone else can reach the server
+
+1. Create your own account first: it becomes the owner.
+2. Set in `backend/.env`:
+
+   | Setting | Value | Why |
+   | --- | --- | --- |
+   | `ENVIRONMENT` | `production` | the server then refuses the unsafe settings in SR-17 |
+   | `ALLOWED_HOSTS` | your site's name | SR-9 |
+   | `CORS_ORIGINS` | your site's `https://` address | SR-8 |
+   | `SESSION_COOKIE_SECURE` | `true` | the cookie is never sent without HTTPS |
+   | `ALLOW_REGISTRATION` | `false` once everyone has an account | SR-3 |
+   | `CODE_EXECUTION_ENABLED` | `false` | the sandbox is not a boundary |
+   | `DATABASE_URL` | your own password | the sample one is public |
+
+3. Put a proxy in front that provides HTTPS, limits request size and rate, sends `X-Frame-Options: DENY` for the built
+   files, keeps the `Host` header the visitor used, and passes on the visitor's real address (then start uvicorn with
+   `--forwarded-allow-ips`).
+4. Run `python scripts/check_dependencies.py` in `backend/` and `npm audit` in `frontend/` now and then.
+5. Keep backups of the database and `backend/storage/`, somewhere only you can read.
+
+**Upgrading from 0.26.0:** run `pip install -r requirements.txt` and `npm install` again. Nothing in the database
+changes. New passwords need 12 characters (old ones keep working), only owners can run code, and if you open the app
+from another computer you must add that host name to `ALLOWED_HOSTS`.
+
+## 9. Dependencies (SR-20)
+
+Upgraded in `0.27.0`: FastAPI, Starlette, pypdf, python-multipart, python-dotenv, Pillow, certifi, filelock and Axios.
+FastAPI stays at `0.141`, because `0.142` adds a telemetry package.
+
+`npm audit` reports nothing. The OSV check reports 16 advisories that are accepted, each listed with its reason in
+[`backend/scripts/check_dependencies.py`](../backend/scripts/check_dependencies.py). The reasons come from reading what
+each advisory needs, not from trying the attack:
+
+| Package | Advisories | Why it does not reach this app |
+| --- | --- | --- |
+| transformers 4 | 12 | features the app never calls; it loads one fixed embedding model |
+| sentence-transformers 3 | 2 | needs someone who can already write files on the server |
+| Pillow | 1 | `ImageMath`, which nothing here calls; no fix yet |
+| setuptools | 1 | installs packages; the running app does not use it |
+
+Moving to `transformers` 5 and `sentence-transformers` 5 would clear most of them. It was left out because the real
+embedding model has not been tested against them.
+
+## 10. What was checked, and how
+
+| Requirement | How |
+| --- | --- |
+| SR-1 | `tests/integration/test_private_routes.py`: every route refuses a visitor, and a count so that none is skipped |
+| SR-2 to SR-15, SR-19 | `tests/integration/test_security.py` over HTTP, `tests/unit/test_security_parts.py`, `test_password_service.py` |
+| SR-16 | headers by test; the front end's policy in a browser, on the built app: no violations on any page, and an added inline script and a request to another site were both blocked |
+| SR-17 | unit tests of the configuration check |
+| SR-18 | `docker compose config` shows the port bound to `127.0.0.1`; the database itself was not started |
+| SR-20 | the two commands above |
+
+**Fault injection:** in a throwaway copy of the backend, 17 defences were broken one at a time. The first run showed
+four that no test noticed (the per-address request limit, the password-change limit and both request size checks).
+Tests were added, and all 17 are now caught.
+
+**In a browser,** against the real API on SQLite: sign-in, a real PDF upload on the new reader, refusals for a text
+file and for oversized files, and a request forged from another port, which was refused and left the session signed in.
 
 ## Sources
 

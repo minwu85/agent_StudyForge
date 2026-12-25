@@ -8,22 +8,23 @@ React 19 and TypeScript on the front, FastAPI and SQLAlchemy on the back, Postgr
 
 <img width="560" height="420" alt="image" src="https://github.com/user-attachments/assets/dd7b757c-4d2e-47f9-a3d9-16c93d7400c9" />
 
-## Status: `v0.26.0`, release candidate for `1.0.0`
+## Status: `v0.27.0`, release candidate for `1.0.0`
 
-Everything below is built and covered by tests: 1109 backend and 999 frontend at the last full run (see
-[docs/testing.md](docs/testing.md)). Three things have **not** been verified, and `1.0.0` should not be called done
-without knowing that:
+Everything below is built and covered by tests: 1214 backend and 1003 frontend at the last full run (see
+[docs/testing.md](docs/testing.md)). `0.27.0` was the security step. Four things have **not** been verified, and `1.0.0`
+should not be called done without knowing that:
 
 - **It has never run on PostgreSQL.** The tests run real SQL on SQLite. pgvector search, the real embedding model and
   native enum and JSON behaviour are untested. Docker Desktop will not start on the development machine
   ([details](docs/docker-desktop-setup.md)).
 - **The language model has never been called for real.** It is optional and off by default.
 - **No screen reader has been used on it.** Accessibility is checked by automated tests and by keyboard in a browser.
+- **Nobody else has tried to break into it.** The defences are tested by their author only.
 
 ## What it does
 
 **Accounts.** Register and sign in; the session is a cookie that scripts cannot read, and passwords are hashed with
-scrypt. Your quizzes, documents, levels, plan and messages are yours alone. The first account registered is the owner,
+scrypt; a new one needs 12 characters. Your quizzes, documents, levels, plan and messages are yours alone. The first account registered is the owner,
 who can see the list of accounts, turn one off and change roles, but not read anyone's work.
 
 **Practise.**
@@ -35,7 +36,7 @@ who can see the list of accounts, turn one off and change roles, but not read an
 
 **Learn from your own material.**
 
-- Upload PDFs; they are read, split, embedded on your machine and made searchable.
+- Upload PDFs (up to 20 MB and 500 pages); they are read, split, embedded on your machine and made searchable.
 - **Study** answers a question from the closest passages and shows the prompt it built. **Tutor** explains a passage,
   asks a question, gives hints and adjusts the difficulty. The **Quiz Agent** turns documents into new questions.
   **Assistant** takes a request in plain words and picks one of them, showing each step it took.
@@ -51,7 +52,7 @@ who can see the list of accounts, turn one off and change roles, but not read an
 **Using it.** Light and dark themes, a layout that works from 320 px, `Ctrl` or `Cmd` + `K` to go anywhere, motion that
 stops when your system asks for less, and pages that say when something could not be loaded and offer to try again.
 
-**Coding practice (off by default).** Write a Python function and run it against tests. It limits time and output, but
+**Coding practice (off by default, owners only).** Write a Python function and run it against tests. It limits time and output, but
 it is **not a security boundary**: the code runs as you, on your machine. Read the
 [threat model](docs/backend.md#coding-sandbox-phase-10) before turning it on.
 
@@ -61,6 +62,17 @@ the best-matching passage, your own text and fill-in-the-gap questions.
 **Not built:** OCR for scanned pages (they are detected and skipped), a container-isolated code runner, editing the
 question bank from the app, password reset by email, and pages for the evaluation metrics and the agent run log. See
 [dev_roadmap.md](dev_roadmap.md) for what comes next.
+
+## Security
+
+The server limits how fast passwords can be guessed and accounts made, refuses requests forged by other web pages,
+bounds every request and upload, sends protective headers, logs refusals, and will not start in production with unsafe
+settings. What it protects, the rules it enforces and what it **still does not do** (no second factor, no password
+reset, the code sandbox is not a boundary) are in [docs/security.md](docs/security.md).
+
+**Before anyone else can reach your server,** follow
+[section 8 there](docs/security.md#8-before-anyone-else-can-reach-the-server). Out of the box it is set up for your own
+computer: it answers only to `localhost`, and the sample database listens only on it.
 
 ## Tech stack
 
@@ -92,6 +104,8 @@ python -m app.database.seed        # NEW database only: deletes all tables and u
 uvicorn app.main:app --reload --port 8000
 ```
 
+Updating an older copy? Run `pip install -r requirements.txt` and `npm install` again.
+
 Already have a database you want to keep? Skip the seed and run `alembic upgrade head` instead. A database made before
 migrations existed (before `0.20.0`) needs `alembic stamp 0001` once, first.
 
@@ -103,8 +117,10 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173** and create an account. The API is at `http://localhost:8000`, with interactive
-documentation at `/docs`.
+Open **http://localhost:5173** and create an account; the first one becomes the owner. The API is at
+`http://localhost:8000`, with interactive documentation at `/docs`. To open the app from another computer, start the
+frontend with `npm run dev -- --host` and add this computer's name or address to `ALLOWED_HOSTS` in `backend/.env`
+(that connection is plain HTTP: use it only on a network you trust).
 
 ## Tests
 
@@ -121,6 +137,8 @@ cd frontend
 npm test
 ```
 
+Known advisories in the packages: `python scripts/check_dependencies.py` in `backend/`, `npm audit` in `frontend/`.
+
 ## Optional features
 
 **AI answers** are off until `backend/.env` has `LLM_ENABLED=true` and `ANTHROPIC_API_KEY`, the backend is restarted,
@@ -128,8 +146,9 @@ and each person turns them on in Settings. Their question, passages from their d
 sent to Anthropic, and the calls are billed to your key (default model `claude-opus-5-6`; `LLM_MODEL` picks a cheaper
 one). [Details and limits](docs/backend.md#language-model-0220).
 
-**The coding sandbox** is off until `backend/.env` has `CODE_EXECUTION_ENABLED=true`. It runs code on the machine
-hosting the backend with no strong isolation, so keep it to your own practice on a machine nobody else can reach.
+**The coding sandbox** is off until `backend/.env` has `CODE_EXECUTION_ENABLED=true`, and then only owners can use it.
+It runs code on the machine hosting the backend with no strong isolation, so keep it to your own practice on a machine
+nobody else can reach.
 
 ## Documentation
 
@@ -139,6 +158,8 @@ hosting the backend with no strong isolation, so keep it to your own practice on
 | [dev_log.md](dev_log.md) | Every step since `0.17.0`: plan, problems, solutions |
 | [docs/backend.md](docs/backend.md) | Layers, data model, API, how each feature works |
 | [docs/frontend.md](docs/frontend.md) | Pages, folders, shared behaviour, tests |
+| [docs/security.md](docs/security.md) | Threats, requirements, settings for a real server, what is not covered |
+| [frontend/README.md](frontend/README.md) | Running, checking and changing the web app |
 | [docs/testing.md](docs/testing.md) | How much testing a step gets, and the ledger of runs |
 | [docs/topics.md](docs/topics.md) | The system broken into topics |
 | [docs/docker-desktop-setup.md](docs/docker-desktop-setup.md) | Installing and repairing Docker Desktop |

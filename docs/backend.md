@@ -39,9 +39,11 @@ keeps the routing layer thin and the business logic testable without spinning up
 ```text
 backend/
 ├── app/
-│   ├── main.py            FastAPI app, CORS, router registration
+│   ├── main.py            FastAPI app, the security layers, CORS, router registration
 │   ├── config.py          settings read from backend/.env
+│   ├── security/          request guard and headers, rate limiter, configuration check, security log (0.27.0)
 │   ├── api/
+│   │   ├── limits.py          per_address and per_account: the rate limit on a route
 │   │   ├── dependencies.py    get_db, get_current_user (makes a route private), require_admin (owners only)
 │   │   ├── text_guard.py      refuses text the database cannot hold, for every route (0.24.1)
 │   │   └── routes/            one file per area: admin_users, agent, ai, auth, coding, courses, dashboard, documents,
@@ -63,6 +65,7 @@ backend/
 │   ├── sandbox/           runner, judge, feedback, sample problems (not a security boundary)
 │   ├── evaluation/        metrics and the evaluators; only runner.py touches the database
 │   └── database/          connection.py (engine, session, Base) and seed.py
+├── scripts/               check_dependencies.py: known advisories for the installed packages
 ├── migrations/versions/   Alembic, 0001 (baseline) to 0009 (messages)
 ├── tests/                 unit/, integration/ (SQLite), evaluation/ (see "Running tests")
 ├── storage/documents/     uploaded PDFs, not committed
@@ -75,6 +78,24 @@ backend/
 A route checks the request and calls a service; a service holds the rules and calls repositories; only repositories
 write SQL. The Study, Quiz and Tutor pages call their own routes; `/api/agent/chat` goes through the orchestrator,
 which picks an agent for a request in plain words.
+
+## Security (0.27.0)
+
+What is defended and why is in [security.md](security.md). Where it lives:
+
+| Layer | File | Does |
+| --- | --- | --- |
+| Outermost | `security/guard.py` `SecurityHeaders` | response headers, on refusals too |
+| | CORS | only the origins in `CORS_ORIGINS` |
+| Before any route | `security/guard.py` `RequestGuard` | host name (400), 600 requests a minute per address (429), other origin on a changing request (403), body size (413) |
+| On a route | `api/limits.py` | a limit per address or per account, `429` with `Retry-After` |
+| In services | `auth_service`, `document_service`, `coding_service`, `ai_service` | passwords and locks, file checks, owner-only code, daily AI limits |
+| At start | `security/config_check.py` | refuses unsafe settings |
+| Log | `security/events.py` | logger `studyforge.security`, one line per refusal or account event, no passwords, tokens or emails |
+
+Settings (env): `ENVIRONMENT`, `ALLOWED_HOSTS`, `ALLOW_REGISTRATION`, `MAX_BODY_BYTES`, `MAX_UPLOAD_BYTES`,
+`MAX_PDF_PAGES`, `MAX_PDF_CHARACTERS`, `MAX_DOCUMENTS_PER_USER`, `MAX_SESSIONS_PER_USER`, `LLM_DAILY_LIMIT_TOTAL`.
+The limiter keeps its counts in memory: they reset on restart and are not shared between processes.
 
 ## Data model (Phase 1 + 2)
 
@@ -124,6 +145,7 @@ is still built with `create_all` (fast), which that guard proves is equivalent.
 POST /api/documents/upload (course_id, week_id?, file)
         ↓
 document_service.upload_document
+        ↓ checks: a .pdf name, `%PDF-` at the start, at most 20 MiB, an existing course and week, under 100 documents
         ↓ saves the PDF to storage/documents/<uuid>.pdf, creates a Document row (status=pending)
 rag.pipeline.process_document
         ↓ rag.extractor.extract_pdf_pages    — pypdf, per page
@@ -136,9 +158,10 @@ rag.pipeline.process_document
 Document.status = ready, page_count / chunk_count recorded
 ```
 
-`document_service.upload_document` runs this whole pipeline **synchronously inside the request**
-— fine for the lecture-slide-sized PDFs this was tested against, but a multi-hundred-page PDF
-would block the request for a while. A background task queue (Celery, arq, or FastAPI
+`document_service.upload_document` runs this whole pipeline **inside the request**, on a worker thread so that other
+requests are still answered (0.27.0). Reading stops with a plain message at 500 pages or 2,000,000 characters, on a
+password-protected file, and on any failure the person sees a general sentence while the detail goes to the log. A long
+document still makes its own request slow. A background task queue (Celery, arq, or FastAPI
 `BackgroundTasks` at minimum) is a natural follow-up once that's a real problem, not before.
 
 **Search without an LLM.** `POST /api/documents/search` embeds the query text and returns the
@@ -561,7 +584,8 @@ flowchart TB
     F --> D[("code_submissions")]
 ```
 
-**Switching it on:** set `CODE_EXECUTION_ENABLED=true` in `backend/.env` and restart. `CODE_TIMEOUT_SECONDS`
+**Switching it on:** set `CODE_EXECUTION_ENABLED=true` in `backend/.env` and restart. Only owner accounts can then run
+code, 20 runs a minute (0.27.0). `CODE_TIMEOUT_SECONDS`
 (default 5) and `CODE_MAX_OUTPUT_BYTES` (default 10000) tune the limits. `GET /api/coding/status` tells the page
 which state it is in.
 
@@ -677,16 +701,18 @@ document count after a real generate-questions call, and a topic spread over two
 
 ## Accounts (0.19.0)
 
-Passwords use `hashlib.scrypt` (standard library, no new dependency): a random 16-byte salt per user and `N=2^17,
+A new password is 12 to 128 characters and not a common or patterned one (`password_service.check_new_password`,
+0.27.0). Passwords use `hashlib.scrypt` (standard library, no new dependency): a random 16-byte salt per user and `N=2^17,
 r=8, p=1` (about a second per hash on the owner's machine). The cost is stored inside each hash
 (`scrypt$N$r$p$salt$key`), so raising the settings later upgrades a user's hash the next time they sign in. A session is
 a random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`sf_session`, 14 days); only its SHA-256 is stored in
-`user_sessions`. After 5 wrong passwords an account is locked for 15 minutes. `get_current_user` (in
+`user_sessions`. An account keeps at most 10 sessions. One address may get one account's password wrong 5 times in
+15 minutes; the account itself locks for 15 minutes after 20 wrong passwords in a row (0.27.0). `get_current_user` (in
 `api/dependencies.py`) makes a route private. **Since 0.20.2 every route except `GET /api/health`, `POST /api/auth/register`
 and `POST /api/auth/login` requires it** (anything else answers 401), and `tests/integration/test_private_routes.py` walks
 the real route table so a new route without it fails the build.
 Settings (env): `PASSWORD_SCRYPT_N`, `SESSION_DAYS`, `SESSION_COOKIE_SECURE` (set to true behind HTTPS),
-`LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES`. Known limits are listed in [dev_log.md](../dev_log.md) under `0.19.0`.
+`LOGIN_MAX_FAILURES` (20), `LOGIN_LOCK_MINUTES`. Known limits are listed in [dev_log.md](../dev_log.md) under `0.19.0`.
 
 ### Managing accounts (0.20.5)
 
@@ -862,8 +888,8 @@ either is refused with `422` and a plain sentence, checked once for every route 
 | GET    | `/api/history`                | Your quizzes newest first, `?status=&topic=&q=&archived=exclude\|only\|include&limit=&offset=`, with `{total, items}`; items carry `title`, `display_title` (title, else topic, else "Mixed quiz") and `archived` (0.20.3) |
 | GET    | `/api/mistakes`               | Questions the student currently gets wrong, newest miss first, `?topic=`, with `{total, topics, items}` |
 | POST   | `/api/mistakes/practice`      | `{topic?, question_count?, time_limit_minutes?}` → a new quiz made from open mistakes (404 when there are none) |
-| POST   | `/api/auth/register`          | `{email, display_name, password}` → 201 and the user; signs in with a cookie (0.19.0) |
-| POST   | `/api/auth/login`             | `{email, password}` → the user and a cookie; one message for a wrong password or unknown email; 429 after 5 failures |
+| POST   | `/api/auth/register`          | `{email, display_name, password}` → 201 and the user; signs in with a cookie (0.19.0). 403 when registration is closed, 429 after 10 an hour from one address |
+| POST   | `/api/auth/login`             | `{email, password}` → the user and a cookie; one message for a wrong password or unknown email; 429 after 5 failures from one address, 20 in a row on the account, or 30 tries in 5 minutes |
 | POST   | `/api/auth/logout`            | 204; ends this session and clears the cookie |
 | POST   | `/api/auth/logout-all`        | `{ended}`; ends every session of the user |
 | GET    | `/api/auth/me`                | the signed-in user, or 401 |
@@ -884,14 +910,15 @@ either is refused with `422` and a plain sentence, checked once for every route 
 | POST   | `/api/agent/chat`             | Orchestrator: `{message (1-1000 chars), course_id}` → routes to an agent, returns `{run_id, intent, agent, status, reply, data, steps[]}` and stores the run |
 | GET    | `/api/agent/runs`             | Recent orchestrator runs with their steps (`?limit=`, default 10) |
 | GET    | `/api/agent/tools`            | The tool registry: name and description of each tool |
-| GET    | `/api/coding/status`          | `{enabled}`: whether code execution is switched on |
+| GET    | `/api/coding/status`          | `{enabled, allowed}`: whether code execution is switched on, and whether you may use it (owners only) |
 | GET    | `/api/coding/questions`       | The coding problems (title, difficulty, function name) |
 | GET    | `/api/coding/questions/{id}`  | One problem with its prompt, starter code and the two visible example tests (hidden tests are never sent) |
-| POST   | `/api/coding/questions/{id}/submit` | `{code (1-20000 chars)}` → runs it against the tests; **403 unless `CODE_EXECUTION_ENABLED=true`** |
+| POST   | `/api/coding/questions/{id}/submit` | `{code (1-20000 chars)}` → runs it against the tests; **403 unless `CODE_EXECUTION_ENABLED=true` and you are an owner** |
 | GET    | `/api/coding/questions/{id}/submissions` | Recent submissions for a problem (status, score, feedback) |
 
-Interactive docs: `http://localhost:8000/docs` (FastAPI's auto-generated Swagger UI) while the
-server is running.
+Any route can also answer `400` (unknown host name), `403` (a changing request from another origin), `413` (body too
+large) or `429` (too many requests). Interactive docs: `http://localhost:8000/docs` while the server is running, except
+with `ENVIRONMENT=production`.
 
 ## Local setup
 
@@ -948,7 +975,8 @@ There are two layers, and **neither needs Postgres or Docker**:
 
 Stages 1 to 4 were verified manually via `curl` and a browser walkthrough; automated tests start at `v0.7.1` and the
 suite reached **116 tests at `v0.8`, 196 at `v0.9`, 253 at `v0.10`, 327 at `v0.11`, 359 at `v0.13`, 395 at `v0.14` and
-1109 at `v0.26.0`** (the last full run).
+1109 at `v0.26.0` and
+1214 at `v0.27.0`** (the last full run).
 The unit tests:
 
 | File | What it pins down |

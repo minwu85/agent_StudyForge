@@ -5,9 +5,8 @@ Rules come from [restriction.md](restriction.md) (kept local, not committed). Th
 problems met and how they were solved, is in [dev_log.md](dev_log.md). Older documents ([docs/](docs/)) describe
 the system as built up to `0.16.2` and stay as they are.
 
-**Status (2026-12-26):** `0.26.0`, the release candidate, is the last released version and is pushed. Before
-`1.0.0` the owner added `0.27.0`, a security step, now being built. `0.18.0` (Docker and PostgreSQL) is open and
-blocked on the owner.
+**Status (2026-12-26):** `0.27.0`, the security step the owner added before `1.0.0`, is done. `1.0.0` is next.
+`0.18.0` (Docker and PostgreSQL) is open and blocked on the owner.
 
 ## 1. Where we start (`0.16.2`)
 
@@ -129,7 +128,7 @@ that every private route depends on (stages 19 and 20); preferences and messages
 | `0.24.1` | Unstorable text | text the database cannot hold (half an emoji, NUL) is refused with 422 instead of crashing | **done** |
 | `0.25.0` | Message centre | notifications (goal reached, mistakes waiting, level ups) with a bell, an inbox, mark as read, and settings; the daily goal moved to the account | **done** |
 | `0.26.0` | Release candidate | accessibility sweep of the new pages, empty and error states everywhere, performance check, docs rewritten; **full test run** | **done** (no screen reader tried; PostgreSQL still untested) |
-| `0.27.0` | Security | added by the owner on 2026-12-26: threat model and requirements ([docs/security.md](docs/security.md)); request guard, rate limits, upload checks, password rules, owner-only code runs, dependency upgrades; **full test run** | planned |
+| `0.27.0` | Security | added by the owner on 2026-12-26: threat model and requirements ([docs/security.md](docs/security.md)); request guard, rate limits, upload checks, password rules, owner-only code runs, dependency upgrades; **full test run** | done |
 | `1.0.0` | Release | the completion criteria below, tagged | planned |
 
 **Dependencies.** `alembic` (approved 2026-12-21); calls to the Anthropic API through the installed `httpx` (approved
