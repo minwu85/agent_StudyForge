@@ -1701,6 +1701,44 @@ running server with a browser (no screen changed; the tests drive the applicatio
 - `0.25.0` message centre.
 - Text taken out of an uploaded PDF was not checked for the same characters.
 
+## 0.25.0 Message centre
+
+**Status:** planned 2026-12-25.
+
+**What:** a bell in the header with an unread count, a Messages page, mark as read, and a switch for each kind of
+message: daily goal reached, mistakes waiting, level up.
+
+**Research** (search summaries, not full pages): notification systems either copy a message to each reader when
+something happens or assemble the list when it is read, and keep read state per reader; a muted kind is best not written
+at all ([fan-out strategies](https://sharief007.github.io/dev-docs/design-concepts/specialized/notification-fanout/),
+[in-app notification centre](https://www.techinterview.org/post/3233471820/lld-notification-center/),
+[inbox design](https://www.suprsend.com/post/in-app-notification-system-design)). For the bell, the count belongs in the
+button's name with the visible badge hidden from screen readers
+([eBay badge](https://opensource.ebay.com/evo-web/components/badge/accessibility)), and unread must not be shown by
+colour alone ([PatternFly badge](https://www.patternfly.org/components/badge/accessibility)).
+
+| Question | Choice | Why |
+| --- | --- | --- |
+| Where messages come from | written when a quiz is handed in, stored in a `messages` table | that is the only thing that changes levels, the goal count or mistakes; there is one reader, so there is nothing to fan out; computing on read would rewrite history when the goal changes |
+| Duplicates | unique `(user_id, dedupe_key)`: one per level up, one goal and one mistakes message a day | handing in twice, or two tabs, cannot double a message |
+| If writing one fails | written after the quiz is saved, each in its own transaction | a message must never lose a hand-in |
+| Muted kinds | not written | nothing to filter later |
+| Read state | `read_at` on the row; "mark all" only up to the newest message the page showed | a message that arrives meanwhile is not swallowed |
+| Level up and the Home celebration | reading the message counts as "Got it", and "Got it" reads the message | no badge for something already acknowledged |
+| Inbox | a page at `/messages`; the bell is a link | no new popup, so no new focus, Escape or stacking cases |
+| Freshness | the count is asked for on a page change, when the window gets focus and after a hand-in; no polling | messages only come from your own actions |
+| Daily goal | **moves from the browser to the account** (`user_preferences.daily_goal`); a goal saved in the browser is carried over once | the server must know it to say it was reached; it also follows you to another browser |
+| Days | UTC, as the dashboard already counts them | one definition of "today" |
+
+**Data:** migration `0009`: table `messages`; `user_preferences` gains `daily_goal` and three switches, all on.
+
+**API:** `GET /api/messages`, `GET /api/messages/unread`, `POST /api/messages/{id}/read`, `POST /api/messages/read-all`,
+`GET` and `PATCH /api/messages/settings`, `GET` and `PUT /api/preferences/goal`.
+
+**Tests planned:** each kind, its duplicates and its switch; a failing message leaves the quiz handed in; two people;
+read, read all, the level link both ways; migration; then the bell, the page (empty, error, marking, focus), the settings
+switches, the goal carried over and saved in order, and the older count arriving late.
+
 
 ---
 
