@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as skillApi from '../../services/skillApi'
@@ -40,7 +40,7 @@ describe('LevelUpNotice', () => {
     render(<LevelUpNotice events={[event(1, 'Databases', 3)]} />)
     await user.click(screen.getByRole('button', { name: 'Got it' }))
     expect(markEventsSeen).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('region', { name: 'Level up' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Level up' })).not.toBeInTheDocument())
   })
 
   it('stays, and says so, when the server could not be told', async () => {
