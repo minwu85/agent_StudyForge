@@ -1557,6 +1557,34 @@ component test covers it. Not tried in a browser: touch screens, where a double 
 
 ---
 
+## 0.23.2 Keep exam answers
+
+**Status:** in progress. Planned 2026-12-25. Found by the `0.23.1` audit; the owner asked for it the same day.
+
+**What:** leaving an exam part-way and coming back keeps the answers, flags, place and remaining time.
+
+**How**
+
+| Question | Choice | Why |
+| --- | --- | --- |
+| Where to keep it | the browser (`localStorage`), one entry per quiz | survives closing the tab; no server change. Saving on the server would also follow you to another device, but needs a new endpoint and a write on every answer |
+| When the clock starts | the first time the exam is opened in this browser | the server's `started_at` is when the quiz was created; counting from it would expire every old unfinished quiz the moment it is resumed |
+| Time ran out while away | say so and offer "Hand in"; answers are frozen | handing in counts blank questions as wrong in your levels and mistakes, so it should not happen just by opening the page |
+| Time runs out while on the page | hand in, as before | unchanged |
+
+An entry is used only if the quiz's `started_at` matches, and it is removed once the quiz is handed in.
+
+**Limits:** another browser or device starts with no answers and a new clock. The limit is not enforced by the server,
+before or after this change.
+
+**Tests planned:** the stored entry (wrong quiz, damaged, blocked storage, junk values), then the exam page: come back,
+clock, time up while away, cleared after handing in and kept after a failed hand-in.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
