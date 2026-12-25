@@ -1602,6 +1602,45 @@ the page showed the screen instead of handing in; "Hand in" gave the score and r
 
 ---
 
+## 0.24.0 Personal dashboard
+
+**Status:** in progress. Planned 2026-12-25.
+
+**What:** write your own welcome note on Home; show, hide and reorder the Home widgets; saved on the account, so it
+follows you to another browser. Home also stops moving while it loads (left over from `0.23.1`).
+
+**Research:** dashboards store a layout either as one JSON value or as a row per widget
+([Tuxboard](https://github.com/jdanylko/Tuxboard/wiki/Architecture-(back-end)/075ca12a8f648cb727ace10aaa703a421085b82d)
+uses tables and copies a default layout to each new user). For reordering, WCAG 2.2 requires a way that needs no
+dragging, and Move up / Move down buttons satisfy it
+([dragging movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements),
+[technique G219](https://www.w3.org/WAI/WCAG22/Techniques/general/G219)).
+
+| Question | Choice | Why |
+| --- | --- | --- |
+| Storage | a `user_preferences` table, one row per person, the layout as a JSON list of `{id, visible}` | six widgets, always read and written together, never queried one by one; message settings (`0.25.0`) can join the row. `users` stays about the account |
+| Adding or removing widgets later | reconcile when reading: unknown ids dropped, missing ones added at the end, shown | no data migration when the set changes |
+| Junk in the JSON | the API accepts known ids only, no repeats; reading tolerates anything | |
+| Reordering | Move up / Move down buttons, no drag and drop | meets WCAG without a new dependency |
+| Saving | one Save button for the note and the layout; Cancel throws the edit away | no race between quick clicks |
+| Layout on the page | a single flow, top to bottom; small cards sit side by side | every move changes what you see. **The default look changes:** Recent quizzes spans the width, with the three small cards in a row under it |
+
+Widgets: your numbers, recent quizzes, daily goal, last 14 days, your material, jump to. The banner stays on top.
+
+**Loading:** the widgets appear once the numbers, the layout and the levels have answered (or failed), so nothing
+rearranges; the banner holds its space while the plan loads. If the layout cannot be read, the default is shown and
+customising is off, so a save cannot overwrite the stored one.
+
+**API:** `GET` and `PUT /api/preferences/dashboard`. Migration `0008`; an existing database needs `alembic upgrade head`.
+
+**Tests planned:** reading and writing per person, validation, reconciling, the migration, then the Home page: order,
+hidden widgets, the editor, save and cancel, failures, and the note shown as plain text.
+
+### Problems / Solutions / Next steps
+_To fill in after implementation._
+
+---
+
 ## Corrections (appended; earlier entries are left as written)
 
 - **`0.19.2`:** the entry says "342 related tests passing". That was before the last test (the account-menu sync test)
