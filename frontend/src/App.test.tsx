@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { configure, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -20,6 +20,9 @@ const getMe = vi.mocked(authApi.getMe)
 
 const ANA: User = { id: 1, email: 'ana@example.com', display_name: 'Ana', role: 'user', avatar_colour: 'leaf', created_at: '2026-12-01T10:00:00' }
 const refused = (status: number) => new AxiosError('x', 'E', undefined, undefined, { status, data: {} } as AxiosResponse)
+
+// Each check draws the whole app; with every file running at once that can take over the usual second.
+configure({ asyncUtilTimeout: 5000 })
 
 // Pages are downloaded when first opened; the download is done here so no check waits for it.
 beforeAll(async () => {
