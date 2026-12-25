@@ -14,7 +14,7 @@ A working study platform: question bank by course, week, topic and difficulty; t
 scoring; document upload, local embeddings and retrieval; quiz, tutor and coding agents behind an orchestrator; a
 learning memory; a dashboard, history, mistakes, progress and topics pages; light and dark themes; an accessibility
 and contrast test guard. React 19 + TypeScript + Vite + Tailwind v4 on the front, FastAPI + SQLAlchemy on the back
-(PostgreSQL + pgvector in production, SQLite in tests). 1790 tests at the last run of both suites (`0.23.1`: 968 backend, 822 frontend).
+(PostgreSQL + pgvector in production, SQLite in tests). 1816 tests at the last run of both suites (`0.23.2`: 968 backend, 848 frontend).
 
 **Known limits that this roadmap exists to fix:**
 
@@ -122,8 +122,8 @@ that every private route depends on (stages 19 and 20); preferences and messages
 | `0.22.1` | Level-aware answers and questions | tutor answers grounded in the user's documents at their level; question generation at their level | **done** (the real call is not yet run) |
 | `0.22.2` | Personal study plan | a plan from level, mistakes and weak topics (rules first, LLM wording optional); a plan page and a "Today" card on Home | **done** (rules only; no model wording) |
 | `0.23.0` | Motion system | motion tokens (durations, easing), press, list, dialog, answer-feedback and level-up animations, all off under "reduce motion" | **done** (no closing animations) |
-| `0.23.1` | Interaction audit | tests and fixes for double clicks, rapid navigation, stacked dialogs, Escape order, focus loss and layout shift | **done** (exam answers lost on leaving: open) |
-| `0.23.2` | Keep exam answers | leaving an exam and coming back keeps answers, flags, place and remaining time | planned |
+| `0.23.1` | Interaction audit | tests and fixes for double clicks, rapid navigation, stacked dialogs, Escape order, focus loss and layout shift | **done** |
+| `0.23.2` | Keep exam answers | leaving an exam and coming back keeps answers, flags, place and remaining time | **done** |
 | `0.24.0` | Personal dashboard | the user's own welcome note; show, hide and reorder dashboard widgets; saved on the server | planned |
 | `0.25.0` | Message centre | notifications (goal reached, mistakes waiting, level ups) with a bell, an inbox, mark as read, and settings | planned |
 | `0.26.0` | Release candidate | accessibility sweep of the new pages, empty and error states everywhere, performance check, docs rewritten; **full test run** | planned |

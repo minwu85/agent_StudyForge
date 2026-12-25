@@ -44,7 +44,7 @@ export function Settings() {
   return (
     <div className="max-w-2xl">
       <PageHeader path="/settings" title="Settings" />
-      <p className="mb-6 text-sm text-stone-500">Theme and daily goal are kept in this browser. The AI answers switch belongs to your account.</p>
+      <p className="mb-6 text-sm text-stone-500">Theme, daily goal and the answers of an unfinished exam are kept in this browser. The AI answers switch belongs to your account.</p>
 
       <div className="space-y-6">
         <fieldset className="rounded-xl border border-stone-200 bg-white p-5">

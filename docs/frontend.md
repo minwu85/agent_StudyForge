@@ -72,6 +72,8 @@ Follow these when adding a page or a dialog.
 - **Dialogs** carry `tabIndex={-1}`, so a click on their blank space keeps focus, and Escape, inside.
 - **Window-wide shortcuts** do nothing while a dialog or menu is open (the exam checks for one).
 - **A new page starts at the top** (`Layout.tsx`); going back keeps the browser's position.
+- **An unfinished exam is kept in the browser** (`lib/examDraft.ts`, `0.23.2`): answers, flags, place and end time, one
+  entry per quiz, removed on hand-in. If the time ran out while away, the page asks before handing in.
 
 ## Pages
 

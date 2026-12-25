@@ -1559,7 +1559,7 @@ component test covers it. Not tried in a browser: touch screens, where a double 
 
 ## 0.23.2 Keep exam answers
 
-**Status:** in progress. Planned 2026-12-25. Found by the `0.23.1` audit; the owner asked for it the same day.
+**Status:** done. Planned and built 2026-12-25. Found by the `0.23.1` audit; the owner asked for it the same day.
 
 **What:** leaving an exam part-way and coming back keeps the answers, flags, place and remaining time.
 
@@ -1580,8 +1580,25 @@ before or after this change.
 **Tests planned:** the stored entry (wrong quiz, damaged, blocked storage, junk values), then the exam page: come back,
 clock, time up while away, cleared after handing in and kept after a failed hand-in.
 
-### Problems / Solutions / Next steps
-_To fill in after implementation._
+### Problems
+1. The exam tests all use quiz 7, so once answers were stored they leaked between tests; storage is now cleared first.
+2. One injected bug survived: with the timer started at zero, the exam handed itself in, but the test moved the clock
+   before the timer existed, so it never saw it.
+3. The `0.23.1` audit had missed one confirmation, "Reset my preferences" in Settings: no focus, and a double click
+   could answer it.
+4. A sentence belonging to this step went into the commit for that fix. It had not been pushed, and was taken out again.
+
+### Solutions
+`lib/examDraft.ts` checks every stored value; `Quiz.tsx` restores it and shows the "time ran out" screen. The Settings
+question was fixed in its own commit.
+
+**Checks:** 26 injected bugs, all caught after 1 gap was closed. In a browser: two answers and a flag were still there
+after leaving through the sidebar, with the clock further on (14:56, then 14:46); with the end time moved into the past
+the page showed the screen instead of handing in; "Hand in" gave the score and removed the entry.
+
+### Next steps
+`0.24.0`. Old entries for quizzes that are never finished stay in the browser; each is a few hundred bytes.
+
 
 ---
 

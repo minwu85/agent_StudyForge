@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom'
 import { usePageNavigate } from '../../hooks/usePageNavigate'
 import { ReviewPanel } from '../../components/quiz/ReviewPanel'
 import { formatSeconds, useTimer } from '../../hooks/useTimer'
+import { isRepeatClick } from '../../lib/clicks'
+import { clearDraft, openDraft, writeDraft } from '../../lib/examDraft'
 import { getQuiz, submitQuiz } from '../../services/quizApi'
 import type { AnswerOption } from '../../types/Question'
 import type { QuizPublic } from '../../types/Quiz'
@@ -19,21 +21,36 @@ export function Quiz() {
   const [flagged, setFlagged] = useState<Set<number>>(new Set())
   const [submitting, setSubmitting] = useState(false)
   const [reviewing, setReviewing] = useState(false)
+  const [endsAt, setEndsAt] = useState<number | null>(null)
+  const [totalSeconds, setTotalSeconds] = useState<number | null>(null) // what was left when the page was opened
+  const [timeUp, setTimeUp] = useState(false) // it had already run out then
 
   useEffect(() => {
     if (!quizId) return
     getQuiz(Number(quizId))
       .then((data) => {
         if (data.status === 'completed') {
+          clearDraft(data.id)
           navigate(`/results/${data.id}`, { replace: true })
           return
         }
+        const draft = openDraft(data, Date.now())
+        const left = draft.endsAt === null ? null : Math.ceil((draft.endsAt - Date.now()) / 1000)
+        setAnswers(draft.answers)
+        setFlagged(new Set(draft.flagged))
+        setCurrentIndex(draft.index)
+        setEndsAt(draft.endsAt)
+        setTimeUp(left !== null && left <= 0)
+        setTotalSeconds(left !== null && left > 0 ? left : null)
         setQuiz(data)
       })
       .catch(() => setLoadError('Could not load this quiz.'))
   }, [quizId, navigate])
 
-  const totalSeconds = quiz?.time_limit_minutes ? quiz.time_limit_minutes * 60 : null
+  useEffect(() => {
+    if (!quiz) return
+    writeDraft(quiz.id, { startedAt: quiz.started_at, endsAt, answers, flagged: [...flagged], index: currentIndex })
+  }, [quiz, endsAt, answers, flagged, currentIndex])
 
   const handleSubmit = async () => {
     if (!quiz || submitting) return
@@ -47,6 +64,7 @@ export function Quiz() {
           flagged: flagged.has(qq.question.id),
         })),
       })
+      clearDraft(quiz.id)
       navigate(`/results/${quiz.id}`)
     } catch {
       setSubmitError('Could not submit the quiz. Your answers are still here, so please try again.')
@@ -70,7 +88,7 @@ export function Quiz() {
   // together with Ctrl/Cmd/Alt (so browser and screen-reader shortcuts keep working), or while a dialog or menu
   // is open (the review panel, the search box, a menu): a stray letter must not change an answer behind it.
   useEffect(() => {
-    if (currentId === undefined) return
+    if (currentId === undefined || timeUp) return // once the time is up the answers are fixed
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (document.querySelector('[aria-modal="true"], [role="menu"]')) return
@@ -99,7 +117,7 @@ export function Quiz() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [currentId, lastIndex])
+  }, [currentId, lastIndex, timeUp])
 
   if (loadError) return <p className="text-red-600">{loadError}</p>
   if (!quiz || !current) return <p className="text-stone-500">Loading quiz…</p>
@@ -123,6 +141,37 @@ export function Quiz() {
     flagged: flagged.has(qq.question.id),
   }))
 
+  const errorNotice = submitError && (
+    <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+      {submitError}
+    </p>
+  )
+
+  // Handing in counts blank answers as wrong, so coming back to a finished clock asks first instead of doing it.
+  if (timeUp) {
+    return (
+      <div>
+        <h1 className="sr-only">{quiz.topic ? `Quiz: ${quiz.topic}` : 'Quiz'}</h1>
+        {errorNotice}
+        <section aria-labelledby="time-up" className="rounded-lg border border-amber-200 bg-amber-50 p-6">
+          <h2 id="time-up" className="text-lg font-semibold text-stone-900">
+            Time ran out while you were away
+          </h2>
+          <p className="mt-1 text-sm text-stone-700">
+            You had answered {answeredCount} of {questions.length}. Hand in to see your score.
+          </p>
+          <button
+            onClick={(e) => !isRepeatClick(e) && void handleSubmit()}
+            disabled={submitting}
+            className="mt-4 rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+          >
+            {submitting ? 'Submitting…' : 'Hand in'}
+          </button>
+        </section>
+      </div>
+    )
+  }
+
   const options: [AnswerOption, string][] = [
     ['A', current.question.option_a],
     ['B', current.question.option_b],
@@ -134,11 +183,7 @@ export function Quiz() {
     <div>
       {/* The exam has no visible title, but screen-reader users move between pages by headings. */}
       <h1 className="sr-only">{quiz.topic ? `Quiz: ${quiz.topic}` : 'Quiz'}</h1>
-      {submitError && (
-        <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {submitError}
-        </p>
-      )}
+      {errorNotice}
       <div className="flex items-center justify-between mb-6">
         <div className="text-sm text-stone-500">
           Question {currentIndex + 1} of {questions.length} &middot; {answeredCount} answered

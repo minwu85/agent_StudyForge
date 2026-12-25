@@ -55,6 +55,7 @@ function renderQuiz() {
 }
 
 beforeEach(() => {
+  localStorage.clear() // the tests share quiz 7, and an exam keeps its answers
   getQuiz.mockReset()
   submitQuiz.mockReset()
   getQuiz.mockResolvedValue(makeQuiz())
@@ -474,5 +475,125 @@ describe('Quiz page: quick and unusual use', () => {
     await act(async () => slow.resolve(makeQuiz({ status: 'completed' })))
 
     expect(screen.getByText('Elsewhere')).toBeInTheDocument()
+  })
+})
+
+describe('Quiz page: leaving and coming back', () => {
+  const stored = () => localStorage.getItem('studyforge.exam.7')
+  const leaveAndReturn = (view: ReturnType<typeof renderQuiz>) => {
+    view.unmount()
+    return renderQuiz()
+  }
+  const fake = () => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] })
+  const pass = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms)
+    })
+
+  it('keeps the answers, the flags and the place', async () => {
+    const user = userEvent.setup()
+    const view = renderQuiz()
+    await screen.findByText(/Question 1 of/)
+    await user.keyboard('b{ArrowRight}f')
+
+    leaveAndReturn(view)
+
+    expect(await screen.findByText(/Question 2 of 3/)).toHaveTextContent('1 answered')
+    expect(screen.getByText(/Question 2 of 3/)).toHaveTextContent('1 flagged')
+    await user.keyboard('{ArrowLeft}')
+    expect(screen.getByRole('radio', { name: /B1/ })).toBeChecked()
+  })
+
+  it('goes on counting from when the exam was first opened, not from coming back', async () => {
+    fake()
+    getQuiz.mockResolvedValue(makeQuiz({ time_limit_minutes: 1 }))
+    const view = renderQuiz()
+    await pass(20_000)
+    view.unmount()
+    await pass(10_000)
+
+    renderQuiz()
+    await pass(0)
+
+    expect(screen.getByText('0:30')).toBeInTheDocument()
+  })
+
+  it('does not hand in by itself when the time ran out while away: it says so and waits', async () => {
+    fake()
+    getQuiz.mockResolvedValue(makeQuiz({ time_limit_minutes: 1 }))
+    const view = renderQuiz()
+    await pass(0)
+    fireEvent.click(screen.getByRole('radio', { name: /C1/ }))
+    view.unmount()
+    await pass(120_000)
+
+    renderQuiz()
+    await pass(0) // the exam loads
+    await pass(5_000) // and any timer it started has had time to fire
+
+    expect(screen.getByRole('heading', { name: 'Time ran out while you were away' })).toBeInTheDocument()
+    expect(screen.getByText(/You had answered 1 of 3/)).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(submitQuiz).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(window, { key: 'd' })
+    fireEvent.click(screen.getByRole('button', { name: 'Hand in' }), { detail: 2 })
+    expect(submitQuiz).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Hand in' }), { detail: 1 })
+    await pass(0)
+
+    expect(submitQuiz).toHaveBeenCalledTimes(1)
+    expect(submitQuiz.mock.calls[0][1].answers.map((a) => a.selected_answer)).toEqual(['C', null, null])
+    expect(screen.getByText('Results page')).toBeInTheDocument()
+    expect(stored()).toBeNull()
+  })
+
+  it('says so when handing in from that screen fails, and lets you try again', async () => {
+    fake()
+    getQuiz.mockResolvedValue(makeQuiz({ time_limit_minutes: 1 }))
+    submitQuiz.mockRejectedValueOnce(new Error('offline'))
+    const view = renderQuiz()
+    await pass(0)
+    view.unmount()
+    await pass(120_000)
+    renderQuiz()
+    await pass(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hand in' }))
+    await pass(0)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not submit the quiz')
+    expect(screen.getByRole('button', { name: 'Hand in' })).toBeEnabled()
+    expect(stored()).not.toBeNull()
+  })
+
+  it('forgets the exam once it is handed in, and keeps it when handing in fails', async () => {
+    const user = userEvent.setup()
+    submitQuiz.mockRejectedValueOnce(new Error('offline'))
+    renderQuiz()
+    await screen.findByText(/Question 1 of/)
+    await user.keyboard('a')
+    const handIn = async () => {
+      await user.click(screen.getByRole('button', { name: 'Review & submit' }))
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Submit/ }))
+    }
+
+    await handIn()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(stored()).toContain('"A"')
+
+    await handIn()
+    expect(await screen.findByText('Results page')).toBeInTheDocument()
+    expect(stored()).toBeNull()
+  })
+
+  it('forgets an exam that turns out to be handed in already', async () => {
+    localStorage.setItem('studyforge.exam.7', '{}')
+    getQuiz.mockResolvedValue(makeQuiz({ status: 'completed' }))
+
+    renderQuiz()
+
+    expect(await screen.findByText('Results page')).toBeInTheDocument()
+    expect(stored()).toBeNull()
   })
 })
