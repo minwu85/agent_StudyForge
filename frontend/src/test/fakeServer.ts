@@ -108,16 +108,20 @@ export const server = {
   answers: new Map<string, unknown>(),
   /** Addresses that fail, with the status they fail with (0: no answer at all). */
   down: new Map<string, number>(),
+  /** Addresses that are never answered, for looking at a page while it waits. */
+  waiting: new Set<string>(),
   /** Addresses asked for that nothing is set up for. */
   unknown: [] as string[],
   reset() {
     this.answers.clear()
     this.down.clear()
+    this.waiting.clear()
     this.unknown.length = 0
   },
 }
 
 async function get(url: string) {
+  if (server.waiting.has(url)) return pending()
   const status = server.down.get(url)
   if (status !== undefined) {
     const response = status ? ({ status, data: {} } as AxiosResponse) : undefined

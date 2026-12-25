@@ -115,10 +115,17 @@ describe('nothing to show', () => {
     },
   )
 
-  it('waits for the documents before saying there are none', async () => {
+  it('does not say there are no documents while the list is still on its way', async () => {
+    server.waiting.add('/documents')
+    at('/documents')
+
+    await shows('Loading your documents')
+    absent('No documents uploaded yet')
+  })
+
+  it('says there are no documents once an empty list has arrived', async () => {
     server.answers.set('/documents', [])
     at('/documents')
-    absent('No documents uploaded yet')
     await shows('No documents uploaded yet')
   })
 
@@ -148,10 +155,30 @@ describe('nothing to show', () => {
   })
 
   it('does not say that while the topics are still on their way', async () => {
+    server.waiting.add('/questions/topics')
     at('/quiz/setup')
+
+    await shows('Intro to CS')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start Exam' })).toBeInTheDocument())
     absent('There are no questions for this choice yet')
-    await shows('Week 1: Fundamentals')
-    absent('There are no questions for this choice yet')
+  })
+})
+
+describe('trying again', () => {
+  it('does not throw away code being written', async () => {
+    const user = userEvent.setup()
+    server.down.set('/coding/status', 0)
+    at('/coding')
+    const editor = await screen.findByRole('textbox', { name: 'Your code' })
+    await user.clear(editor)
+    await user.type(editor, 'my own work')
+
+    server.down.delete('/coding/status')
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(screen.getByRole('textbox', { name: 'Your code' })).toHaveValue('my own work')
   })
 })
 

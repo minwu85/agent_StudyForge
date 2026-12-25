@@ -190,6 +190,33 @@ describe('Tutor page: answering', () => {
     expect(screen.getByRole('button', { name: /alpha0/ })).not.toHaveClass('motion-right', 'motion-wrong')
   })
 
+  it('says which option is chosen, and which was right, without relying on colour', async () => {
+    const user = userEvent.setup()
+    const first = turn(0)
+    createTutorSession.mockResolvedValue(session([first]))
+    submitTutorAnswer.mockResolvedValue(
+      answerResponse(session([{ ...first, student_answer: 'B', is_correct: false }, turn(1)], { questions_asked: 1 }), {
+        is_correct: false,
+        correct_answer: 'C',
+      }),
+    )
+    await startSession(user)
+
+    const chosen = await screen.findByRole('button', { name: /beta0/ })
+    expect(chosen).toHaveAttribute('aria-pressed', 'false')
+    await user.click(chosen)
+    expect(chosen).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /alpha0/ })).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+    expect(await screen.findByRole('button', { name: /gamma0.*Correct answer/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /beta0.*Your answer/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /alpha0/ })).not.toHaveAccessibleName(/answer/)
+    // The verdict appears inside a region that was there before it, so it is announced.
+    expect(screen.getByText('Not quite — the correct answer was C.').closest('[aria-live="polite"]')).not.toBeNull()
+  })
+
   it.each([
     ['medium', 'hard', 'increased to Hard'],
     ['medium', 'easy', 'decreased to Easy'],
