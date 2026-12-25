@@ -1660,6 +1660,29 @@ plan arrive (the cards do not move). Not checked: PostgreSQL (still blocked), an
   other free-text fields were not checked.
 - `0.25.0` message centre; its settings can join `user_preferences`.
 
+## 0.24.1 Text the server cannot store
+
+**Status:** planned 2026-12-25.
+
+**What:** fix the 500 noted under `0.24.0`. JSON can carry half of a surrogate pair (half an emoji), which cannot be
+encoded as UTF-8, so the database (or the search tokenizer) raises when it gets there.
+
+**Found before planning:** not only the display name. On the in-memory database, 14 text fields answered with a crash:
+email (register and sign-in), display name (register and profile), avatar colour, quiz title and topic (create, rename,
+generate), study question, agent message, tutor topic, code submission and document search. A first run of the probe was
+wrong: it skipped the test database fixture and only showed that PostgreSQL is not running.
+
+| Question | Choice | Why |
+| --- | --- | --- |
+| Where to check | once, a dependency on the whole app that looks at every parsed JSON body | a check per field is 14 places today and the next new field forgets it |
+| Drop the character or refuse the request | refuse with 422 and one plain sentence | silently changing text is wrong for passwords and code; no browser user types half an emoji |
+| NUL character | refused the same way | PostgreSQL cannot store it in text (SQLite can, so tests would not show it) |
+| The welcome note's own clean-up (`0.24.0`) | removed: the note is refused like every other text | one rule |
+| Multipart upload | left alone | its text parts are decoded from bytes, which cannot produce half a pair; the two form fields are numbers |
+
+**Tests planned (failing first):** every JSON route refuses both characters, walked from the application so a new route
+is covered; object keys and nested values; a whole emoji and ordinary text still pass; a rejected request changes nothing.
+
 
 ---
 
